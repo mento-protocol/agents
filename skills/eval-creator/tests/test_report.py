@@ -231,6 +231,45 @@ class ReportTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "results_note"):
                     validate(self.data)
 
+    def grader_row(self, **changes):
+        row = {"id": "judge-a", "grader": "Judge <b>A</b>", "reference": "Owner labels", "n": 120,
+               "raw_agreement": 0.9, "majority_floor": 0.925, "kappa": 0.41,
+               "positive_agreement": 0.5, "negative_agreement": 0.946}
+        row.update(changes)
+        return row
+
+    def test_grader_validation_shows_raw_agreement_beside_the_floor_as_inert_text(self):
+        self.data["grader_validation"] = [self.grader_row(note="Second labeller <i>blind</i> to the arm")]
+        page = render(self.data, "digest")
+        table = page[page.index('<table class="grader-validation">'):]
+        table = table[:table.index("</table>")]
+        self.assertIn("<td class=\"numeric\">90%</td><td class=\"numeric\">92.5%</td>", table)
+        self.assertIn("0.41", table)
+        self.assertIn("50% / 94.6%", table)
+        self.assertIn("Judge &lt;b&gt;A&lt;/b&gt;", table)
+        self.assertIn("&lt;i&gt;blind&lt;/i&gt;", table)
+        self.assertLess(page.index('<table class="grader-validation">'), page.index('<span class="label">Guardrails</span>'))
+
+    def test_grader_validation_is_optional_and_unknown_values_stay_unknown(self):
+        page = render(self.data, "digest")
+        self.assertNotIn('<table class="grader-validation">', page)
+        self.assertNotIn("Majority-class floor", page)
+        self.data["grader_validation"] = [self.grader_row(kappa=None, positive_agreement=None, negative_agreement=None)]
+        table = render(self.data, "digest").split('<table class="grader-validation">')[1].split("</table>")[0]
+        self.assertEqual(table.count('<span class="unknown">Unknown</span>'), 3)
+
+    def test_grader_validation_rejects_invalid_entries(self):
+        for rows in ([], [self.grader_row(n=0)], [self.grader_row(raw_agreement=1.2)],
+                     [self.grader_row(majority_floor=None)], [self.grader_row(kappa=1.5)],
+                     [self.grader_row(kappa=True)], [self.grader_row(negative_agreement=-0.1)],
+                     [self.grader_row(reference=" ")], [self.grader_row(), self.grader_row()], {"id": "x"}):
+            data = copy.deepcopy(self.data)
+            data["grader_validation"] = rows
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                validate(data)
+        self.data["grader_validation"] = [self.grader_row(kappa=-0.2)]
+        validate(self.data)
+
     def test_unknown_usage_is_not_zero(self):
         self.data["variants"][0]["usage"]["seconds"] = None
         self.data["variants"][0]["overhead"]["seconds"] = 0

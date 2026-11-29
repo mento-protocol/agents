@@ -151,7 +151,10 @@ Check a model grader against independently reviewed labels. Tune on development
 data, then measure on held-out data. Report class counts, the confusion matrix,
 relevant error rates, and uncertainty. Define which class is positive. Choose
 acceptance rules from the costs of false acceptance and false rejection. Agreement
-alone can hide failure on a rare class. Revalidate after changes to the rubric,
+alone can hide failure on a rare class. Report raw agreement beside the
+majority-class floor (the agreement of always choosing the more common reference
+label), with Cohen's kappa and the agreement on each class; the report's optional
+`grader_validation` block shows them side by side. Revalidate after changes to the rubric,
 model, evidence supplied, or relevant input distribution.
 
 For pairwise judges, conceal candidate identity where feasible. On calibration

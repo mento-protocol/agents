@@ -52,6 +52,17 @@ Use it for shared counting rules or context that applies to the whole table.
 Keep `summary[].note` for caveats specific to one metric and version. Omitted
 cell notes render no placeholder. All notes are escaped as inert text.
 
+Optional `grader_validation` is a nonempty array with one object per validated
+grader or judge: `id`; `grader` and `reference` (nonempty text; `reference`
+names the labels the grader was checked against, such as owner labels or a
+second labeller); `n` (integer, at least 1); `raw_agreement` and
+`majority_floor` (fractions from 0 to 1); nullable `kappa` (from -1 to 1),
+`positive_agreement` and `negative_agreement` (fractions); and optional `note`.
+`majority_floor` is the agreement of always choosing the more common reference
+label. The viewer shows one row per grader in the results section, with raw
+agreement beside the floor. It computes none of these numbers and sets no pass
+bar.
+
 Optional `conclusion` contains `status`, `text`, and optional `answer`. Status is
 `baseline-only`, `improvement`, `regression`, `inconclusive`, or `incomplete`.
 `answer` gives a direct answer to `decision` in one or two sentences. The viewer

@@ -515,7 +515,14 @@ footer {
 .comparison-table td:first-child {
   width: 18rem;
 }
-.comparison-table caption {
+.grader-validation {
+  min-width: 44rem;
+}
+.grader-validation td:first-child {
+  min-width: 11rem;
+}
+.comparison-table caption,
+.grader-validation caption {
   text-align: left;
   padding: 12px 17px;
   color: var(--muted);
