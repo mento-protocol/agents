@@ -165,22 +165,24 @@ def grader_validation(data):
         return ""
 
     def rate(value):
-        return display(None if value is None else value * 100, "%", 1)
+        return display(None if value is None else value * 100, "%", 2)
     body = "".join(
         f'<tr><td><strong>{esc(r["grader"])}</strong>'
         + (f'<div class="metric-note">{esc(r["note"])}</div>' if r.get("note") is not None else "")
         + f'</td><td class="numeric">{rate(r["raw_agreement"])}</td><td class="numeric">{rate(r["majority_floor"])}</td>'
         f'<td class="numeric">{display(r.get("kappa"), places=3)}</td>'
-        f'<td class="numeric">{rate(r.get("positive_agreement"))} / {rate(r.get("negative_agreement"))}</td>'
-        f'<td class="numeric">{display(r["n"])}</td><td>{esc(r["reference"])}</td></tr>'
+        f'<td><span class="numeric">{rate(r.get("positive_agreement"))} / {rate(r.get("negative_agreement"))}</span>'
+        + (f'<div class="metric-note">Positive label: {esc(r["positive_label"])}</div>'
+           if r.get("positive_label") is not None else "")
+        + f'</td><td class="numeric">{display(r["n"])}</td><td>{esc(r["reference"])}</td></tr>'
         for r in rows)
     return f'''<div class="table-wrap"><table class="grader-validation"><caption>Grader agreement with reference labels</caption>
 <thead><tr><th scope="col">Grader</th><th scope="col">Raw agreement</th><th scope="col">Majority-class floor</th>
 <th scope="col">Kappa</th><th scope="col">Agreement on positives / negatives</th><th scope="col">Items</th><th scope="col">Reference labels</th></tr></thead>
 <tbody>{body}</tbody></table></div>
 <p class="note">The majority-class floor is the agreement of always choosing the more common reference label. Raw agreement at
-or below it shows no skill beyond that rule. Kappa corrects agreement for chance. The author supplies every number; this viewer
-computes none and sets no pass bar.</p>'''
+or below it shows no skill beyond that rule. Kappa corrects agreement for chance. Positive and negative agreement are the
+specific agreement on each label. The author supplies every number; this viewer computes none and sets no pass bar.</p>'''
 
 
 def usage_table(data):

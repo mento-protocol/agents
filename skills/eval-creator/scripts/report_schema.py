@@ -110,6 +110,12 @@ def validate_grader_validation(rows, path):
             fraction(row.get(key), f"{here}.{key}", nullable=False)
         for key in ("positive_agreement", "negative_agreement"):
             fraction(row.get(key), f"{here}.{key}")
+        if row.get("positive_agreement") is not None or row.get("negative_agreement") is not None:
+            # Per-class agreement describes a two-class task: name the positive label, and the floor is at least 0.5.
+            text(row.get("positive_label"), f"{here}.positive_label")
+            require(row["majority_floor"] >= 0.5, f"{here}.majority_floor: a two-class floor is at least 0.5")
+        elif row.get("positive_label") is not None:
+            text(row["positive_label"], f"{here}.positive_label")
         kappa = row.get("kappa")
         require(kappa is None or (type(kappa) in (int, float) and (type(kappa) is int or math.isfinite(kappa))
                                   and -1 <= kappa <= 1), f"{here}.kappa: expected a number from -1 to 1 or null")
