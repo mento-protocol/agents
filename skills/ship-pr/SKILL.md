@@ -357,7 +357,8 @@ new branch:   repo-trust-preflight.sh push --state <resolve-file> --set-upstream
 It also re-checks, in the same process, that the bound remote's effective push URL (after
 `pushInsteadOf` and `insteadOf`) is still the canonical URL of the head repository, and that no
 checkout-local transport command or `http.*` / `remote.<name>.proxy` override is configured. Then it runs `git push <PUSH_REMOTE>
-HEAD:refs/heads/<head branch>`, with the user's hooks. Exit 3 or 1 means nothing was pushed.
+HEAD:refs/heads/<head branch>`, with the user's hooks, and only while HEAD is the commit `resolve`
+bound. Exit 3 or 1 means nothing was pushed.
 Exit 5 means `git push` itself failed, for example on a non-fast-forward.
 
 `resolve` refuses a cross-repository first publication (a fork checkout with no PR) before any push.
@@ -381,7 +382,7 @@ and branch to be the bound ones, and its
 head is a blocker, not a footnote. Never `--force` /
 `--force-with-lease`. On non-fast-forward (usually a collaborator or bot pushed): fetch,
 merge **once** keeping both sides and published review anchors, re-validate the files the reconciliation
-touched, retry the same `push` command once, then stop. Never discard the other side.
+touched, run `resolve` again and retry the push once, then stop. Never discard the other side.
 
 On the PR route, never create a draft PR: draft state suppresses
 automatic code review. Do not pass `--draft` to `gh pr create`. If the work cannot
