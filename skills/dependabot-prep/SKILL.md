@@ -228,9 +228,9 @@ While remote CI/review waits, work on independent PRs within host capacity.
    coupling. Run normal installs, generators and checks with hooks enabled and
    effective serialization. Do not upgrade global tools or host security settings.
    A host-level package release-age window would block the PR's fresh target:
-   follow [release age](references/release-age.md). Keep the repository's own
-   policy in force; otherwise skip the host window on each affected command, and
-   record each override.
+   follow [release age](references/release-age.md). Remove only the host
+   setting's effect, per command; keep the repository's policy and its package
+   manager's built-in defaults in force, and record each override.
    When research put a PR in the human tier for new or changed install scripts,
    do not run those scripts before a maintainer approves. Install with scripts
    disabled, or report local validation as the remaining gate.
