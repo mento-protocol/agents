@@ -24,6 +24,7 @@ resolve() {
 	else
 		resolve_first_publication
 	fi
+	resolve_fork_head
 	resolve_scope
 	resolve_remotes
 }
@@ -52,7 +53,9 @@ resolve_checkout() {
 		refuse "origin names $origin_slug but GitHub resolves it to $current (renamed or transferred)"
 	[[ $parent == "-" ]] && parent=""
 	CURRENT_REPO=$current
+	ORIGIN_DEFAULT_BRANCH=$default_branch
 	resolve_base_repo "$parent"
+	resolve_fork_of "$parent"
 
 	if [[ $BASE_REPO == "$CURRENT_REPO" ]]; then
 		DEFAULT_BRANCH=$default_branch
@@ -81,6 +84,22 @@ resolve_base_repo() {
 	else
 		BASE_REPO=$CURRENT_REPO
 	fi
+}
+
+# resolve_fork_of PARENT: --fork-of is an explicit opt-in to publish from a
+# fork checkout. It must name origin's GitHub parent, which is then the base
+# repository; a --base-repo that disagrees, or a checkout that is no fork of
+# it, is refused. Remotes alone never turn fork mode on.
+resolve_fork_of() {
+	local parent=$1
+	FORK_OF=""
+	[[ -n $FORK_OF_ARG ]] || return 0
+	valid_slug "$FORK_OF_ARG" || usage_error "invalid --fork-of: $FORK_OF_ARG"
+	[[ -n $parent && "$(lower "$FORK_OF_ARG")" == "$(lower "$parent")" ]] ||
+		refuse "--fork-of $FORK_OF_ARG: checkout origin $CURRENT_REPO is not a GitHub fork of it (parent: ${parent:-none})"
+	[[ "$(lower "$BASE_REPO")" == "$(lower "$parent")" ]] ||
+		refuse "--fork-of $FORK_OF_ARG disagrees with the base repository $BASE_REPO"
+	FORK_OF=$parent
 }
 
 # resolve_head_branch: HEAD_REF is the upstream branch of the current branch,
@@ -207,11 +226,35 @@ resolve_first_publication() {
 		refuse "first publication would push to $HEAD_REF, the base or default branch, because $RESOLVE_BRANCH tracks it or is it; run git branch --unset-upstream $RESOLVE_BRANCH or switch to a new branch, then resolve again"
 	fi
 	if [[ "$(lower "$CURRENT_REPO")" != "$(lower "$BASE_REPO")" ]]; then
-		# A fork checkout would push to its own origin and open a
-		# cross-repository PR that `pin` refuses for every adapter, so the same
-		# workflow could never drive it to ready. Stop before any push.
-		refuse "unsupported cross-repository first publication: the checkout is $CURRENT_REPO and the base is $BASE_REPO; stop before any push; publish from a checkout of $BASE_REPO, or leave the PR to the user"
+		# A fork checkout pushes to its own origin and opens a cross-repository
+		# PR that `pin` refuses for every adapter, so its repo-local gates cannot
+		# run. Only an explicit --fork-of accepts that; stop before any push.
+		local opt_in=""
+		[[ $MODE == "resolve" ]] && opt_in=", opt in with --fork-of $BASE_REPO,"
+		[[ -n $FORK_OF ]] ||
+			refuse "unsupported cross-repository first publication: the checkout is $CURRENT_REPO and the base is $BASE_REPO; stop before any push; publish from a checkout of $BASE_REPO$opt_in or leave the PR to the user"
 	fi
+}
+
+# resolve_fork_head: with --fork-of, for a first publication and for a bound
+# PR alike, the head must be origin's repository, which the authenticated gh
+# user owns, on a branch that is not the fork's default branch. A PR whose head
+# lives in the base repository is refused, so fork mode never pushes there.
+resolve_fork_head() {
+	local login
+	[[ -n $FORK_OF ]] || return 0
+	[[ "$(lower "$HEAD_REPO")" == "$(lower "$CURRENT_REPO")" ]] ||
+		refuse "fork publication pushes only to $CURRENT_REPO, but the head repository is $HEAD_REPO"
+	login=$(gh api user --jq '.login' 2>/dev/null) ||
+		unknown "cannot read the authenticated GitHub user"
+	valid_slug "${login-}/x" || unknown "GitHub returned no login for the authenticated user"
+	[[ "$(lower "$login")" == "$(lower "${CURRENT_REPO%%/*}")" ]] ||
+		refuse "fork publication pushes to $CURRENT_REPO, which the authenticated user $login does not own"
+	[[ $HEAD_REF != "$ORIGIN_DEFAULT_BRANCH" ]] ||
+		refuse "fork publication would push to $HEAD_REF, the default branch of $CURRENT_REPO; switch to a new branch, then resolve again"
+	# A bound PR skips resolve_first_publication, which checks the base's default.
+	[[ $HEAD_REF != "$DEFAULT_BRANCH" ]] ||
+		refuse "fork publication would push to $HEAD_REF, the default branch of $BASE_REPO; switch to a new branch, then resolve again"
 }
 
 # resolve_scope: validate the branch names and decide same-repo or cross-repo.
@@ -274,5 +317,20 @@ emit_identity() {
 	emit BASE_REMOTE_URL "$BASE_REMOTE_URL"
 	emit HEAD_REMOTE_PUSH_URL "$HEAD_REMOTE_PUSH_URL"
 	emit PUSH_REMOTE "$HEAD_REMOTE"
-	emit PUSH_REFSPEC "HEAD:refs/heads/$HEAD_REF"
+	local source=HEAD head_oid local_branch
+	if [[ $MODE == "resolve" ]]; then
+		# `push` pushes this commit, and only while HEAD is still it.
+		head_oid=$(git -C "$ROOT" rev-parse --verify --quiet 'HEAD^{commit}' 2>/dev/null) ||
+			unknown "cannot read local HEAD"
+		source=$head_oid
+		# The branch `push --set-upstream` configures; empty on a detached HEAD.
+		local_branch=$(git -C "$ROOT" symbolic-ref --quiet --short HEAD 2>/dev/null) || local_branch=""
+	fi
+	emit PUSH_REFSPEC "$source:refs/heads/$HEAD_REF"
+	emit FORK_OF "$FORK_OF"
+	emit PR_HEAD "${HEAD_REPO%%/*}:$HEAD_REF"
+	if [[ $MODE == "resolve" ]]; then
+		emit HEAD_OID "$head_oid"
+		emit LOCAL_BRANCH "$local_branch"
+	fi
 }

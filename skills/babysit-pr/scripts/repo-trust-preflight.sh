@@ -11,10 +11,10 @@
 #            repository. No PR, no fetch, no state. A checkout-only check;
 #            it does not replace `pin` before an adapter or a hook file.
 #   resolve  Bind the checkout, the base repository, and the head repository.
-#            Prints the publication target. Refuses an unsupported
-#            cross-repository first publication, or a first publication
-#            whose head branch is the base or default branch. Use before a
-#            push.
+#            Prints the publication target. Refuses a cross-repository first
+#            publication unless --fork-of names the base, and a first
+#            publication whose head branch is the base or default branch. Use
+#            before a push.
 #   pin      resolve, then require same-repository work through one canonical
 #            GitHub `origin`, fetch the base branch and the default branch
 #            with explicit refspecs, check both OIDs against GitHub, and write
@@ -23,7 +23,8 @@
 #            and re-read both branch OIDs from GitHub. Use immediately before
 #            and after each adapter call.
 #   push     Re-check the bound push remote and the checkout's transport
-#            config, then push HEAD with the bound refspec in the same process.
+#            config, then push the commit resolve bound, while HEAD still is it,
+#            with the bound refspec in the same process.
 #            --set-upstream for a first publication. Reads a resolve state file.
 #   published
 #            After a push: require the PR's head repository, head branch, and
@@ -39,6 +40,10 @@
 #   --base-repo O/R     base repository (default: the checkout's parent when it is
 #                       a fork, else the checkout's own repository)
 #   --base BRANCH       intended base branch; with --pr it must equal baseRefName
+#   --fork-of O/R       resolve only: opt in to a first publication from a fork
+#                       checkout. O/R must be origin's GitHub parent, origin must
+#                       belong to the authenticated gh user, and a second remote
+#                       must serve O/R. Never inferred from the remotes.
 #   --set-upstream      push only: set the upstream of the current branch
 #
 # Output: `KEY=value` lines, then one verdict line: `TRUST_OK`,
@@ -48,7 +53,8 @@
 # evidence obtained since the last successful pin as invalid):
 #   0  trusted and consistent
 #   1  refused: non-canonical or mismatched origin, cross-repository head for an
-#      adapter, unsupported cross-repository first publication, a first
+#      adapter, a cross-repository first publication without a valid --fork-of,
+#      maintainer edits off on a fork PR (published), a first
 #      publication onto the base or default branch, ambiguous target,
 #      checkout-local transport commands in git config
 #   2  usage error
@@ -95,6 +101,7 @@ STATE_FILE=""
 PR=""
 BASE_REPO_ARG=""
 BASE_ARG=""
+FORK_OF_ARG=""
 SET_UPSTREAM=0
 # Seconds `published` waits before its second read of a PR head that is not
 # local HEAD. REPO_TRUST_REREAD_SECONDS overrides it with 0 to 60, for the
@@ -146,6 +153,12 @@ while [[ $# -gt 0 ]]; do
 		BASE_ARG=$2
 		shift 2
 		;;
+	--fork-of)
+		[[ $# -ge 2 ]] || usage_error "--fork-of needs a value"
+		# shellcheck disable=SC2034 # read by repo-trust/resolve.sh
+		FORK_OF_ARG=$2
+		shift 2
+		;;
 	--set-upstream)
 		# shellcheck disable=SC2034 # read by repo-trust/publish.sh
 		SET_UPSTREAM=1
@@ -154,6 +167,8 @@ while [[ $# -gt 0 ]]; do
 	*) usage_error "unknown argument: $1" ;;
 	esac
 done
+
+[[ -z $FORK_OF_ARG || $MODE == "resolve" ]] || usage_error "--fork-of applies to resolve only"
 
 case "$MODE" in
 verify) verify ;;

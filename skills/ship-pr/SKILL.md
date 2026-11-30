@@ -82,11 +82,11 @@ readiness adapter: the repo's gate command, a closeout review, a `pnpm` probe, a
 is shared with `babysit-pr`; its header documents the exit codes. Keep two state files per run:
 one written by `resolve` and read by `published`, and one written by `pin` and read by `verify`.
 
-1. `resolve --state <file> [--pr <N>] [--base-repo <owner/repo>] [--base <branch>]` binds
-   `CURRENT_REPO`, `BASE_REPO`, `BASE_REMOTE`, `HEAD_REMOTE`, and an existing PR's real head
+1. `resolve --state <file> [--pr <N>] [--base-repo <owner/repo>] [--base <branch>] [--fork-of <owner/repo>]`
+   binds `CURRENT_REPO`, `BASE_REPO`, `BASE_REMOTE`, `HEAD_REMOTE`, and an existing PR's real head
    repository and branch. With no `--pr` it looks up the open PR for the branch's upstream on
    `BASE_REPO` and requires zero or one. Pass `--base` for a stacked first publication.
-2. `pin` with the same arguments before the first adapter. It requires same-repository work
+2. `pin` with the same arguments, minus `--fork-of`, before the first adapter. It requires same-repository work
    through one canonical GitHub `origin`, then fetches and pins the base and default-branch OIDs.
 3. `verify --state <file>` immediately before and after each adapter call. It re-checks the
    remotes and the retained refs, and re-reads both branch OIDs from GitHub.
@@ -356,12 +356,15 @@ new branch:   repo-trust-preflight.sh push --state <resolve-file> --set-upstream
 `push` re-reads a bound PR and pushes only while it is still open with the bound base and head.
 It also re-checks, in the same process, that the bound remote's effective push URL (after
 `pushInsteadOf` and `insteadOf`) is still the canonical URL of the head repository, and that no
-checkout-local transport command or `http.*` / `remote.<name>.proxy` override is configured. Then it runs `git push <PUSH_REMOTE>
-HEAD:refs/heads/<head branch>`, with the user's hooks. Exit 3 or 1 means nothing was pushed.
+checkout-local transport command or `http.*` / `remote.<name>.proxy` override is configured. Then,
+only while HEAD is the commit `resolve` bound (`HEAD_OID`), it runs `git push <PUSH_REMOTE>
+<HEAD_OID>:refs/heads/<head branch>`, with the user's hooks. Exit 3 or 1 means nothing was pushed.
 Exit 5 means `git push` itself failed, for example on a non-fast-forward.
 
-`resolve` refuses an unsupported cross-repository first publication (a fork checkout with no PR)
-before anything is pushed. Stop there and report it; do not push to the fork and open a PR by hand.
+`resolve` refuses a cross-repository first publication (a fork checkout with no PR) before any push.
+Opt in with `--fork-of <BASE_REPO>` only when the user or a trusted rule says to publish from the
+fork, then follow [fork publication](references/fork-publication.md); otherwise stop and report it.
+Never push to the fork and open a PR by hand.
 It also refuses a first publication whose head branch is the base or default branch (a branch
 that tracks `origin/main`, or trunk itself): create PR branches with `--no-track`, or run
 `git branch --unset-upstream`, then resolve again.
@@ -379,7 +382,7 @@ and branch to be the bound ones, and its
 head is a blocker, not a footnote. Never `--force` /
 `--force-with-lease`. On non-fast-forward (usually a collaborator or bot pushed): fetch,
 merge **once** keeping both sides and published review anchors, re-validate the files the reconciliation
-touched, retry the same `push` command once, then stop. Never discard the other side.
+touched, run `resolve` again and retry the push once, then stop. Never discard the other side.
 
 On the PR route, never create a draft PR: draft state suppresses
 automatic code review. Do not pass `--draft` to `gh pr create`. If the work cannot

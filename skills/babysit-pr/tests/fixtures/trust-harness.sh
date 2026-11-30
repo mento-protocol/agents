@@ -3,6 +3,7 @@
 #   babysit-pr/tests/repo-trust-preflight.test.sh
 #   babysit-pr/tests/repo-trust-adapter-guard.test.sh
 #   ship-pr/scripts/publish-target.test.sh
+#   ship-pr/scripts/fork-publication.test.sh
 #
 # The checkout is a real git repository, so remote URLs, insteadOf expansion,
 # refs, and HEAD behave as they do for a user. Two commands are faked:
@@ -18,6 +19,7 @@
 #                           replaces it when present, so a second read differs
 #     pr list            -> $FX/prlist.json ($FX/prlist.fail forces an error)
 #     api repos/R/branches/B -> $FX/branches/<B>.json
+#     api user           -> $FX/user.json (the authenticated user)
 #   Every gh call is logged to `$FX/gh.log`.
 # The caller sets TMP_DIR before sourcing. Global and system git config are
 # replaced so a developer's own insteadOf rules cannot change the result.
@@ -120,6 +122,7 @@ file=""
 case "${positional[0]:-} ${positional[1]:-}" in
   "repo view") slug=$(lower "${positional[2]}"); file="$FX/repo/${slug/\//__}.json" ;;
   "pr view") file="$FX/pr/${positional[2]}.json" ;;
+  "api user") file="$FX/user.json" ;;
   api\ repos/*/pulls\?*)
     # Like GitHub: filter `$FX/prlist.json` by the `head=owner:branch` query,
     # then serve pages of 30; without --paginate only the first page.
@@ -201,8 +204,13 @@ trust_branch_json() {
 	printf '{"name":"%s","commit":{"sha":"%s"},"protected":%s}\n' "$1" "$2" "$3" >"$FX/branches/${1//\//__}.json"
 }
 
-# trust_pr_json N HEAD_OWNER HEAD_NAME HEAD_REF HEAD_OID BASE_REF CROSS [STATE] [URL]
+# trust_pr_json N HEAD_OWNER HEAD_NAME HEAD_REF HEAD_OID BASE_REF CROSS [STATE] [URL] [MAINTAINER_CAN_MODIFY]
 trust_pr_json() {
-	printf '{"number":%s,"state":"%s","headRefName":"%s","headRefOid":"%s","baseRefName":"%s","isCrossRepository":%s,"headRepositoryOwner":{"login":"%s"},"headRepository":{"name":"%s"},"url":"%s"}\n' \
-		"$1" "${8:-OPEN}" "$4" "$5" "$6" "$7" "$2" "$3" "${9:-https://github.com/acme/widgets/pull/$1}" >"$FX/pr/$1.json"
+	printf '{"number":%s,"state":"%s","headRefName":"%s","headRefOid":"%s","baseRefName":"%s","isCrossRepository":%s,"headRepositoryOwner":{"login":"%s"},"headRepository":{"name":"%s"},"url":"%s","maintainerCanModify":%s}\n' \
+		"$1" "${8:-OPEN}" "$4" "$5" "$6" "$7" "$2" "$3" "${9:-https://github.com/acme/widgets/pull/$1}" "${10:-true}" >"$FX/pr/$1.json"
+}
+
+# trust_user_json LOGIN: the authenticated gh user.
+trust_user_json() {
+	printf '{"login":"%s"}\n' "$1" >"$FX/user.json"
 }
