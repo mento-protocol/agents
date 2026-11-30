@@ -82,8 +82,8 @@ readiness adapter: the repo's gate command, a closeout review, a `pnpm` probe, a
 is shared with `babysit-pr`; its header documents the exit codes. Keep two state files per run:
 one written by `resolve` and read by `published`, and one written by `pin` and read by `verify`.
 
-1. `resolve --state <file> [--pr <N>] [--base-repo <owner/repo>] [--base <branch>]` binds
-   `CURRENT_REPO`, `BASE_REPO`, `BASE_REMOTE`, `HEAD_REMOTE`, and an existing PR's real head
+1. `resolve --state <file> [--pr <N>] [--base-repo <owner/repo>] [--base <branch>] [--fork-of <owner/repo>]`
+   binds `CURRENT_REPO`, `BASE_REPO`, `BASE_REMOTE`, `HEAD_REMOTE`, and an existing PR's real head
    repository and branch. With no `--pr` it looks up the open PR for the branch's upstream on
    `BASE_REPO` and requires zero or one. Pass `--base` for a stacked first publication.
 2. `pin` with the same arguments before the first adapter. It requires same-repository work
@@ -360,8 +360,10 @@ checkout-local transport command or `http.*` / `remote.<name>.proxy` override is
 HEAD:refs/heads/<head branch>`, with the user's hooks. Exit 3 or 1 means nothing was pushed.
 Exit 5 means `git push` itself failed, for example on a non-fast-forward.
 
-`resolve` refuses an unsupported cross-repository first publication (a fork checkout with no PR)
-before anything is pushed. Stop there and report it; do not push to the fork and open a PR by hand.
+`resolve` refuses a cross-repository first publication (a fork checkout with no PR) before any push.
+Opt in with `--fork-of <BASE_REPO>` only when the user or a trusted rule says to publish from the
+fork, then follow [fork publication](references/fork-publication.md); otherwise stop and report it.
+Never push to the fork and open a PR by hand.
 It also refuses a first publication whose head branch is the base or default branch (a branch
 that tracks `origin/main`, or trunk itself): create PR branches with `--no-track`, or run
 `git branch --unset-upstream`, then resolve again.
