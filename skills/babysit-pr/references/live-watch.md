@@ -38,6 +38,13 @@ early. Either pipe also hides the poller's exit status. Read its output directly
 to a file and follow that file with `tail -f`. A `babysit-prs.sh … | tail -40` prints nothing
 for as long as the poller runs, even after the review it waits for has finished.
 
+**After `gh pr create` and `gh pr view`, gh recommends `gh event listen --resource <PR URL> --event
+...` to wait for reviews or state changes.** Event subscriptions are a preview feature, and the
+command can fail with `HTTP 403: Event subscriptions are not enabled for this account` (observed
+2026-11-30). When it fails or is not available, do not retry it: wait with the bundled poller or a
+small background poll script, which for a Codex review reads the comment with the
+`codex-review-state` marker from `gh api repos/<owner>/<repo>/issues/<N>/comments`.
+
 **Inside a subagent, poll in the foreground.** A subagent is not woken after its turn ends, so a
 background watch started inside one returns no verdict and the parent gets an empty hand-back.
 Run the poller as a bounded foreground call instead, and re-invoke it until every PR is terminal
