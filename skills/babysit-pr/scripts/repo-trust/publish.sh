@@ -10,7 +10,7 @@
 # insteadOf expanded by git) is still the bound canonical URL of the head
 # repository and that no checkout-local transport command is configured.
 push() {
-	local remote now slug status pr info pr_state base_ref head_ref owner name url args=(push)
+	local remote now want slug status pr info pr_state base_ref head_ref owner name url args=(push)
 	load_state
 	ROOT=$(state_value REPO_ROOT)
 	harden_path
@@ -42,6 +42,13 @@ push() {
 	[[ $slug == "$(lower "$(state_value HEAD_REPO)")" ]] ||
 		drift "push URL of $remote no longer serves $(state_value HEAD_REPO)"
 	transport_config_check
+	want=$(state_value HEAD_OID)
+	if [[ -n $want ]]; then
+		now=$(git -C "$ROOT" rev-parse --verify --quiet 'HEAD^{commit}' 2>/dev/null) ||
+			unknown "cannot read local HEAD before the push"
+		[[ $now == "$want" ]] ||
+			drift "HEAD is $now, not $want that resolve bound; resolve again; nothing was pushed"
+	fi
 	[[ $SET_UPSTREAM == "1" ]] && args+=(--set-upstream)
 	git -C "$ROOT" "${GIT_TRANSPORT_OVERRIDES[@]}" "${args[@]}" -- "$remote" "$(state_value PUSH_REFSPEC)"
 	status=$?
@@ -76,6 +83,21 @@ published_read() {
 		refuse "PR #$pr head branch is $ref, not the bound $(state_value HEAD_REF)"
 }
 
+# A fork publication must leave maintainer edits on, so the base repository's
+# maintainers can push to the head branch. `gh pr create` enables them unless
+# told otherwise; a fork owned by an organization cannot grant them.
+published_maintainer_edits() {
+	local pr=$1 can
+	can=$(gh pr view "$pr" --repo "$(state_value BASE_REPO)" --json maintainerCanModify \
+		--jq '.maintainerCanModify | tostring' 2>/dev/null) ||
+		unknown "cannot read maintainerCanModify for PR #$pr on $(state_value BASE_REPO)"
+	case "$can" in
+	true) ;;
+	false) refuse "PR #$pr on $(state_value BASE_REPO) has maintainer edits off; enable Allow edits by maintainers, then run published again" ;;
+	*) unknown "maintainerCanModify for PR #$pr read back as ${can:-empty}" ;;
+	esac
+}
+
 # GitHub can report the previous head for a moment after the branch ref moved,
 # so a head that is not local HEAD is read a second time after a pause. The
 # second read decides: the verdict is still drift unless the head equals local
@@ -96,6 +118,7 @@ published() {
 	fi
 	[[ $oid == "$local_head" ]] ||
 		drift "PR #$pr headRefOid is $oid, not local HEAD $local_head; the push did not reach the PR"
+	[[ -z "$(state_value FORK_OF)" ]] || published_maintainer_edits "$pr"
 	printf 'TRUST_OK published PR #%s at %s\n' "$pr" "$oid"
 	exit 0
 }
