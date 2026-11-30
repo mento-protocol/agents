@@ -24,6 +24,7 @@ resolve() {
 	else
 		resolve_first_publication
 	fi
+	resolve_fork_head
 	resolve_scope
 	resolve_remotes
 }
@@ -232,14 +233,18 @@ resolve_first_publication() {
 		[[ $MODE == "resolve" ]] && opt_in=", opt in with --fork-of $BASE_REPO,"
 		[[ -n $FORK_OF ]] ||
 			refuse "unsupported cross-repository first publication: the checkout is $CURRENT_REPO and the base is $BASE_REPO; stop before any push; publish from a checkout of $BASE_REPO$opt_in or leave the PR to the user"
-		resolve_fork_publication
 	fi
 }
 
-# resolve_fork_publication: the fork must belong to the authenticated gh user,
-# and the head branch must not be the fork's own default branch either.
-resolve_fork_publication() {
+# resolve_fork_head: with --fork-of, for a first publication and for a bound
+# PR alike, the head must be origin's repository, which the authenticated gh
+# user owns, on a branch that is not the fork's default branch. A PR whose head
+# lives in the base repository is refused, so fork mode never pushes there.
+resolve_fork_head() {
 	local login
+	[[ -n $FORK_OF ]] || return 0
+	[[ "$(lower "$HEAD_REPO")" == "$(lower "$CURRENT_REPO")" ]] ||
+		refuse "fork publication pushes only to $CURRENT_REPO, but the head repository is $HEAD_REPO"
 	login=$(gh api user --jq '.login' 2>/dev/null) ||
 		unknown "cannot read the authenticated GitHub user"
 	valid_slug "${login-}/x" || unknown "GitHub returned no login for the authenticated user"

@@ -21,9 +21,11 @@ that rule applies. Never pick fork mode because the remotes look like a fork.
 
 `pin` refuses cross-repository work, so the repository-local gates, adapters and
 closeout reviews that need it cannot run. Report each one on its own `Not run:`
-line with that cause. The explicit fork request or standing rule accepts this gap
-for publication. It does not turn a not-run gate into a pass, and the base
-repository's CI on the PR stays required for readiness.
+line with that cause. A fork request or standing rule chooses where to publish;
+it does not accept that gap. Publish only when the user accepts the specific
+gap, as §0 requires, and stop when a required verification depends on a gate that
+cannot run and no one with that authority accepted it. A not-run gate is never a
+pass, and the base repository's CI on the PR stays required for readiness.
 
 ## Body
 
@@ -43,11 +45,18 @@ repo-trust-preflight.sh published --state <file> --pr <N>
 ```
 
 `resolve --fork-of` checks the preconditions above and prints `PR_HEAD`
-(`<fork owner>:<branch>`) and `HEAD_OID`. It still finds an open PR for that
-head first and binds it instead of creating another one. `push` refuses when
-HEAD moved since `resolve`, and pushes only to `origin`, after re-checking its
-canonical push URL. `push` never pushes to the base repository and never
-force-pushes.
+(`<fork owner>:<branch>`) and `HEAD_OID`. It refuses a `--pr` whose head is not
+origin's repository. When it binds an open PR for that head (`PR_STATE=OPEN`),
+skip `gh pr create` and follow "Later updates". With no upstream on the branch,
+an open PR for the same branch name makes `resolve` refuse and ask for `--pr`:
+check that PR's head is `PR_HEAD`, then resolve with `--pr <N>`. `push` pushes
+`HEAD_OID` only while HEAD still equals it, and only to `origin`, after
+re-checking its canonical push URL. It never pushes to the base repository and
+never force-pushes.
+
+Name the base on every later `gh pr` command (`--repo <BASE_REPO>` or the PR's
+URL), including the §5 draft check and `gh pr ready`: in a fork checkout a bare
+PR number can resolve against the fork.
 
 Keep maintainer edits on: do not pass `--no-maintainer-edit` or `--draft`.
 After a REST create, pass `-F maintainer_can_modify=true` in the same call.

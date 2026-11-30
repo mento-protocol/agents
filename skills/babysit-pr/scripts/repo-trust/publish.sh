@@ -10,7 +10,7 @@
 # insteadOf expanded by git) is still the bound canonical URL of the head
 # repository and that no checkout-local transport command is configured.
 push() {
-	local remote now want slug status pr info pr_state base_ref head_ref owner name url args=(push)
+	local remote now want branch refspec slug status pr info pr_state base_ref head_ref owner name url args=(push)
 	load_state
 	ROOT=$(state_value REPO_ROOT)
 	harden_path
@@ -43,20 +43,31 @@ push() {
 		drift "push URL of $remote no longer serves $(state_value HEAD_REPO)"
 	transport_config_check
 	want=$(state_value HEAD_OID)
-	if [[ -n $want ]]; then
-		now=$(git -C "$ROOT" rev-parse --verify --quiet 'HEAD^{commit}' 2>/dev/null) ||
-			unknown "cannot read local HEAD before the push"
-		[[ $now == "$want" ]] ||
-			drift "HEAD is $now, not $want that resolve bound; resolve again; nothing was pushed"
+	[[ $want =~ ^[0-9a-f]{40}$ ]] || drift "push needs the HEAD_OID that resolve binds; resolve again"
+	if [[ $SET_UPSTREAM == "1" ]]; then
+		branch=$(git -C "$ROOT" symbolic-ref --quiet --short HEAD 2>/dev/null) ||
+			refuse "--set-upstream needs a branch; HEAD is detached"
 	fi
-	[[ $SET_UPSTREAM == "1" ]] && args+=(--set-upstream)
-	git -C "$ROOT" "${GIT_TRANSPORT_OVERRIDES[@]}" "${args[@]}" -- "$remote" "$(state_value PUSH_REFSPEC)"
+	now=$(git -C "$ROOT" rev-parse --verify --quiet 'HEAD^{commit}' 2>/dev/null) ||
+		unknown "cannot read local HEAD before the push"
+	[[ $now == "$want" ]] ||
+		drift "HEAD is $now, not $want that resolve bound; resolve again; nothing was pushed"
+	# Push the bound commit itself, so a HEAD that moves now cannot be published.
+	refspec="$want:refs/heads/$(state_value HEAD_REF)"
+	git -C "$ROOT" "${GIT_TRANSPORT_OVERRIDES[@]}" "${args[@]}" -- "$remote" "$refspec"
 	status=$?
 	if [[ $status != "0" ]]; then
 		printf 'TRUST_PUSH_FAILED git push exited %s\n' "$status"
 		exit 5
 	fi
-	printf 'TRUST_OK pushed %s to %s\n' "$(state_value PUSH_REFSPEC)" "$remote"
+	# An object name as the source sets no upstream, so set it as --set-upstream would.
+	if [[ $SET_UPSTREAM == "1" ]]; then
+		if ! git -C "$ROOT" config "branch.$branch.remote" "$remote" ||
+			! git -C "$ROOT" config "branch.$branch.merge" "refs/heads/$(state_value HEAD_REF)"; then
+			unknown "pushed $refspec to $remote but cannot set the upstream of $branch"
+		fi
+	fi
+	printf 'TRUST_OK pushed %s to %s\n' "$refspec" "$remote"
 	exit 0
 }
 

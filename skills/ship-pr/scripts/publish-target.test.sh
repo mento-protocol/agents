@@ -197,7 +197,7 @@ run_preflight 0 resolve --pr 11 --base-repo acme/widgets --state "$STATE"
 expect_line "HEAD_REMOTE=-fork" "dash-named remote"
 expect_line "PUSH_REMOTE=-fork" "dash-named remote"
 run_preflight 0 push --state "$STATE"
-grep -qx "push -fork HEAD:refs/heads/patch-1" "$FX/push.log" ||
+grep -qx "push -fork $C2:refs/heads/patch-1" "$FX/push.log" ||
 	fail "dash-named remote: expected git push to the -fork remote"
 
 # The same PR from a fork checkout: origin is the head, the parent is the base.
@@ -243,15 +243,38 @@ reset_fixture
 trust_pr_json 9 acme widgets feature "$C2" main false
 run_preflight 0 resolve --pr 9 --state "$STATE"
 run_preflight 0 push --state "$STATE"
-expect_out "TRUST_OK pushed HEAD:refs/heads/feature to origin" "bound push"
-grep -qx "push origin HEAD:refs/heads/feature" "$FX/push.log" ||
-	fail "bound push: expected git push origin HEAD:refs/heads/feature"
+expect_out "TRUST_OK pushed $C2:refs/heads/feature to origin" "bound push"
+grep -qx "push origin $C2:refs/heads/feature" "$FX/push.log" ||
+	fail "bound push: expected git push of the bound commit to origin feature"
 
 reset_fixture
 run_preflight 0 resolve --state "$STATE"
 run_preflight 0 push --state "$STATE" --set-upstream
-grep -qx "push --set-upstream origin HEAD:refs/heads/feature" "$FX/push.log" ||
-	fail "first-publication push: expected --set-upstream with the bound refspec"
+grep -qx "push origin $C2:refs/heads/feature" "$FX/push.log" ||
+	fail "first-publication push: expected the bound commit pushed to origin feature"
+[[ "$("$REAL_GIT" -C "$WORK" config branch.feature.remote)" == "origin" &&
+"$("$REAL_GIT" -C "$WORK" config branch.feature.merge)" == "refs/heads/feature" ]] ||
+	fail "first-publication push: expected the upstream set to origin/feature"
+
+# A PR push from a detached HEAD still works; --set-upstream needs a branch.
+reset_fixture
+trust_pr_json 9 acme widgets feature "$C2" main false
+"$REAL_GIT" -C "$WORK" checkout -q --detach
+run_preflight 0 resolve --pr 9 --state "$STATE"
+run_preflight 1 push --state "$STATE" --set-upstream
+expect_out "TRUST_REFUSED --set-upstream needs a branch; HEAD is detached" "detached --set-upstream"
+[[ ! -f "$FX/push.log" ]] || fail "detached --set-upstream: ran git push"
+run_preflight 0 push --state "$STATE"
+grep -qx "push origin $C2:refs/heads/feature" "$FX/push.log" ||
+	fail "detached push: expected the bound commit pushed to origin feature"
+
+# A state file without the bound HEAD (written before push pinned it) is drift.
+reset_fixture
+run_preflight 0 resolve --state "$STATE"
+grep -v '^HEAD_OID=' "$STATE" >"$STATE.new" && mv "$STATE.new" "$STATE"
+run_preflight 3 push --state "$STATE"
+expect_out "TRUST_DRIFT push needs the HEAD_OID that resolve binds" "state without HEAD_OID"
+[[ ! -f "$FX/push.log" ]] || fail "state without HEAD_OID: ran git push"
 
 # A PR closed or retargeted between resolve and push is not pushed to.
 reset_fixture

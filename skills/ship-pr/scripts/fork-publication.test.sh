@@ -83,8 +83,10 @@ expect_line "TRUST_OK resolve cross-repo" "fork first publication"
 grep -qF "repos/acme/widgets/pulls?state=open&per_page=100&head=me:feature" "$FX/gh.log" ||
 	fail "fork first publication: expected an open-PR lookup for me:feature on the base"
 run_preflight 0 push --state "$STATE" --set-upstream
-grep -qx "push --set-upstream origin HEAD:refs/heads/feature" "$FX/push.log" ||
-	fail "fork push: expected git push --set-upstream origin HEAD:refs/heads/feature"
+grep -qx "push origin $C2:refs/heads/feature" "$FX/push.log" ||
+	fail "fork push: expected the bound commit pushed to origin feature"
+[[ "$("$REAL_GIT" -C "$WORK" config branch.feature.remote)" == "origin" ]] ||
+	fail "fork push: expected the upstream set to origin"
 trust_pr_json 30 me widgets feature "$C2" main true
 run_preflight 0 published --state "$STATE" --pr 30
 expect_out "TRUST_OK published PR #30 at $C2" "fork published"
@@ -227,6 +229,29 @@ run_preflight 3 push --state "$STATE" --set-upstream
 expect_out "TRUST_DRIFT push URL of origin changed since resolve" "pushInsteadOf to the base after resolve"
 [[ ! -f "$FX/push.log" ]] || fail "pushInsteadOf to the base after resolve: ran git push"
 
+# --- --fork-of with a bound PR keeps every fork check. -----------------------
+# A PR whose head lives in the base repository: fork mode never pushes there.
+reset_fork
+trust_pr_json 40 acme widgets main "$C2" release false
+run_preflight 1 resolve --fork-of acme/widgets --pr 40 --state "$STATE"
+expect_out "TRUST_REFUSED fork publication pushes only to me/widgets, but the head repository is acme/widgets" "PR head in the base"
+no_push_target "PR head in the base"
+# Another owner's fork PR, and a PR from the fork's default branch.
+reset_fork
+"$REAL_GIT" -C "$WORK" remote add theirs https://github.com/someone/widgets.git
+trust_pr_json 41 someone widgets feature "$C2" main true
+run_preflight 1 resolve --fork-of acme/widgets --pr 41 --state "$STATE"
+expect_out "fork publication pushes only to me/widgets, but the head repository is someone/widgets" "other owner's PR"
+reset_fork
+trust_pr_json 42 me widgets main "$C2" main true
+run_preflight 1 resolve --fork-of acme/widgets --pr 42 --state "$STATE"
+expect_out "TRUST_REFUSED fork publication would push to main, the default branch of me/widgets" "PR from the fork's main"
+reset_fork
+trust_user_json someone
+trust_pr_json 30 me widgets feature "$C2" main true
+run_preflight 1 resolve --fork-of acme/widgets --pr 30 --state "$STATE"
+expect_out "which the authenticated user someone does not own" "PR on another user's fork"
+
 # --- Later updates bind the PR as a cross-repository head. -------------------
 reset_fork
 "$REAL_GIT" -C "$WORK" update-ref refs/remotes/origin/feature "$C2"
@@ -239,8 +264,8 @@ expect_line "SCOPE=cross-repo" "later update by upstream"
 expect_line "PUSH_REMOTE=origin" "later update by upstream"
 expect_line "FORK_OF=" "later update by upstream"
 run_preflight 0 push --state "$STATE"
-grep -qx "push origin HEAD:refs/heads/feature" "$FX/push.log" ||
-	fail "later update: expected git push origin HEAD:refs/heads/feature"
+grep -qx "push origin $C2:refs/heads/feature" "$FX/push.log" ||
+	fail "later update: expected the bound commit pushed to origin feature"
 run_preflight 0 resolve --pr 30 --state "$STATE"
 expect_line "HEAD_REPO=me/widgets" "later update by --pr"
 # --fork-of on a branch whose PR exists binds that PR instead of a second one.

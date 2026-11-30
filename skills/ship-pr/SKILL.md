@@ -356,9 +356,9 @@ new branch:   repo-trust-preflight.sh push --state <resolve-file> --set-upstream
 `push` re-reads a bound PR and pushes only while it is still open with the bound base and head.
 It also re-checks, in the same process, that the bound remote's effective push URL (after
 `pushInsteadOf` and `insteadOf`) is still the canonical URL of the head repository, and that no
-checkout-local transport command or `http.*` / `remote.<name>.proxy` override is configured. Then it runs `git push <PUSH_REMOTE>
-HEAD:refs/heads/<head branch>`, with the user's hooks, and only while HEAD is the commit `resolve`
-bound. Exit 3 or 1 means nothing was pushed.
+checkout-local transport command or `http.*` / `remote.<name>.proxy` override is configured. Then,
+only while HEAD is the commit `resolve` bound (`HEAD_OID`), it runs `git push <PUSH_REMOTE>
+<HEAD_OID>:refs/heads/<head branch>`, with the user's hooks. Exit 3 or 1 means nothing was pushed.
 Exit 5 means `git push` itself failed, for example on a non-fast-forward.
 
 `resolve` refuses a cross-repository first publication (a fork checkout with no PR) before any push.
