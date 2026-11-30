@@ -67,8 +67,12 @@ lookup in §5 uses the same `<fork owner>:<branch>` head.
 
 ## Later updates
 
-Later pushes bind that PR as a cross-repository head without `--fork-of`:
-`resolve --state <file> --pr <N>`, or bare `resolve` once the branch tracks
-`origin/<branch>`, then `push --state <file>` and `published`. The follow-through
-watches the base repository's checks and review threads. Adapters that need
-`pin` stay not run.
+Keep passing `--fork-of <BASE_REPO>` on every later `resolve`, with `--pr <N>`
+or once the branch tracks `origin/<branch>`, then `push --state <file>` and
+`published --state <file>`. With `--fork-of`, `resolve` binds the open PR as a
+cross-repository head and keeps the fork checks, and `published` re-checks
+maintainer edits. Without it the PR still binds, but `published` skips that
+check. Hand the follow-through (`babysit-pr`) the PR's URL, not a bare number:
+in a fork checkout a bare number can resolve against the fork. It watches the
+base repository's checks and review threads. Adapters that need `pin` stay not
+run.
