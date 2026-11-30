@@ -45,15 +45,19 @@ push() {
 	want=$(state_value HEAD_OID)
 	[[ $want =~ ^[0-9a-f]{40}$ ]] || drift "push needs the HEAD_OID that resolve binds; resolve again"
 	if [[ $SET_UPSTREAM == "1" ]]; then
-		branch=$(git -C "$ROOT" symbolic-ref --quiet --short HEAD 2>/dev/null) ||
-			refuse "--set-upstream needs a branch; HEAD is detached"
+		branch=$(state_value LOCAL_BRANCH)
+		[[ -n $branch ]] || refuse "--set-upstream needs a branch; HEAD was detached at resolve"
+		[[ "$(git -C "$ROOT" symbolic-ref --quiet --short HEAD 2>/dev/null)" == "$branch" ]] ||
+			drift "the current branch is no longer $branch that resolve bound; resolve again; nothing was pushed"
 	fi
 	now=$(git -C "$ROOT" rev-parse --verify --quiet 'HEAD^{commit}' 2>/dev/null) ||
 		unknown "cannot read local HEAD before the push"
 	[[ $now == "$want" ]] ||
 		drift "HEAD is $now, not $want that resolve bound; resolve again; nothing was pushed"
 	# Push the bound commit itself, so a HEAD that moves now cannot be published.
-	refspec="$want:refs/heads/$(state_value HEAD_REF)"
+	refspec=$(state_value PUSH_REFSPEC)
+	[[ $refspec == "$want:refs/heads/$(state_value HEAD_REF)" ]] ||
+		drift "state file push refspec $refspec does not push HEAD_OID; resolve again"
 	git -C "$ROOT" "${GIT_TRANSPORT_OVERRIDES[@]}" "${args[@]}" -- "$remote" "$refspec"
 	status=$?
 	if [[ $status != "0" ]]; then

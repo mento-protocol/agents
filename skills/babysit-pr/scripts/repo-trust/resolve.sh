@@ -314,14 +314,20 @@ emit_identity() {
 	emit BASE_REMOTE_URL "$BASE_REMOTE_URL"
 	emit HEAD_REMOTE_PUSH_URL "$HEAD_REMOTE_PUSH_URL"
 	emit PUSH_REMOTE "$HEAD_REMOTE"
-	emit PUSH_REFSPEC "HEAD:refs/heads/$HEAD_REF"
+	local source=HEAD head_oid local_branch
+	if [[ $MODE == "resolve" ]]; then
+		# `push` pushes this commit, and only while HEAD is still it.
+		head_oid=$(git -C "$ROOT" rev-parse --verify --quiet 'HEAD^{commit}' 2>/dev/null) ||
+			unknown "cannot read local HEAD"
+		source=$head_oid
+		# The branch `push --set-upstream` configures; empty on a detached HEAD.
+		local_branch=$(git -C "$ROOT" symbolic-ref --quiet --short HEAD 2>/dev/null) || local_branch=""
+	fi
+	emit PUSH_REFSPEC "$source:refs/heads/$HEAD_REF"
 	emit FORK_OF "$FORK_OF"
 	emit PR_HEAD "${HEAD_REPO%%/*}:$HEAD_REF"
 	if [[ $MODE == "resolve" ]]; then
-		# `push` refuses when HEAD moved after this resolve.
-		local head_oid
-		head_oid=$(git -C "$ROOT" rev-parse --verify --quiet 'HEAD^{commit}' 2>/dev/null) ||
-			unknown "cannot read local HEAD"
 		emit HEAD_OID "$head_oid"
+		emit LOCAL_BRANCH "$local_branch"
 	fi
 }

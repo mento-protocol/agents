@@ -86,7 +86,7 @@ one written by `resolve` and read by `published`, and one written by `pin` and r
    binds `CURRENT_REPO`, `BASE_REPO`, `BASE_REMOTE`, `HEAD_REMOTE`, and an existing PR's real head
    repository and branch. With no `--pr` it looks up the open PR for the branch's upstream on
    `BASE_REPO` and requires zero or one. Pass `--base` for a stacked first publication.
-2. `pin` with the same arguments before the first adapter. It requires same-repository work
+2. `pin` with the same arguments, minus `--fork-of`, before the first adapter. It requires same-repository work
    through one canonical GitHub `origin`, then fetches and pins the base and default-branch OIDs.
 3. `verify --state <file>` immediately before and after each adapter call. It re-checks the
    remotes and the retained refs, and re-reads both branch OIDs from GitHub.

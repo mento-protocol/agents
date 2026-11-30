@@ -75,7 +75,7 @@ expect_line "PR_STATE=NONE" "fork first publication"
 expect_line "BASE_REF=main" "fork first publication"
 expect_line "BASE_REMOTE=upstream" "fork first publication"
 expect_line "PUSH_REMOTE=origin" "fork first publication"
-expect_line "PUSH_REFSPEC=HEAD:refs/heads/feature" "fork first publication"
+expect_line "PUSH_REFSPEC=$C2:refs/heads/feature" "fork first publication"
 expect_line "FORK_OF=acme/widgets" "fork first publication"
 expect_line "PR_HEAD=me:feature" "fork first publication"
 expect_line "HEAD_OID=$C2" "fork first publication"
@@ -207,13 +207,20 @@ reset_fork
 run_preflight 1 resolve --fork-of acme/widgets --state "$STATE"
 expect_out "TRUST_REFUSED origin is not a canonical GitHub URL" "non-canonical origin"
 no_push_target "non-canonical origin"
-# A second remote for the fork is ambiguous: the push target must be origin.
+# A second remote for the fork does not make it ambiguous: origin wins.
 reset_fork
 "$REAL_GIT" -C "$WORK" remote add mine https://github.com/me/widgets.git
 run_preflight 0 resolve --fork-of acme/widgets --state "$STATE"
 expect_line "PUSH_REMOTE=origin" "origin preferred over a duplicate fork remote"
 
 # --- push re-checks the bound remote and the bound HEAD. ---------------------
+# A branch switch on the same commit would set the upstream of the wrong branch.
+reset_fork
+run_preflight 0 resolve --fork-of acme/widgets --state "$STATE"
+"$REAL_GIT" -C "$WORK" checkout -q -b other
+run_preflight 3 push --state "$STATE" --set-upstream
+expect_out "TRUST_DRIFT the current branch is no longer feature that resolve bound" "branch switched"
+[[ ! -f "$FX/push.log" ]] || fail "branch switched: ran git push"
 reset_fork
 run_preflight 0 resolve --fork-of acme/widgets --state "$STATE"
 printf 'three\n' >>"$WORK/file"

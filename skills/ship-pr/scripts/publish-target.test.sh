@@ -72,7 +72,7 @@ run_preflight 0 resolve --state "$STATE"
 expect_line "PR_STATE=NONE" "first publication"
 expect_line "BASE_REF=main" "first publication"
 expect_line "PUSH_REMOTE=origin" "first publication"
-expect_line "PUSH_REFSPEC=HEAD:refs/heads/feature" "first publication"
+expect_line "PUSH_REFSPEC=$C2:refs/heads/feature" "first publication"
 expect_line "TRUST_OK resolve same-repo" "first publication"
 grep -qF "repos/acme/widgets/pulls?state=open&per_page=100&head=acme:feature" "$FX/gh.log" ||
 	fail "first publication: expected an open-PR lookup on the base repository"
@@ -105,7 +105,7 @@ trust_pr_json 9 acme widgets feat-remote "$C2" main false
 run_preflight 0 resolve --state "$STATE"
 expect_line "PR=9" "upstream-bound PR"
 expect_line "PUSH_REMOTE=origin" "upstream-bound PR"
-expect_line "PUSH_REFSPEC=HEAD:refs/heads/feat-remote" "upstream-bound PR"
+expect_line "PUSH_REFSPEC=$C2:refs/heads/feat-remote" "upstream-bound PR"
 grep -qF "head=acme:feat-remote" "$FX/gh.log" ||
 	fail "upstream-bound PR: expected the lookup to use the upstream branch"
 
@@ -161,7 +161,7 @@ prlist_json 9:acme:widgets:feature
 trust_pr_json 9 acme widgets feature "$C2" main false
 run_preflight 0 resolve --state "$STATE"
 expect_line "HEAD_REF=feature" "slash-named remote"
-expect_line "PUSH_REFSPEC=HEAD:refs/heads/feature" "slash-named remote"
+expect_line "PUSH_REFSPEC=$C2:refs/heads/feature" "slash-named remote"
 
 reset_fixture
 trust_pr_json 9 acme widgets feature "$C2" main false MERGED
@@ -185,7 +185,7 @@ expect_line "HEAD_REPO=me/widgets" "fork PR from a base checkout"
 expect_line "BASE_REMOTE=origin" "fork PR from a base checkout"
 expect_line "HEAD_REMOTE=fork" "fork PR from a base checkout"
 expect_line "PUSH_REMOTE=fork" "fork PR from a base checkout"
-expect_line "PUSH_REFSPEC=HEAD:refs/heads/patch-1" "fork PR from a base checkout"
+expect_line "PUSH_REFSPEC=$C2:refs/heads/patch-1" "fork PR from a base checkout"
 grep -qF "pr view 11 --repo acme/widgets" "$FX/gh.log" ||
 	fail "fork PR from a base checkout: expected the PR lookup on the base repository"
 
@@ -211,7 +211,7 @@ expect_line "CURRENT_REPO=me/widgets" "fork checkout"
 expect_line "BASE_REPO=acme/widgets" "fork checkout"
 expect_line "BASE_REMOTE=upstream" "fork checkout"
 expect_line "PUSH_REMOTE=origin" "fork checkout"
-expect_line "PUSH_REFSPEC=HEAD:refs/heads/patch-1" "fork checkout"
+expect_line "PUSH_REFSPEC=$C2:refs/heads/patch-1" "fork checkout"
 
 # A head repository with no push remote stops before any push.
 reset_fixture
@@ -262,7 +262,7 @@ trust_pr_json 9 acme widgets feature "$C2" main false
 "$REAL_GIT" -C "$WORK" checkout -q --detach
 run_preflight 0 resolve --pr 9 --state "$STATE"
 run_preflight 1 push --state "$STATE" --set-upstream
-expect_out "TRUST_REFUSED --set-upstream needs a branch; HEAD is detached" "detached --set-upstream"
+expect_out "TRUST_REFUSED --set-upstream needs a branch; HEAD was detached at resolve" "detached --set-upstream"
 [[ ! -f "$FX/push.log" ]] || fail "detached --set-upstream: ran git push"
 run_preflight 0 push --state "$STATE"
 grep -qx "push origin $C2:refs/heads/feature" "$FX/push.log" ||
