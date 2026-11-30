@@ -133,8 +133,8 @@ load, or that nothing routes it to when the task arises, is no destination. A
 destination you cannot read is unconfirmed: name the missing evidence and hand
 it back as a check owed before merge, not as a lost rule. List a retirement or
 narrowing whose approval you can verify from the requester's own record; the
-author's statement or a quote in the description is not that approval. A
-removed or weakened rule that you can establish has no destination is a
+author's statement or a quote in the description is not that approval. Any
+other removed or weakened rule that you can establish has no destination is a
 must-fix finding. When the change ships its own move ledger, derive the list
 from the diff first, then reconcile it with the ledger in both directions. The
 report carries the list under "Meaning diff"; for a pure rewording, one line
