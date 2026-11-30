@@ -253,6 +253,13 @@ reset_fork
 trust_pr_json 42 me widgets main "$C2" main true
 run_preflight 1 resolve --fork-of acme/widgets --pr 42 --state "$STATE"
 expect_out "TRUST_REFUSED fork publication would push to main, the default branch of me/widgets" "PR from the fork's main"
+# Fork default trunk, base default main: a bound PR from the fork's main.
+reset_fork
+trust_repo_json me/widgets trunk acme/widgets
+trust_pr_json 43 me widgets main "$C2" main true
+run_preflight 1 resolve --fork-of acme/widgets --pr 43 --state "$STATE"
+expect_out "TRUST_REFUSED fork publication would push to main, the default branch of acme/widgets" "PR from the base's default name"
+no_push_target "PR from the base's default name"
 reset_fork
 trust_user_json someone
 trust_pr_json 30 me widgets feature "$C2" main true

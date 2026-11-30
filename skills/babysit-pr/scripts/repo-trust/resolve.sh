@@ -252,6 +252,9 @@ resolve_fork_head() {
 		refuse "fork publication pushes to $CURRENT_REPO, which the authenticated user $login does not own"
 	[[ $HEAD_REF != "$ORIGIN_DEFAULT_BRANCH" ]] ||
 		refuse "fork publication would push to $HEAD_REF, the default branch of $CURRENT_REPO; switch to a new branch, then resolve again"
+	# A bound PR skips resolve_first_publication, which checks the base's default.
+	[[ $HEAD_REF != "$DEFAULT_BRANCH" ]] ||
+		refuse "fork publication would push to $HEAD_REF, the default branch of $BASE_REPO; switch to a new branch, then resolve again"
 }
 
 # resolve_scope: validate the branch names and decide same-repo or cross-repo.
