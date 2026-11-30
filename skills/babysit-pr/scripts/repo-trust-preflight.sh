@@ -23,7 +23,8 @@
 #            and re-read both branch OIDs from GitHub. Use immediately before
 #            and after each adapter call.
 #   push     Re-check the bound push remote and the checkout's transport
-#            config, then push HEAD with the bound refspec in the same process.
+#            config, then push the commit resolve bound, while HEAD still is it,
+#            with the bound refspec in the same process.
 #            --set-upstream for a first publication. Reads a resolve state file.
 #   published
 #            After a push: require the PR's head repository, head branch, and

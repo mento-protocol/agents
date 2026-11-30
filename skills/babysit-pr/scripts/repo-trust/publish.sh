@@ -5,20 +5,12 @@
 
 # ------------------------------------------------------------------- push ----
 
-# Push HEAD to the remote and refspec that `resolve` bound, after re-checking
-# in this process that the remote's effective push URL (pushInsteadOf and
-# insteadOf expanded by git) is still the bound canonical URL of the head
-# repository and that no checkout-local transport command is configured.
-push() {
-	local remote now want branch refspec slug status pr info pr_state base_ref head_ref owner name url args=(push)
-	load_state
-	ROOT=$(state_value REPO_ROOT)
-	harden_path
-	[[ "$(state_value MODE)" == "resolve" ]] || drift "push needs a state file written by resolve"
+# The PR may have closed or been retargeted since resolve; push only to a
+# target that is still the bound, open one.
+push_recheck_pr() {
+	local pr info pr_state base_ref head_ref owner name url
 	pr=$(state_value PR)
 	if [[ -n $pr ]]; then
-		# The PR may have closed or been retargeted since resolve; push only to a
-		# target that is still the bound, open one.
 		info=$(gh pr view "$pr" --repo "$(state_value BASE_REPO)" \
 			--json state,baseRefName,headRefName,headRepository,headRepositoryOwner,url \
 			--jq '[.state, .baseRefName, .headRefName, (.headRepositoryOwner.login // "-"), (.headRepository.name // "-"), .url] | @tsv' 2>/dev/null) ||
@@ -34,14 +26,12 @@ push() {
 		[[ $head_ref == "$(state_value HEAD_REF)" && "$(lower "$owner/$name")" == "$(lower "$(state_value HEAD_REPO)")" ]] ||
 			drift "PR #$pr head is now $owner/$name:$head_ref, not the bound $(state_value HEAD_REPO):$(state_value HEAD_REF); nothing was pushed"
 	fi
-	remote=$(state_value PUSH_REMOTE)
-	now=$(remote_url "$remote" --push) || drift "push remote $remote is missing or has several push URLs"
-	[[ $now == "$(state_value HEAD_REMOTE_PUSH_URL)" ]] ||
-		drift "push URL of $remote changed since resolve: $(redact_url "$now")"
-	slug=$(canonical_slug "$now") || drift "push URL of $remote is no longer a canonical GitHub URL"
-	[[ $slug == "$(lower "$(state_value HEAD_REPO)")" ]] ||
-		drift "push URL of $remote no longer serves $(state_value HEAD_REPO)"
-	transport_config_check
+}
+
+# Set the caller's refspec to the commit resolve bound, and its branch to the
+# bound local branch for --set-upstream. Refuses when HEAD or the branch moved.
+push_bound_refspec() {
+	local want now
 	want=$(state_value HEAD_OID)
 	[[ $want =~ ^[0-9a-f]{40}$ ]] || drift "push needs the HEAD_OID that resolve binds; resolve again"
 	if [[ $SET_UPSTREAM == "1" ]]; then
@@ -58,6 +48,29 @@ push() {
 	refspec=$(state_value PUSH_REFSPEC)
 	[[ $refspec == "$want:refs/heads/$(state_value HEAD_REF)" ]] ||
 		drift "state file push refspec $refspec does not push HEAD_OID; resolve again"
+}
+
+# Push the commit `resolve` bound (HEAD_OID, while HEAD still equals it) to the
+# remote and branch it bound, after re-checking in this process that the
+# remote's effective push URL (pushInsteadOf and insteadOf expanded by git) is
+# still the bound canonical URL of the head repository and that no
+# checkout-local transport command is configured.
+push() {
+	local remote now slug status branch="" refspec="" args=(push)
+	load_state
+	ROOT=$(state_value REPO_ROOT)
+	harden_path
+	[[ "$(state_value MODE)" == "resolve" ]] || drift "push needs a state file written by resolve"
+	push_recheck_pr
+	remote=$(state_value PUSH_REMOTE)
+	now=$(remote_url "$remote" --push) || drift "push remote $remote is missing or has several push URLs"
+	[[ $now == "$(state_value HEAD_REMOTE_PUSH_URL)" ]] ||
+		drift "push URL of $remote changed since resolve: $(redact_url "$now")"
+	slug=$(canonical_slug "$now") || drift "push URL of $remote is no longer a canonical GitHub URL"
+	[[ $slug == "$(lower "$(state_value HEAD_REPO)")" ]] ||
+		drift "push URL of $remote no longer serves $(state_value HEAD_REPO)"
+	transport_config_check
+	push_bound_refspec
 	git -C "$ROOT" "${GIT_TRANSPORT_OVERRIDES[@]}" "${args[@]}" -- "$remote" "$refspec"
 	status=$?
 	if [[ $status != "0" ]]; then
