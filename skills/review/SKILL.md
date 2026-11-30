@@ -126,10 +126,12 @@ Rewording that keeps the meaning is none of these. Give every removed,
 weakened or moved rule its destination as file and section, and read that
 text at the head to confirm it states the same rule. A copy in a file that
 the affected agent does not load, or that nothing routes it to when the task
-arises, is no destination. List a retirement or narrowing whose approval by
-the requester the change links or quotes; the author's own statement is not
-that approval. Any other removed or weakened rule without a confirmed
-destination is a must-fix finding. When the change ships its own move ledger,
+arises, is no destination; a destination you cannot read is unconfirmed,
+not missing, and needs a check before merge. List a retirement or narrowing
+whose approval you can verify from the requester's own record; the author's
+statement or a quote in the description is not that approval. Any other
+removed or weakened rule without a confirmed destination is a must-fix
+finding. When the change ships its own move ledger,
 derive the list from the diff first, then reconcile it with the ledger in
 both directions. The report carries the list under "Meaning diff"; for a
 pure rewording, one line saying no rule changed.
