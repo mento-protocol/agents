@@ -52,6 +52,23 @@ Use it for shared counting rules or context that applies to the whole table.
 Keep `summary[].note` for caveats specific to one metric and version. Omitted
 cell notes render no placeholder. All notes are escaped as inert text.
 
+Optional `grader_validation` is a nonempty array with one object per validated
+grader or judge: `id`; `grader` and `reference` (nonempty text; `reference`
+names the labels the grader was checked against, such as owner labels or a
+second labeller); `n` (integer, at least 1); `raw_agreement` and
+`majority_floor` (fractions from 0 to 1); and optional, nullable `kappa` (Cohen's
+kappa, from -1 to 1), `positive_agreement`, `negative_agreement`,
+`positive_label` and `note`. `majority_floor` is the agreement of always
+choosing the more common reference label. For a two-class task with `a` items
+both label positive, `d` both label negative and `b` and `c` the two kinds of
+disagreement, `positive_agreement` is 2a / (2a + b + c) and
+`negative_agreement` is 2d / (2d + b + c) (specific agreement). Supplying
+either one requires `positive_label`, the label counted as positive, and a
+`majority_floor` of at least 0.5. The viewer shows one row per grader in the
+results section, with raw agreement beside the floor. It computes none of these
+numbers and sets no pass bar. Report the class counts and the confusion matrix
+as well; the block holds only this agreement summary.
+
 Optional `conclusion` contains `status`, `text`, and optional `answer`. Status is
 `baseline-only`, `improvement`, `regression`, `inconclusive`, or `incomplete`.
 `answer` gives a direct answer to `decision` in one or two sentences. The viewer

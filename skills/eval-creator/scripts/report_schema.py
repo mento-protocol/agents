@@ -91,6 +91,38 @@ def score(value, path):
         require(finite, f"{path}: expected finite score within supported range or null")
 
 
+def fraction(value, path, nullable=True):
+    number(value, path, nullable=nullable)
+    require(value is None or value <= 1, f"{path}: expected a fraction from 0 to 1")
+
+
+def validate_grader_validation(rows, path):
+    """Agreement of each validated grader with its reference labels. The author supplies every number."""
+    unique(rows, path)
+    require(bool(rows), f"{path}: expected at least one grader")
+    for row in rows:
+        here = f"{path}.{row['id']}"
+        for key in ("grader", "reference"):
+            text(row.get(key), f"{here}.{key}")
+        number(row.get("n"), f"{here}.n", integer=True, nullable=False)
+        require(row["n"] >= 1, f"{here}.n: expected at least 1")
+        for key in ("raw_agreement", "majority_floor"):
+            fraction(row.get(key), f"{here}.{key}", nullable=False)
+        for key in ("positive_agreement", "negative_agreement"):
+            fraction(row.get(key), f"{here}.{key}")
+        if row.get("positive_agreement") is not None or row.get("negative_agreement") is not None:
+            # Per-class agreement describes a two-class task: name the positive label, and the floor is at least 0.5.
+            text(row.get("positive_label"), f"{here}.positive_label")
+            require(row["majority_floor"] >= 0.5, f"{here}.majority_floor: a two-class floor is at least 0.5")
+        elif row.get("positive_label") is not None:
+            text(row["positive_label"], f"{here}.positive_label")
+        kappa = row.get("kappa")
+        require(kappa is None or (type(kappa) in (int, float) and (type(kappa) is int or math.isfinite(kappa))
+                                  and -1 <= kappa <= 1), f"{here}.kappa: expected a number from -1 to 1 or null")
+        if row.get("note") is not None:
+            text(row["note"], f"{here}.note")
+
+
 def validate_summary(rows, metrics, path):
     seen = set()
     for row in array(rows, path):
@@ -162,6 +194,8 @@ def validate(data):
         text(data.get(key), key)
     if "results_note" in data:
         text(data["results_note"], "results_note")
+    if "grader_validation" in data:
+        validate_grader_validation(data["grader_validation"], "grader_validation")
     for artifact in array(data.get("artifacts", []), "artifacts"):
         obj(artifact, "artifact")
         text(artifact.get("label"), "artifact.label")
