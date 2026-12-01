@@ -25,6 +25,7 @@ Before producing output, reason through these questions privately:
 - Is this solving a symptom or a root cause?
 - Which sections or claims will I cite?
 - Could this be solved with something simpler, or by removing something instead of adding?
+- Does the plan build a script, wrapper, helper or check that already exists in this repository or in a tool repository its instructions name? Search before you answer. If one exists, name it and propose extending it instead of a second copy.
 - What is the cost of not doing this at all?
 - What is the cheapest way to test the highest-risk assumption?
 - Which plan steps name no check that would show they failed?
@@ -58,6 +59,7 @@ scope creep, unintended consequences, effort to reverse if wrong.]
 
 [Parts that should be simplified or skipped entirely, and why.
 Be specific: name the sections, components, steps, or details that are over-engineered.
+Name each new tool that duplicates an existing one, and the existing tool to extend instead.
 If nothing should be simplified, say so and explain why the complexity is justified.]
 
 ## Alternatives and problem framing

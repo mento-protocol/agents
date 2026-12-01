@@ -184,6 +184,15 @@ equivalent audit.
 never registered; config or env var read nowhere; a limiter installed on a path requests
 don't take. A feature that is entirely absent at runtime reads clean in the diff.
 
+**A second copy of an existing tool.** When the change adds a script, wrapper, helper
+or check, search this repository, and every tool repository its instructions name, for
+an existing tool that does the same job. Read each candidate; a similar name is not a
+match. A confirmed duplicate is a finding at the new file: the two copies drift, and a
+fix to one never reaches the other. Name the existing tool and the extension that would
+replace the copy. Hand the finding back to the user, unless a repository rule forbids a
+second copy; then it is must-fix and cites that rule. If a named tool repository is not
+readable, say that the search is incomplete.
+
 **The prior state.** Read the history around the changed lines. Flag a change that
 reverses a recent deliberate fix, lands in a region rewritten repeatedly, ignores an
 edge case a commit message or an incident-referencing comment warns about, or
