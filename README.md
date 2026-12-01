@@ -31,6 +31,11 @@ Use [test-audit](skills/test-audit/SKILL.md) to assess test value, strengthen
 regression proof, or remove redundant coverage while preserving distinct
 contracts. It includes a focused workflow and an optional subsystem audit guide.
 
+Use [metabase](skills/metabase/SKILL.md) to design, build, change, and review
+Metabase OSS dashboards through the API within what Metabase can render. It
+bundles a local proxy that keeps the API key out of browser tool calls, and
+references for layout limits, native SQL filters, warehouse cost, and caching.
+
 Planning and design skills:
 
 - [wayfinder](skills/wayfinder/SKILL.md) charts work too large for one session
