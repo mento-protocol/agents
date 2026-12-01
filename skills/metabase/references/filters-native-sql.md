@@ -93,8 +93,8 @@ date/all-options` and use an All Options dashboard filter.**
   the tag default; with `required: false` the variable has no value and the run
   fails with the 400 above. With `required: true`, a cleared filter returns the
   default window, not all rows, so keep the default narrow. With no tag
-  default, `required: true` fails with "You'll need to pick a value for '<tag>'
-  before this query can run." The echo example in api-recipes.md has no tag
+  default, `required: true` fails with `You'll need to pick a value for '<tag>'
+before this query can run.` The echo example in api-recipes.md has no tag
   default, so the probe above does not show these cases. A probe on v0.65.6
   (sample database, 2026-12-01) matched all of this. On `POST /api/dataset` and
   `POST /api/card/:id/query`: with a tag default, each of `required` true and
