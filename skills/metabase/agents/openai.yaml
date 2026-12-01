@@ -1,0 +1,4 @@
+interface:
+  display_name: Metabase
+  short_description: Metabase dashboards within real rendering limits
+  default_prompt: Use $metabase to redesign this Metabase dashboard within what Metabase can render, mock it up first, then build it through the API.
