@@ -140,6 +140,13 @@ class ProxyTest(unittest.TestCase):
                 self.assertTrue(reply.startswith(b"HTTP/1.1 400"))
         self.assertEqual(Upstream.seen, [])
 
+    def test_refuses_non_ascii_targets_with_a_reply(self):
+        # http.client cannot send a non-ASCII target: without a refusal the
+        # handler thread dies and the client gets an empty reply.
+        reply = self.raw(f"GET /café HTTP/1.1\r\nHost: 127.0.0.1:{self.port}\r\nConnection: close\r\n\r\n".encode("latin-1"))
+        self.assertTrue(reply.startswith(b"HTTP/1.1 400"))
+        self.assertEqual(Upstream.seen, [])
+
     def test_refuses_bodies_without_valid_length(self):
         for header in ("Transfer-Encoding: chunked", "Content-Length: -1", "Content-Length: x"):
             with self.subTest(header=header):
@@ -207,6 +214,50 @@ class ProxyTest(unittest.TestCase):
         self.call("GET", "/api/log-check")
         self.assertIn("/api/log-check", self.log.getvalue())
         self.assertNotIn(KEY, self.log.getvalue())
+
+
+class EnvironmentProxyTest(unittest.TestCase):
+    def test_plain_http_upstream_bypasses_environment_proxies(self):
+        # check_upstream allows plain http only for loopback. An http_proxy
+        # variable must not receive the key that goes to such an upstream.
+        env_proxy_hits = []
+
+        class EnvironmentProxy(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                env_proxy_hits.append(self.path)
+                self.send_response(502)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        env_proxy = http.server.ThreadingHTTPServer(("127.0.0.1", 0), EnvironmentProxy)
+        upstream = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Upstream)
+        upstream.base = f"http://127.0.0.1:{upstream.server_address[1]}"
+        proxy_url = f"http://127.0.0.1:{env_proxy.server_address[1]}"
+        environment = {"http_proxy": proxy_url, "HTTP_PROXY": proxy_url, "no_proxy": "", "NO_PROXY": ""}
+        quiet = mock.patch.object(mb_proxy.sys, "stderr", io.StringIO())
+        quiet.start()
+        self.addCleanup(quiet.stop)
+        # urllib reads no_proxy again for each request, so the variables stay
+        # set until the test ends.
+        variables = mock.patch.dict(os.environ, environment)
+        variables.start()
+        self.addCleanup(variables.stop)
+        proxy = mb_proxy.make_server(KEY, 0, upstream.base)
+        for server in (env_proxy, upstream, proxy):
+            serve(server)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+        Upstream.seen.clear()
+        conn = http.client.HTTPConnection("127.0.0.1", proxy.server_address[1], timeout=10)
+        conn.request("GET", "/api/user/current")
+        conn.getresponse().read()
+        conn.close()
+        self.assertEqual(env_proxy_hits, [])
+        self.assertEqual([seen["path"] for seen in Upstream.seen], ["/api/user/current"])
+        self.assertEqual(Upstream.seen[0]["headers"]["x-api-key"], KEY)
 
 
 class SetupTest(unittest.TestCase):

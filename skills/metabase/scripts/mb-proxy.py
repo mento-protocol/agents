@@ -12,8 +12,12 @@ refuses (400) a target that is not a path and a body without a valid
 Content-Length, and closes the connection after each refusal.
 Otherwise it forwards the method, path, query and body to UPSTREAM_URL, sets
 the x-api-key header, removes cookies in both directions, drops hop-by-hop headers,
-and does not follow redirects. It logs the method, path and status, never a
-header. Standard library only.
+and does not follow redirects. A plain-http (loopback) upstream is reached
+directly, never through an http_proxy variable; an https upstream honours the
+proxy variables, and its key stays inside the TLS tunnel. Any process on this
+machine can reach the port, so run the proxy only on a machine whose other
+users you trust. It logs the method, path and status, never a header. Standard
+library only.
 """
 
 import http.server
@@ -93,8 +97,17 @@ def local_origins(port):
     return set(hosts), {"http://" + host for host in hosts}
 
 
+def make_opener(upstream):
+    handlers = [NoRedirect]
+    if upstream.startswith("http://"):
+        # check_upstream allows plain http only for loopback. Connect directly:
+        # an http_proxy variable must not receive the key in plain text.
+        handlers.insert(0, urllib.request.ProxyHandler({}))
+    return urllib.request.build_opener(*handlers)
+
+
 def make_handler(key, upstream):
-    opener = urllib.request.build_opener(NoRedirect)
+    opener = make_opener(upstream)
 
     class Handler(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -137,6 +150,8 @@ def make_handler(key, upstream):
             # host, and an absolute-form target would ignore the upstream.
             if not self.path.startswith("/"):
                 return self.refuse(400, "the request target must be a path")
+            if not self.path.isascii():
+                return self.refuse(400, "the request target must be ASCII; percent-encode it")
             if not self.allowed():
                 return self.refuse(403, "foreign host or origin")
             length = self.body_length()

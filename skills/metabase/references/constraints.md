@@ -120,7 +120,9 @@ Source: `be/dashboards/constants.cljc` `card-size-defaults`. [V-high]
   hide a card that errors, and the query still runs (`fe/dashboard/utils.ts`
   `shouldHideCard`). [U-high]
 - A dashcard with `dashboard_tab_id:null` shows on every tab (`getVisibleCards`).
-  [U-medium]
+  The API refuses a null tab id on a dashboard with more than one tab
+  (api-recipes.md, Dashboards), so you cannot use this for a header on every
+  tab. [U-medium]
 - Dashcard `visualization_settings` override the card's settings without an
   edit of the card. `column_settings` and `series_settings` merge key by key;
   `table.columns` merges by column (`vc/lib/settings/typed-utils.ts`

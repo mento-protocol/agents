@@ -40,7 +40,15 @@ rejected (`be/queries_rest/api/card.clj`). [V-high]
 }
 ```
 
-- Field-filter tag: `{"type":"dimension","dimension":["field",{…},123],"widget-type":"date/range","alias":"events.activity_at"}`.
+- The example is a probe card: its variable has no tag default. For a card you
+  keep, give each raw variable `required: true` and a tag default
+  (filters-native-sql.md).
+- Field-filter tag in a legacy `dataset_query` (the body above): `{"type":"dimension","dimension":["field",123,null],"widget-type":"date/range","alias":"events.activity_at"}`.
+  The MBQL 5 form of the clause puts the options first, `["field",{…},123]`,
+  and belongs only in a body with `stages`: the v0.65.6 legacy normalizer throws
+  "Attempted to normalize an MBQL 5 :field clause as MBQL 4" on it (source
+  `legacy_mbql/schema.cljc`; the legacy form is from the Metabase docs; neither
+  probed). [U-high]
 - A GET returns the query as MBQL 5 (`stages[0].native`, template tags as a
   list) plus `legacy_query`. A write accepts either form.
 - `PUT /api/card/:id` takes a partial body.

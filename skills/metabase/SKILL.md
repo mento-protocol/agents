@@ -47,12 +47,16 @@ call, log and transcript.
 1. Store the key in a password manager. Prefer a key whose Metabase group can
    write only one drafts collection and cannot administer the instance.
 2. Ask the user to write the header file in a normal terminal tab, not from the
-   agent session. 1Password CLI approval prompts do not appear for commands that
-   the agent session starts. Example for the user (they adjust the item path):
+   agent session, so that the key never passes through the session. A 1Password
+   desktop-app approval prompt may also not appear for a command that the agent
+   session starts. Example for the user (they adjust the item path):
 
    ```sh
-   umask 077; printf 'x-api-key: %s\n' "$(op read 'op://<vault>/<item>/credential')" > ~/.metabase-header
+   key=$(op read 'op://<vault>/<item>/credential') && (umask 077; rm -f ~/.metabase-header; printf 'x-api-key: %s\n' "$key" > ~/.metabase-header); unset key
    ```
+
+   The `rm -f` makes the new file private even when an older file was
+   readable, and the file is written only after `op read` succeeds.
 
 3. Never print, `cat`, `echo` or `grep` the file or the key. Check only that it
    exists with mode `0600` (`stat -f %Lp` on macOS, `stat -c %a` on Linux).
@@ -77,7 +81,9 @@ call, log and transcript.
    `http://127.0.0.1:8731/dashboard/<id>` in the browser. The proxy refuses a
    header file that other users can read, a plain-HTTP upstream that is not on
    loopback, and (with 403) any request whose Host, Origin or Sec-Fetch-Site
-   shows another site, so a web page cannot use the key. In a sandboxed agent
+   shows another site, so a web page cannot use the key. It does not
+   authenticate other local clients: any process on the machine can reach the
+   port, so run it only where you trust the other users. In a sandboxed agent
    runtime, allow the Metabase host for the sandbox's outbound network before
    you start the proxy (Claude Code: the Bash call's `allowed_domains`, only
    where the tool offers it, which is auto mode; otherwise use the runtime's
@@ -156,7 +162,9 @@ Follow api-recipes.md for the exact shapes.
    save it: a save can run it, without dashboard filter values, so estimate it
    with the card's own defaults (api-recipes.md, Cards).
    Give each raw variable outside `[[ ]]` a tag default and `required: true`
-   first (filters-native-sql.md). Without them, a run with no dashboard values
+   first (filters-native-sql.md, which also lists the exceptions: a Boolean
+   `false` default does not work, and a variable inside `[[ ]]` takes no tag
+   default). Without them, a run with no dashboard values
    fails with the missing-parameter error described there.
 2. Create cards with `POST /api/card`. Create a dashboard with
    `POST /api/dashboard/save/collection/:id` when you need `width`,
@@ -196,7 +204,7 @@ change and check `location.href` in each script.
 
 ## 7. Revert and clean up
 
-- Revert a dashboard: `POST /api/revision/revert` with the revision id from step 2. Restored dashcards get new ids. A card edit has its own revisions
+- Revert a dashboard: `POST /api/revision/revert` with the revision id from section 2, step 4. Restored dashcards get new ids. A card edit has its own revisions
   (`entity=card`).
 - Archive probe cards and probe dashboards you created (`PUT … {"archived":true}`).
   Archiving a dashboard does not archive the collection cards on it.

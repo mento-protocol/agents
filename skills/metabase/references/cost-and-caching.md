@@ -139,8 +139,12 @@ docs, not here.
 
 - Worst case a day = (floor(open hours ÷ (0.9 × window hours)) + 1) × bytes per
   full load, for each default filter set. The 0.9 is the early refresh in the
-  last 10% of the window. Count every hour that a tab stays open with
-  auto-refresh, not only the hours when people look: a wall screen is 24 hours.
+  last 10% of the window. Take the open hours as the time from the first load
+  of the day to the last, gaps between visits included, and count every hour
+  that a tab stays open with auto-refresh: a wall screen is 24 hours. Adding up
+  only the hours when people look undercounts, because an entry ages while the
+  dashboard is closed: with a 1-hour window, four 10-minute visits more than an
+  hour apart run the query four times, and the sum of the visits predicts one.
   A new filter value adds one uncached load. Add the filter-source queries on
   top, because the cache does not cover them.
 - Example: four dashboards dry-run to 6.1 GiB for one pass, open for 10 hours. A
