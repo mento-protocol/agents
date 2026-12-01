@@ -3,7 +3,8 @@
 # jq definitions shared by the babysit-prs.sh feedback and Codex helpers.
 # Sourced at top level after the modes are validated; it only assigns
 # variables. Writes CODEX_REVIEW_SUMMARY_JQ, CODEX_LIMIT_NOTICE_JQ,
-# CODEX_REVIEW_ISSUE_NOTICE_JQ, CLAUDE_REVIEW_PASS_JQ, PASSISH_JQ, TIDY_JQ,
+# CODEX_REVIEW_ISSUE_NOTICE_JQ, CLAUDE_REVIEW_PASS_JQ, CLAUDE_REVIEW_ERROR_JQ,
+# PASSISH_JQ, TIDY_JQ,
 # WITHDRAWN_JQ and DISPOSITION_JQ; reads nothing.
 
 # ShellCheck applies a directive that comes before a file's first command to
@@ -148,6 +149,35 @@ def claude_review_pass:
     + "\\n---[[:space:]]*\\n"
     + "Review result: LGTM, no findings[[:space:]]*\\z"
   ));
+'
+
+# claude-code-action posts this notice when a run fails after it starts, from
+# the same two accepted authors. The workflow can retry inside the same run, and
+# the retry can finish as the clean shape above. The notice is informational
+# only when a clean pass from that same run URL is posted after it. Without that
+# pass, or with any other body or author, the notice stays actionable. Only the
+# action's own fixed sentence matches, so a notice that adds text stays counted.
+# shellcheck disable=SC2016 # a jq program: its $names are jq variables
+# shellcheck disable=SC2034 # read by feedback-gate.sh and feedback-counts.sh
+CLAUDE_REVIEW_ERROR_JQ='
+def claude_review_error_notice:
+  ((.user.login // "") as $author
+    | $author == "github-actions[bot]" or $author == "claude[bot]")
+  and ((.body // "") | test(
+    "\\A\\*\\*Claude encountered an error after (?:[0-9]+m )?[0-9]+s\\*\\* "
+    + "—— \\[View job\\]\\(https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs/[0-9]+\\)\\n"
+    + "\\n---[[:space:]]*\\n"
+    + "I\\x27ll analyze this and get back to you\\.[[:space:]]*\\z"
+  ));
+def claude_run_url_id:
+  (.body // "") | capture("/actions/runs/(?<id>[0-9]+)\\)").id;
+def superseded_claude_error($all):
+  . as $e
+  | claude_review_error_notice
+  and any($all[];
+      claude_review_pass
+      and .id > $e.id
+      and (claude_run_url_id == ($e | claude_run_url_id)));
 '
 
 # A pass is the whole comment, not a phrase inside one. This predicate used to be

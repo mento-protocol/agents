@@ -39,6 +39,34 @@ def run(body, author='reviewer[bot]', review=False, head=None):
         return json.loads(subprocess.check_output(['bash', '-c', SH], cwd=ROOT, env=env))
 
 
+def run_nodes(nodes):
+    import tempfile
+    with tempfile.NamedTemporaryFile(mode='w') as data:
+        json.dump(nodes, data)
+        data.flush()
+        env = dict(os.environ, DATA=data.name, REVIEWS='[]',
+                   FIXTURE_HEAD='f81f8253e9862b90968f51c5da4238234d411af5')
+        return json.loads(subprocess.check_output(['bash', '-c', SH], cwd=ROOT, env=env))
+
+
+def comment(cid, author, body):
+    return dict(id=cid, user=dict(login=author), body=body, created_at='2098-01-01T00:00:00Z',
+                submitted_at='2098-01-01T00:00:00Z', state='COMMENTED')
+
+
+def claude_error(run_id):
+    # The action's failed-attempt notice, as posted on a pull request.
+    return ('**Claude encountered an error after 0s** —— [View job]'
+            f'(https://github.com/acme/app/actions/runs/{run_id})\n\n---\n'
+            "I'll analyze this and get back to you.")
+
+
+def claude_clean(run_id):
+    return ('**Claude finished @dev\'s task in 7s** —— [View job]'
+            f'(https://github.com/acme/app/actions/runs/{run_id})\n\n---\n'
+            'Review result: LGTM, no findings\n')
+
+
 class ExactFormats(unittest.TestCase):
     def test_marked_container(self):
         body = fixture_body('codex-container')
@@ -117,6 +145,33 @@ print_review_bodies
                 (last, bot, 1)]:
             with self.subTest(text=text[-60:], author=author, expected=expected):
                 self.assertEqual(run(text, author)[:2], [expected, expected])
+
+    def test_claude_error_notice(self):
+        # A failed attempt is informational only when a clean pass from the same
+        # run URL is posted after it. Each expected value counts the actionable
+        # comments: the unreplied count and the new-feedback count.
+        bot, app = 'github-actions[bot]', 'claude[bot]'
+        error, clean = claude_error, claude_clean
+        for nodes, expected in [
+                ([comment(10, bot, error(101))], 1),
+                ([comment(10, bot, error(101)), comment(11, bot, clean(101))], 0),
+                ([comment(10, app, error(101)), comment(11, bot, clean(101))], 0),
+                ([comment(10, bot, error(101)), comment(11, app, clean(101))], 0),
+                ([comment(10, bot, error(101)), comment(11, bot, clean(202))], 1),
+                ([comment(10, bot, clean(101)), comment(11, bot, error(101))], 1),
+                ([comment(10, bot, error(101)), comment(11, 'other[bot]', clean(101))], 2),
+                ([comment(10, 'Claude[bot]', error(101)), comment(11, bot, clean(101))], 1),
+                ([comment(10, bot, error(101) + '\nRestore the deleted guard.'),
+                  comment(11, bot, clean(101))], 1),
+                ([comment(10, bot, error(101).replace('get back to you.', 'get back to you. Fix it.')),
+                  comment(11, bot, clean(101))], 1),
+                ([comment(10, bot, error(101).replace('actions/runs/101', 'example.com/101')),
+                  comment(11, bot, clean(101))], 1),
+                ([comment(10, bot, error(101)), comment(11, bot, clean(101) + 'Restore the guard.\n')], 2),
+        ]:
+            with self.subTest(expected=expected, authors=[n['user']['login'] for n in nodes]):
+                result = run_nodes(nodes)
+                self.assertEqual(result[:2], [expected, expected])
 
 
 if __name__ == '__main__':
