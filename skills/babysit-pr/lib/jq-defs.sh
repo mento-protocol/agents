@@ -92,7 +92,7 @@ def codex_limit_notice:
 # on this exact shape, after the optional receipt marker, reviewed SHA and
 # whitespace are normalised,
 # with the closing phrases and error messages observed on real PRs, "Delightful!"
-# included. Any other author, closing phrase, error text or added sentence
+# and "Hooray!" included. Any other author, closing phrase, error text or added sentence
 # stays actionable feedback.
 # shellcheck disable=SC2016 # a jq program: its $names are jq variables
 # shellcheck disable=SC2034 # read by feedback-gate.sh and feedback-counts.sh
@@ -105,7 +105,7 @@ def codex_review_issue_notice:
     + "|Keep them coming!|Chef\u0027s kiss\\.|You\u0027re on a roll\\."
     + "|Can\u0027t wait for the next one!|Another round soon, please!"
     + "|Already looking forward to the next diff\\.|What shall we delve into next\\?"
-    + "|Delightful!) "
+    + "|Delightful!|Hooray!) "
     + "\\*\\*Reviewed commit:\\*\\* `[0-9a-f]{7,40}`"
     + "|Something went wrong\\. Try again later by commenting “@codex review”\\. "
     + "``` (?:Unknown error|Provided git ref [0-9a-f]{40} does not exist) ```"

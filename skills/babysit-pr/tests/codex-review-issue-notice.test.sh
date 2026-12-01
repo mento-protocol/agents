@@ -16,6 +16,8 @@ PASS_RECEIPT="$SKILL_DIR/tests/fixtures/codex-pass-receipt.md"
 PASS_CLOSING="$SKILL_DIR/tests/fixtures/codex-pass-notice-closing.md"
 # A real receipt, closing with "Delightful!".
 PASS_DELIGHTFUL="$SKILL_DIR/tests/fixtures/codex-pass-receipt-delightful.md"
+# A real receipt, closing with "Hooray!", with a made-up reviewed commit.
+PASS_HOORAY="$SKILL_DIR/tests/fixtures/codex-pass-receipt-hooray.md"
 FAILURE="$SKILL_DIR/tests/fixtures/codex-failure-notice.md"
 # The pass with one actionable sentence after its closing phrase.
 PASS_FINDING="$TMP_DIR/codex-pass-notice-finding.md"
@@ -36,7 +38,7 @@ printf '%s' "${delightful_body/Delightful!/Delightful! Restore the deleted guard
 
 # The exact shapes are not feedback, on either classifier. Behind a completed
 # exact-head sign-off nothing else blocks, so the watch reaches ALL_CLEAR.
-for FIXTURE in "$PASS" "$PASS_RECEIPT" "$PASS_CLOSING" "$PASS_DELIGHTFUL" "$FAILURE"; do
+for FIXTURE in "$PASS" "$PASS_RECEIPT" "$PASS_CLOSING" "$PASS_DELIGHTFUL" "$PASS_HOORAY" "$FAILURE"; do
 	for appear in 0 1; do
 		label="$(basename "$FIXTURE" .md)_appear_$appear"
 		out="$TMP_DIR/$label.out"
@@ -70,7 +72,7 @@ for appear in 0 1; do
 	run_actionable "receipt_unknown_closing_appear_$appear" exact "$appear"
 	FIXTURE="$RECEIPT_DELIGHTFUL_FINDING"
 	run_actionable "receipt_delightful_finding_appear_$appear" exact "$appear"
-	for FIXTURE in "$PASS" "$FAILURE"; do
+	for FIXTURE in "$PASS" "$PASS_HOORAY" "$FAILURE"; do
 		for variant in extra_sentence wrong_author; do
 			run_actionable "$(basename "$FIXTURE" .md)_${variant}_appear_$appear" "$variant" "$appear"
 		done
