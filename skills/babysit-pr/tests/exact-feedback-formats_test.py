@@ -54,16 +54,18 @@ def comment(cid, author, body):
                 submitted_at='2098-01-01T00:00:00Z', state='COMMENTED')
 
 
-def claude_error(run_id):
-    # The action's failed-attempt notice, as posted on a pull request.
-    return ('**Claude encountered an error after 0s** —— [View job]'
-            f'(https://github.com/acme/app/actions/runs/{run_id})\n\n---\n'
+def claude_error(run_id, repo='acme/app', timed=True):
+    # The action's failed-attempt notice, as posted on a pull request. The
+    # duration is left out when the action has no timing.
+    when = ' after 0s' if timed else ''
+    return (f'**Claude encountered an error{when}** —— [View job]'
+            f'(https://github.com/{repo}/actions/runs/{run_id})\n\n---\n'
             "I'll analyze this and get back to you.")
 
 
-def claude_clean(run_id):
+def claude_clean(run_id, repo='acme/app'):
     return ('**Claude finished @dev\'s task in 7s** —— [View job]'
-            f'(https://github.com/acme/app/actions/runs/{run_id})\n\n---\n'
+            f'(https://github.com/{repo}/actions/runs/{run_id})\n\n---\n'
             'Review result: LGTM, no findings\n')
 
 
@@ -168,6 +170,12 @@ print_review_bodies
                 ([comment(10, bot, error(101).replace('actions/runs/101', 'example.com/101')),
                   comment(11, bot, clean(101))], 1),
                 ([comment(10, bot, error(101)), comment(11, bot, clean(101) + 'Restore the guard.\n')], 2),
+                # An untimed header is the same notice; the action omits the duration.
+                ([comment(10, bot, error(101, timed=False))], 1),
+                ([comment(10, bot, error(101, timed=False)), comment(11, bot, clean(101))], 0),
+                # The same numeric run ID in another repository is another run.
+                ([comment(10, bot, error(101)), comment(11, bot, clean(101, repo='other/app'))], 1),
+                ([comment(10, bot, error(101, repo='other/app')), comment(11, bot, clean(101))], 1),
         ]:
             with self.subTest(expected=expected, authors=[n['user']['login'] for n in nodes]):
                 result = run_nodes(nodes)

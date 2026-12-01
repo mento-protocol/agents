@@ -357,9 +357,9 @@ later by commenting “@codex review”.`, a fenced error block (`Unknown error`
 - **A Claude auto-review summary stays actionable until you answer it, unless it is the clean
   shape.** The clean shape is the action's header and `---` rule, then the one line
   `Review result: LGTM, no findings` and nothing else (see
-  [exact feedback formats](exact-feedback-formats.md)). A failed-attempt notice (`**Claude encountered
-an error after <time>**`) is dropped only when a clean pass from the same run URL is posted after
-  it; otherwise it stays actionable. The poller drops that shape only from
+  [exact feedback formats](exact-feedback-formats.md)). A failed-attempt notice (the header
+  `**Claude encountered an error**`, with an optional `after <time>`) is dropped only when a clean pass from the
+  same run URL is posted after it; otherwise it stays actionable. The poller drops that shape only from
   `github-actions[bot]` (a workflow that passes the Actions `GITHUB_TOKEN`) or `claude[bot]`
   (a workflow that runs with the Claude GitHub App token), and counts every other summary,
   including every summary from a prompt that does not ask for the

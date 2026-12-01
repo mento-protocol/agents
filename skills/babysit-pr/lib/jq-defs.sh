@@ -4,8 +4,7 @@
 # Sourced at top level after the modes are validated; it only assigns
 # variables. Writes CODEX_REVIEW_SUMMARY_JQ, CODEX_LIMIT_NOTICE_JQ,
 # CODEX_REVIEW_ISSUE_NOTICE_JQ, CLAUDE_REVIEW_PASS_JQ, CLAUDE_REVIEW_ERROR_JQ,
-# PASSISH_JQ, TIDY_JQ,
-# WITHDRAWN_JQ and DISPOSITION_JQ; reads nothing.
+# PASSISH_JQ, TIDY_JQ, WITHDRAWN_JQ and DISPOSITION_JQ; reads nothing.
 
 # ShellCheck applies a directive that comes before a file's first command to
 # the whole file (ShellCheck wiki, "Directive"). This empty function is that
@@ -164,20 +163,20 @@ def claude_review_error_notice:
   ((.user.login // "") as $author
     | $author == "github-actions[bot]" or $author == "claude[bot]")
   and ((.body // "") | test(
-    "\\A\\*\\*Claude encountered an error after (?:[0-9]+m )?[0-9]+s\\*\\* "
+    "\\A\\*\\*Claude encountered an error(?: after (?:[0-9]+m )?[0-9]+s)?\\*\\* "
     + "—— \\[View job\\]\\(https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs/[0-9]+\\)\\n"
     + "\\n---[[:space:]]*\\n"
     + "I\\x27ll analyze this and get back to you\\.[[:space:]]*\\z"
   ));
-def claude_run_url_id:
-  (.body // "") | capture("/actions/runs/(?<id>[0-9]+)\\)").id;
+def claude_run_url:
+  (.body // "") | capture("\\[View job\\]\\((?<url>[^)]+)\\)").url;
 def superseded_claude_error($all):
   . as $e
   | claude_review_error_notice
   and any($all[];
       claude_review_pass
       and .id > $e.id
-      and (claude_run_url_id == ($e | claude_run_url_id)));
+      and (claude_run_url == ($e | claude_run_url)));
 '
 
 # A pass is the whole comment, not a phrase inside one. This predicate used to be
