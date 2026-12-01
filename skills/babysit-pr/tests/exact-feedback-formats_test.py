@@ -87,15 +87,25 @@ print_review_bodies
         last = 'Review result: LGTM, no findings'
         clean = head + last + '\n'
         bot = 'github-actions[bot]'
+        # The action posts as claude[bot] when its workflow runs with the
+        # Claude GitHub App token; the body shape is the same.
+        app = 'claude[bot]'
         for text, author, expected in [
                 (clean, bot, 0),
+                (clean, app, 0),
+                (clean + 'Restore the deleted guard.\n', app, 1),
+                (head + '- [x] Post findings\n\n' + last + '\n', app, 1),
+                (real, app, 1),
+                (clean, 'Claude[bot]', 1),
+                (clean, 'claude', 1),
+                (clean, 'claude-bot[bot]', 1),
+                (clean, ' claude[bot]', 1),
                 (clean.replace('@maintainer', '@dev_acme', 1), bot, 0),
                 (clean.replace(' in 2m 14s', '', 1), bot, 0),
                 (clean.replace(' in 2m 14s', ' in 45s', 1), bot, 0),
                 (clean.replace(' in 2m 14s', ' in mssh', 1), bot, 1),
                 (real, bot, 1),
                 (real + '\n\n' + last + '\n', bot, 1),
-                (clean, 'claude[bot]', 1),
                 (head + '- [x] Post findings\n\n' + last + '\n', bot, 1),
                 (head + '- [ ] Restore the deleted guard before merge.\n' + last + '\n', bot, 1),
                 (head + '### Review complete\n' + last + '\n', bot, 1),
