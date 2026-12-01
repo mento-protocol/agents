@@ -16,15 +16,15 @@ through the API, and check the render in a real browser.
 
 ## References
 
-| File | Read it when you |
-|---|---|
-| [constraints.md](references/constraints.md) | design or critique a layout: what you can and cannot change, grid maths, card sizes, mobile, theming, common asks |
-| [visualization-settings.md](references/visualization-settings.md) | pick a display type or set `visualization_settings` and number or date formatting |
-| [filters-native-sql.md](references/filters-native-sql.md) | add dashboard filters to native SQL cards, linked filters, tabs, click behaviour |
-| [api-recipes.md](references/api-recipes.md) | create or change cards, dashboards, tabs, virtual cards, parameter mappings, revisions |
-| [mockup-tokens.md](references/mockup-tokens.md) | draw an HTML mock-up that looks like the real render |
-| [cost-and-caching.md](references/cost-and-caching.md) | the warehouse bills by bytes or has a quota, a card fails with a quota 403, or you set the result cache |
-| [gotchas.md](references/gotchas.md) | debug a render that differs from the stored settings, or before you report done |
+| File                                                              | Read it when you                                                                                                  |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| [constraints.md](references/constraints.md)                       | design or critique a layout: what you can and cannot change, grid maths, card sizes, mobile, theming, common asks |
+| [visualization-settings.md](references/visualization-settings.md) | pick a display type or set `visualization_settings` and number or date formatting                                 |
+| [filters-native-sql.md](references/filters-native-sql.md)         | add dashboard filters to native SQL cards, linked filters, tabs, click behaviour                                  |
+| [api-recipes.md](references/api-recipes.md)                       | create or change cards, dashboards, tabs, virtual cards, parameter mappings, revisions                            |
+| [mockup-tokens.md](references/mockup-tokens.md)                   | draw an HTML mock-up that looks like the real render                                                              |
+| [cost-and-caching.md](references/cost-and-caching.md)             | the warehouse bills by bytes or has a quota, a card fails with a quota 403, or you set the result cache           |
+| [gotchas.md](references/gotchas.md)                               | debug a render that differs from the stored settings, or before you report done                                   |
 
 **Version.** The references were verified on Metabase OSS **v0.65.6** (source tag
 `v0.65.6`, docs `/docs/v0.65/` and live probes, 2026-11-27 and 2026-12-01).
@@ -64,6 +64,7 @@ call, log and transcript.
 
    Filter each response with `jq` to the fields you need. Never pass the key in
    a URL, an argument or an environment variable that a tool call shows.
+
 5. For browser work, run the bundled local proxy. It binds `127.0.0.1` only,
    adds the header to each request, and strips cookies, so the key never enters
    a browser tool call:
@@ -86,6 +87,7 @@ call, log and transcript.
    request answers `upstream error: Tunnel connection failed: 403`. This 403
    comes from the sandbox's network filter, not from the proxy's own
    cross-site check.
+
 6. When the work is done, stop the proxy and delete the header file
    (`rm ~/.metabase-header`). Say both in the report. If a key value appeared in
    any output, tell the user at once so that they can rotate it.
@@ -194,8 +196,7 @@ change and check `location.href` in each script.
 
 ## 7. Revert and clean up
 
-- Revert a dashboard: `POST /api/revision/revert` with the revision id from step
-  2. Restored dashcards get new ids. A card edit has its own revisions
+- Revert a dashboard: `POST /api/revision/revert` with the revision id from step 2. Restored dashcards get new ids. A card edit has its own revisions
   (`entity=card`).
 - Archive probe cards and probe dashboards you created (`PUT … {"archived":true}`).
   Archiving a dashboard does not archive the collection cards on it.

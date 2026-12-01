@@ -12,9 +12,9 @@ stored JSON (`vc/lib/settings.ts`, `nested.ts`; probe). [V-high]
 ## Display types
 
 - Saveable: `table, bar, line, pie, scalar, row, area, combo, pivot,
-  smartscalar, gauge, progress, funnel, object, map, scatter, boxplot,
-  waterfall, sankey, treemap, list`. Virtual (dashcard only): `text, heading,
-  link, action, iframe, placeholder` (`metabase-types/api/visualization.ts`).
+smartscalar, gauge, progress, funnel, object, map, scatter, boxplot,
+waterfall, sankey, treemap, list`. Virtual (dashcard only): `text, heading,
+link, action, iframe, placeholder` (`metabase-types/api/visualization.ts`).
   [V-high]
 - `list` is hidden from the picker. [U-high]
 - Every display works on native SQL **except pivot**: `viz/PivotTable/utils.ts`
@@ -179,10 +179,10 @@ stored JSON (`vc/lib/settings.ts`, `nested.ts`; probe). [V-high]
 **Conditional formatting: `table.column_formatting`** (`vc/lib/table_format.ts`) [V-high]
 
 - Single rule: `{columns:[…], type:"single", operator, value, color,
-  highlight_row}`. Range rule: `{columns, type:"range", colors:[2–3 colours],
-  min_type: null|"all"|"custom", max_type, min_value, max_value}`, numbers only.
+highlight_row}`. Range rule: `{columns, type:"range", colors:[2–3 colours],
+min_type: null|"all"|"custom", max_type, min_value, max_value}`, numbers only.
 - Operators: numbers `= != < > <= >=`; strings `= != contains
-  does-not-contain starts-with ends-with`; booleans `is-true is-false`; any
+does-not-contain starts-with ends-with`; booleans `is-true is-false`; any
   type `is-null not-null`. [U-high]
 - **Rules tint the background only.** Single-rule cell alpha 0.65; rest of a
   highlighted row 0.2; range alpha at most 0.75. Text colour and weight never

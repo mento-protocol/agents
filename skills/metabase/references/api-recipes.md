@@ -16,12 +16,28 @@ Look up instance ids first: databases `GET /api/database`, collections
 rejected (`be/queries_rest/api/card.clj`). [V-high]
 
 ```json
-{"name": "Echo probe", "collection_id": 123, "display": "table",
- "visualization_settings": {},
- "dataset_query": {"database": 2, "type": "native",
-  "native": {"query": "select {{probe_text}} as echoed",
-   "template-tags": {"probe_text": {"id": "<uuid>", "name": "probe_text",
-    "display-name": "Probe text", "type": "text", "required": false}}}}}
+{
+  "name": "Echo probe",
+  "collection_id": 123,
+  "display": "table",
+  "visualization_settings": {},
+  "dataset_query": {
+    "database": 2,
+    "type": "native",
+    "native": {
+      "query": "select {{probe_text}} as echoed",
+      "template-tags": {
+        "probe_text": {
+          "id": "<uuid>",
+          "name": "probe_text",
+          "display-name": "Probe text",
+          "type": "text",
+          "required": false
+        }
+      }
+    }
+  }
+}
 ```
 
 - Field-filter tag: `{"type":"dimension","dimension":["field",{…},123],"widget-type":"date/range","alias":"events.activity_at"}`.
@@ -77,11 +93,28 @@ curl -sS -X PUT -H @"$HDR" -H 'content-type: application/json' --data @body.json
 Heading with an inline filter (round-tripped exactly). [V-high]
 
 ```json
-{"id": -1, "card_id": null, "dashboard_tab_id": -1, "row": 0, "col": 0, "size_x": 24, "size_y": 1,
- "visualization_settings": {
-   "virtual_card": {"name": null, "display": "heading", "visualization_settings": {}, "dataset_query": {}, "archived": false},
-   "text": "Overview", "dashcard.background": false},
- "inline_parameters": ["p_scope"], "parameter_mappings": []}
+{
+  "id": -1,
+  "card_id": null,
+  "dashboard_tab_id": -1,
+  "row": 0,
+  "col": 0,
+  "size_x": 24,
+  "size_y": 1,
+  "visualization_settings": {
+    "virtual_card": {
+      "name": null,
+      "display": "heading",
+      "visualization_settings": {},
+      "dataset_query": {},
+      "archived": false
+    },
+    "text": "Overview",
+    "dashcard.background": false
+  },
+  "inline_parameters": ["p_scope"],
+  "parameter_mappings": []
+}
 ```
 
 A text card uses `"display":"text"`, puts Markdown in `text`, and takes the

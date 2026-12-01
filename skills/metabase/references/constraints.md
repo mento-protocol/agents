@@ -12,18 +12,18 @@ assumes all are false.
 
 ## Can and cannot
 
-| Area | You CAN | You CANNOT |
-|---|---|---|
-| Layout | Use the 24-column grid with integer position and size per card. Use fixed width (1048 px) or full width. Use tabs, heading, text and link cards. [V-high] | Leave empty vertical space: cards float up (`compactType="vertical"`, `DashboardGrid.tsx`). Set an outer margin, per-card padding or custom gaps. [V-high] |
-| Card chrome | Hide the title (`card.title: ""`). Remove border and background (`dashcard.background:false`): the UI offers it on text cards only; on chart cards it is API-only. [V-high] | Change radius, border colour, shadow or background colour. The chrome is fixed: white, 1 px #DCDFE0, 12 px radius (`DashCard.module.css .DashCardRoot`). [V-high] |
-| Colours | Set any CSS colour through the API in `series_settings.<key>.color`, `scalar.segments[].color`, `table.column_formatting[].color` and the waterfall colours. [V-high] | Change the brand colour (#509EE3), the default palette, link or filter colours, or the text colour in text cards or table cells (whitelabel is paid). [V-high] |
-| Typography | Use Markdown h1–h6, bold and italic in text cards. Inline code and GFM tables render in JetBrains Mono. [V-high] | Change the font (Lato is fixed), the heading-card size or any font size. The Number-card value size follows the card size. [V-high] |
-| HTML and CSS | Nothing. | Use raw HTML in text cards (it is escaped) or custom CSS. [V-high] |
-| Charts | Use the 21 built-in displays and per-series line, area or bar mixing. Set goal lines, axis titles and ranges. [V-high] | Use custom visualizations. Hide or move the legend. Use a pivot table on native SQL. [V-high] |
-| Number format | Set currency, decimals, scale, prefix, suffix and separators; use the six date presets. [V-high] | Show negatives in parentheses (except waterfall labels). Use compact numbers in tables. Use zero-padded ISO dates or free date-format strings. Show a timezone. [V-high] |
-| Filters | Put filters in the dashboard header, inline in a heading card, or on a question card. Fill dropdowns from a card or a static list. Use linked filters on field filters. [V-high] | Use a non-`=` operator on a raw SQL variable. Use a linked child filter that has a card or static-list source. [V-high] |
-| Theme | Leave dark mode to each user (a per-user setting). [V-high] | Force dark mode or a night theme for the instance or in a dashboard URL. [V-high] |
-| Embedding and public links | Paid or admin-enabled features; out of scope here. | Embed with the SDK or interactively on OSS. |
+| Area                       | You CAN                                                                                                                                                                          | You CANNOT                                                                                                                                                               |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Layout                     | Use the 24-column grid with integer position and size per card. Use fixed width (1048 px) or full width. Use tabs, heading, text and link cards. [V-high]                        | Leave empty vertical space: cards float up (`compactType="vertical"`, `DashboardGrid.tsx`). Set an outer margin, per-card padding or custom gaps. [V-high]               |
+| Card chrome                | Hide the title (`card.title: ""`). Remove border and background (`dashcard.background:false`): the UI offers it on text cards only; on chart cards it is API-only. [V-high]      | Change radius, border colour, shadow or background colour. The chrome is fixed: white, 1 px #DCDFE0, 12 px radius (`DashCard.module.css .DashCardRoot`). [V-high]        |
+| Colours                    | Set any CSS colour through the API in `series_settings.<key>.color`, `scalar.segments[].color`, `table.column_formatting[].color` and the waterfall colours. [V-high]            | Change the brand colour (#509EE3), the default palette, link or filter colours, or the text colour in text cards or table cells (whitelabel is paid). [V-high]           |
+| Typography                 | Use Markdown h1–h6, bold and italic in text cards. Inline code and GFM tables render in JetBrains Mono. [V-high]                                                                 | Change the font (Lato is fixed), the heading-card size or any font size. The Number-card value size follows the card size. [V-high]                                      |
+| HTML and CSS               | Nothing.                                                                                                                                                                         | Use raw HTML in text cards (it is escaped) or custom CSS. [V-high]                                                                                                       |
+| Charts                     | Use the 21 built-in displays and per-series line, area or bar mixing. Set goal lines, axis titles and ranges. [V-high]                                                           | Use custom visualizations. Hide or move the legend. Use a pivot table on native SQL. [V-high]                                                                            |
+| Number format              | Set currency, decimals, scale, prefix, suffix and separators; use the six date presets. [V-high]                                                                                 | Show negatives in parentheses (except waterfall labels). Use compact numbers in tables. Use zero-padded ISO dates or free date-format strings. Show a timezone. [V-high] |
+| Filters                    | Put filters in the dashboard header, inline in a heading card, or on a question card. Fill dropdowns from a card or a static list. Use linked filters on field filters. [V-high] | Use a non-`=` operator on a raw SQL variable. Use a linked child filter that has a card or static-list source. [V-high]                                                  |
+| Theme                      | Leave dark mode to each user (a per-user setting). [V-high]                                                                                                                      | Force dark mode or a night theme for the instance or in a dashboard URL. [V-high]                                                                                        |
+| Embedding and public links | Paid or admin-enabled features; out of scope here.                                                                                                                               | Embed with the SDK or interactively on OSS.                                                                                                                              |
 
 ## Grid
 
@@ -72,20 +72,20 @@ api-recipes.md. [V-high]
 
 Source: `be/dashboards/constants.cljc` `card-size-defaults`. [V-high]
 
-| display | min | default |
-|---|---|---|
-| scalar, smartscalar | 2×2 | 6×3 |
-| line, bar, area, row, combo, scatter, funnel, progress, gauge, map, boxplot | 4×3 | 12×6 |
-| waterfall | 4×3 | 14×6 |
-| pie, iframe | 4×3 | 12×8 |
-| table, pivot, object | 4×3 | 12×9 |
-| list | 12×6 | 12×9 |
-| sankey | 4×3 | 16×10 |
-| text | 1×1 | 12×3 |
-| heading | 1×1 | 24×1 |
-| link | 1×1 | 8×1 |
-| action | 1×1 | 4×1 |
-| fallback | — | 4×4 |
+| display                                                                     | min  | default |
+| --------------------------------------------------------------------------- | ---- | ------- |
+| scalar, smartscalar                                                         | 2×2  | 6×3     |
+| line, bar, area, row, combo, scatter, funnel, progress, gauge, map, boxplot | 4×3  | 12×6    |
+| waterfall                                                                   | 4×3  | 14×6    |
+| pie, iframe                                                                 | 4×3  | 12×8    |
+| table, pivot, object                                                        | 4×3  | 12×9    |
+| list                                                                        | 12×6 | 12×9    |
+| sankey                                                                      | 4×3  | 16×10   |
+| text                                                                        | 1×1  | 12×3    |
+| heading                                                                     | 1×1  | 24×1    |
+| link                                                                        | 1×1  | 8×1     |
+| action                                                                      | 1×1  | 4×1     |
+| fallback                                                                    | —    | 4×4     |
 
 - Minimums apply only to the editor's resize handle. The API accepts any
   positive integer (`be/dashboards_rest/api.clj`). A line card at 2×1 renders a
@@ -161,23 +161,23 @@ Source: `be/dashboards/constants.cljc` `card-size-defaults`. [V-high]
 
 ## Common asks and the closest feasible answer
 
-| Ask | Feasible? | How, or the closest substitute |
-|---|---|---|
-| A KPI row of headline numbers | Yes | `scalar` cards, at least 6×3 on full width at 1600 px (40 px value); on fixed width 6×3 gives 32 px and 8×4 gives 40 px (derived, not probed). Colour with `scalar.segments`; format with `number_style:"currency"`. |
-| "Change vs N ago" on a KPI | Partial | `smartscalar` with an `anotherColumn` comparison. It shows a percentage and the base value, not the absolute change, and reads badly near a zero base. Or a second `scalar` with the change computed in SQL. |
-| Negatives in parentheses | No (except waterfall labels) | A signed value with segment colour. |
-| Red or green text in tables | No | A background tint with `table.column_formatting`, or mini bars (red for negatives). |
-| A time series with fixed colours, a zero line and readable labels | Yes | `line` with `series_settings` per column, a goal line at 0, axis titles, and bucketing in SQL. |
-| Hide the chart legend | No | Keep few series. A card under 400 px wide drops a side legend (not recommended). |
-| A breakdown from gross to net | Yes | `waterfall`; not `pie`, which drops negative slices. |
-| Full-precision quantities | Partial | Set `decimals`. Exact high-precision decimals need a string cast in SQL, which loses number formatting. |
-| Hide empty panels | Yes | `card.hide_empty:true`, or return one "None" row from SQL to show the state. |
-| Relative-date filters on SQL | Partial | A field-filter tag with `widget-type: date/all-options`; see filters-native-sql.md. |
-| ISO timestamps (YYYY-MM-DD HH:mm) | Partial | Format in SQL (the column becomes text and loses date filtering), or use `YYYY/M/D` with `-` and `HH:mm` (no zero padding). |
-| Clickable ids or hashes with short labels | Yes | `view_as:"link"` with `link_text` and `link_url` templates; shorten the label in SQL. |
-| Group content and cut clutter | Yes | Tabs; header filters hide on tabs where no card maps them; heading cards with inline filters per section. |
-| Whitespace and visual rhythm | Partial | Transparent text spacers; gaps stay 6 px. |
-| Borderless "hero" numbers | Partial | `dashcard.background:false` through the API: undocumented on chart cards, and UI-edit persistence is not verified. |
-| Status badges (health, freshness) | Partial | `scalar` with segments, `progress` or `gauge`. Text cards cannot show query values, only filter values. |
-| Brand palette, custom font or dark by default | No | Explicit hex colours that read on light and dark pages. |
-| A good mobile view | Automatic | Order cards by (row, col); charts and tables become 290 px tall. |
+| Ask                                                               | Feasible?                    | How, or the closest substitute                                                                                                                                                                                       |
+| ----------------------------------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A KPI row of headline numbers                                     | Yes                          | `scalar` cards, at least 6×3 on full width at 1600 px (40 px value); on fixed width 6×3 gives 32 px and 8×4 gives 40 px (derived, not probed). Colour with `scalar.segments`; format with `number_style:"currency"`. |
+| "Change vs N ago" on a KPI                                        | Partial                      | `smartscalar` with an `anotherColumn` comparison. It shows a percentage and the base value, not the absolute change, and reads badly near a zero base. Or a second `scalar` with the change computed in SQL.         |
+| Negatives in parentheses                                          | No (except waterfall labels) | A signed value with segment colour.                                                                                                                                                                                  |
+| Red or green text in tables                                       | No                           | A background tint with `table.column_formatting`, or mini bars (red for negatives).                                                                                                                                  |
+| A time series with fixed colours, a zero line and readable labels | Yes                          | `line` with `series_settings` per column, a goal line at 0, axis titles, and bucketing in SQL.                                                                                                                       |
+| Hide the chart legend                                             | No                           | Keep few series. A card under 400 px wide drops a side legend (not recommended).                                                                                                                                     |
+| A breakdown from gross to net                                     | Yes                          | `waterfall`; not `pie`, which drops negative slices.                                                                                                                                                                 |
+| Full-precision quantities                                         | Partial                      | Set `decimals`. Exact high-precision decimals need a string cast in SQL, which loses number formatting.                                                                                                              |
+| Hide empty panels                                                 | Yes                          | `card.hide_empty:true`, or return one "None" row from SQL to show the state.                                                                                                                                         |
+| Relative-date filters on SQL                                      | Partial                      | A field-filter tag with `widget-type: date/all-options`; see filters-native-sql.md.                                                                                                                                  |
+| ISO timestamps (YYYY-MM-DD HH:mm)                                 | Partial                      | Format in SQL (the column becomes text and loses date filtering), or use `YYYY/M/D` with `-` and `HH:mm` (no zero padding).                                                                                          |
+| Clickable ids or hashes with short labels                         | Yes                          | `view_as:"link"` with `link_text` and `link_url` templates; shorten the label in SQL.                                                                                                                                |
+| Group content and cut clutter                                     | Yes                          | Tabs; header filters hide on tabs where no card maps them; heading cards with inline filters per section.                                                                                                            |
+| Whitespace and visual rhythm                                      | Partial                      | Transparent text spacers; gaps stay 6 px.                                                                                                                                                                            |
+| Borderless "hero" numbers                                         | Partial                      | `dashcard.background:false` through the API: undocumented on chart cards, and UI-edit persistence is not verified.                                                                                                   |
+| Status badges (health, freshness)                                 | Partial                      | `scalar` with segments, `progress` or `gauge`. Text cards cannot show query values, only filter values.                                                                                                              |
+| Brand palette, custom font or dark by default                     | No                           | Explicit hex colours that read on light and dark pages.                                                                                                                                                              |
+| A good mobile view                                                | Automatic                    | Order cards by (row, col); charts and tables become 290 px tall.                                                                                                                                                     |

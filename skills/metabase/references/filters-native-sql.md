@@ -18,16 +18,16 @@ Verified on v0.65.6. Tags and source shorthand as in constraints.md.
 
 Source: `metabase-lib/v1/parameters/utils/filters.ts` `tagFilterForParameter`. [V-high]
 
-| Dashboard filter | Raw tag | Field filter |
-|---|---|---|
-| Text or category, `=` | `text` | a column of a matching type |
-| `!=`, contains, starts-with | not mappable | yes |
-| Number `=` | `number` | yes (not PK or FK columns) |
-| Number between | not mappable | yes |
-| Date: Single Date | `date` | yes |
-| Date: Range, Relative, Month-Year, Quarter-Year, All Options | not mappable | yes, on a temporal column |
-| Boolean | `boolean` | — |
-| Time grouping | `temporal-unit` | — |
+| Dashboard filter                                             | Raw tag         | Field filter                |
+| ------------------------------------------------------------ | --------------- | --------------------------- |
+| Text or category, `=`                                        | `text`          | a column of a matching type |
+| `!=`, contains, starts-with                                  | not mappable    | yes                         |
+| Number `=`                                                   | `number`        | yes (not PK or FK columns)  |
+| Number between                                               | not mappable    | yes                         |
+| Date: Single Date                                            | `date`          | yes                         |
+| Date: Range, Relative, Month-Year, Quarter-Year, All Options | not mappable    | yes, on a temporal column   |
+| Boolean                                                      | `boolean`       | —                           |
+| Time grouping                                                | `temporal-unit` | —                           |
 
 **Backend type check** (`be/lib/schema/parameter.cljc` `:allowed-for`;
 `be/query_processor/card.clj`) [V-high]
@@ -37,7 +37,7 @@ Source: `metabase-lib/v1/parameters/utils/filters.ts` `tagFilterForParameter`. [
   :date/relative … widget type :date/range").
 - `date/all-options` accepts range, relative, month-year, quarter-year and single.
   **For presets such as "Previous 7 days", give the tag `widget-type:
-  date/all-options` and use an All Options dashboard filter.**
+date/all-options` and use an All Options dashboard filter.**
 - **A relative date leaves out the current unit unless its value ends in `~`.**
   `past7days` is the shortcut "Previous 7 days": the 7 days before today,
   without today. `past7days~` includes today, so it spans 8 calendar days;
