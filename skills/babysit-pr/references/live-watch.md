@@ -357,11 +357,13 @@ later by commenting “@codex review”.`, a fenced error block (`Unknown error`
 - **A Claude auto-review summary stays actionable until you answer it, unless it is the clean
   shape.** The clean shape is the action's header and `---` rule, then the one line
   `Review result: LGTM, no findings` and nothing else (see
-  [exact feedback formats](exact-feedback-formats.md)). The poller drops that shape and
-  counts every other summary, including every summary from a prompt that does not ask for the
+  [exact feedback formats](exact-feedback-formats.md)). The poller drops that shape only from
+  `github-actions[bot]` (a workflow that passes the Actions `GITHUB_TOKEN`) or `claude[bot]`
+  (a workflow that runs with the Claude GitHub App token), and counts every other summary,
+  including every summary from a prompt that does not ask for the
   line. The rest of this bullet covers the counted summaries. In a repository whose
   Claude review workflow (and its on-demand `@claude review` workflow) posts as
-  `github-actions[bot]`, the review posts a progress
+  `github-actions[bot]` or `claude[bot]`, the review posts a progress
   checklist that it later edits into a verdict and a numbered findings roll-up. The text is model
   prose with no fixed shape. The poller counts the comment in
   `top_level` until any comment of yours, a review trigger included, is created after it. Until

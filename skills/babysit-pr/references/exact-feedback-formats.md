@@ -8,10 +8,14 @@ The predicates recognize complete informational bodies, not review outcomes:
   join. Inline findings, direct dispositions, thread resolution and sign-offs
   remain independent. A container on an old revision is not a current approval.
 - A claude-code-action review summary is free-form model text, so it has no
-  full-body shape. It is informational only when it comes from
-  `github-actions[bot]`, starts with the action's `**Claude finished @<login>'s
-task in <time>** —— [View job](<run URL>)` header and a `---` rule, followed
-  by the one line `Review result: LGTM, no findings` and nothing else. A
+  full-body shape. It is informational only when it comes from exactly
+  `github-actions[bot]` or exactly `claude[bot]`, starts with the action's
+  `**Claude finished @<login>'s task in <time>** —— [View job](<run URL>)`
+  header and a `---` rule, followed by the one line
+  `Review result: LGTM, no findings` and nothing else. The action posts as
+  `github-actions[bot]` when its workflow passes the Actions `GITHUB_TOKEN`,
+  and as `claude[bot]` when it runs with the Claude GitHub App token; it
+  writes the same body in both cases. Any other author keeps it actionable. A
   checklist, a heading, analysis prose or a roll-up keeps it actionable. The repository's review prompt asks for that line on a clean review only;
   a repository whose prompt does not ask for it keeps every summary actionable.
 
