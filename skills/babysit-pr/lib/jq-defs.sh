@@ -136,6 +136,7 @@ def codex_review_issue_notice:
 # managed user, and the action leaves out " in <time>" when it has no timing.
 # Inline findings are review threads, which the thread and
 # inline counts gate separately.
+# shellcheck disable=SC2016 # a jq program: its $names are jq variables
 # shellcheck disable=SC2034 # read by feedback-gate.sh and feedback-counts.sh
 CLAUDE_REVIEW_PASS_JQ='
 def claude_review_pass:
