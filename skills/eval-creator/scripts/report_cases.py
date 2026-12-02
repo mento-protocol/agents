@@ -1,0 +1,287 @@
+"""Case outcomes: the outcome of each case in each version, the outcome strip and the Test cases section.
+
+Every outcome is built at render time from saved trial scores and the author's
+failure review. The page shows them with scripts off. Glyphs are constant SVG;
+no data reaches them.
+"""
+from report_html import arm_label, esc, heading, is_one_arm, ordered_variants
+from report_schema_extras import outcome_metric_id
+
+# The fixed set of outcome kinds. `kind` decides the group and the filter; `shown` is what the page marks.
+# A candidate's change against the baseline shows as Regressed (passed there, failed here) or Fixed (the reverse).
+OUTCOMES = ("fail", "fair-failure", "case-defect", "not-run", "pass")
+CHANGES = ("regressed", "fixed")
+WORDS = {"fail": "Fail", "fair-failure": "Fair failure", "case-defect": "Case defect",
+         "not-run": "Not graded", "pass": "Pass", "regressed": "Regressed", "fixed": "Fixed"}
+LEGEND_ORDER = ("pass", "fixed", "fail", "regressed", "fair-failure", "case-defect", "not-run")
+CHANGE_NOTE = "Regressed: passed in the baseline, failed here. Fixed: failed in the baseline, passed here."
+GLYPHS = {
+    "regressed": '<path d="M6 2v8M2.8 6.8L6 10l3.2-3.2"/>',
+    "fixed": '<path d="M6 10V2M2.8 5.2L6 2l3.2 3.2"/>',
+    "pass": '<path d="M2.5 6.5l2.5 2.5 4.5-5"/>',
+    "fail": '<path d="M3 3l6 6M9 3l-6 6"/>',
+    "fair-failure": '<path d="M3 3l6 6M9 3l-6 6"/>',
+    "case-defect": '<path d="M6 1.8l4.6 8.4H1.4z"/><path d="M6 5v2.1M6 8.4v.2"/>',
+    "not-run": '<path d="M3 6h6"/>',
+}
+FAILED = ("fail", "fair-failure", "case-defect")
+GROUPS = (("failed", "Failed or need repair"), ("not-run", "Not graded"), ("passed", "Passed"))
+CONTROLS = ('<div class="case-controls" data-case-controls hidden>'
+            '<button type="button" class="case-control" data-case-action="expand">Expand all</button>'
+            '<button type="button" class="case-control" data-case-action="collapse">Collapse all</button>'
+            '{filter}</div>')
+FILTER = ('<label class="case-control case-filter"><input type="checkbox" data-case-filter> '
+          'Show failed cases only</label>'
+          # The script writes "Showing 2 failed of 16 cases" here; without the script the whole box stays hidden.
+          '<p class="case-filter-status" role="status" aria-live="polite" data-case-status></p>')
+# Above COMPACT_LIMIT cases the strip shows glyph squares without ids. Above COLLAPSE_LIMIT cells in all its
+# rows it sits behind "Show all N cases", so a large run keeps the strip under about 700 px on a phone.
+COMPACT_LIMIT = 60
+COLLAPSE_LIMIT = 240
+
+
+def glyph(kind):
+    return ('<svg class="glyph" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" '
+            f'focusable="false">{GLYPHS[kind]}</svg>')
+
+
+def count_text(count, noun="case"):
+    return f'{count} {noun}{"" if count == 1 else "s"}'
+
+
+def reviews(data):
+    """The author's failure review, keyed by (version id, case id)."""
+    sole = data["variants"][0]["id"]
+    failures = (data.get("conclusion") or {}).get("failures", [])
+    return {(f.get("variant_id", sole), f["case_id"]): f for f in failures}
+
+
+def case_outcomes(data):
+    """(version id, case id) -> outcome; empty when the report has no outcome metric."""
+    metric = outcome_metric_id(data)
+    if metric is None:
+        return {}
+    reviewed = reviews(data)
+    found = {}
+    for variant in ordered_variants(data):
+        for case in data["dataset"]["cases"]:
+            trials = sorted((r for r in variant["results"] if r["case_id"] == case["id"]), key=lambda r: r["trial"])
+            graded = [r for r in trials if r["status"] == "completed" and (r.get("scores") or {}).get(metric) is not None]
+            passed = sum(1 for r in graded if r["scores"][metric] == 1)
+            review = reviewed.get((variant["id"], case["id"]))
+            if not graded:
+                kind = "not-run"
+            elif passed == len(graded):
+                kind = "pass"
+            else:
+                kind = review["kind"] if review else "fail"
+            found[variant["id"], case["id"]] = {"kind": kind, "shown": kind, "review": review, "trials": trials,
+                                                "counts": f" · {passed} of {len(graded)}" if len(graded) > 1 else ""}
+    mark_changes(data, found)
+    for outcome in found.values():
+        outcome["label"] = WORDS[outcome["shown"]] + outcome.pop("counts")
+    return found
+
+
+def change(base, kind):
+    """`regressed` or `fixed` against the baseline outcome, else None. A case defect is never a version change."""
+    if base == "pass" and kind in ("fail", "fair-failure"):
+        return "regressed"
+    if base in ("fail", "fair-failure") and kind == "pass":
+        return "fixed"
+    return None
+
+
+def mark_changes(data, found):
+    """On a multi-arm page, mark each candidate outcome that differs from the baseline's for the same case."""
+    if is_one_arm(data):
+        return
+    base, *others = ordered_variants(data)
+    for variant in others:
+        for case in data["dataset"]["cases"]:
+            outcome = found[variant["id"], case["id"]]
+            outcome["shown"] = change(found[base["id"], case["id"]]["kind"], outcome["kind"]) or outcome["kind"]
+
+
+def shown_kinds(outcomes):
+    return {o["shown"] for o in outcomes.values()}
+
+
+def group_of(kinds):
+    if any(k in FAILED for k in kinds):
+        return "failed"
+    return "passed" if all(k == "pass" for k in kinds) else "not-run"
+
+
+def legend(data, outcomes, variant_id=None):
+    """One item per outcome kind present, Pass always once a case is graded; with counts on a one-version page."""
+    kinds = [o["shown"] for (v, _), o in outcomes.items() if variant_id is None or v == variant_id]
+    items = []
+    for kind in LEGEND_ORDER:
+        count = kinds.count(kind)
+        if count or (kind == "pass" and set(kinds) != {"not-run"}):
+            number = f" {count}" if variant_id is not None else ""
+            items.append(f'<span class="legend-item outcome-{kind}">{glyph(kind)}{WORDS[kind]}{number}</span>')
+    return f'<p class="outcome-legend">{"".join(items)}</p>'
+
+
+def cells(data, outcomes, variant_id):
+    """One linked cell per case. Above COMPACT_LIMIT cases a cell is a 24 px glyph square; its id is in the
+    title and in hidden text, and the row it links to shows it."""
+    compact = len(data["dataset"]["cases"]) > COMPACT_LIMIT
+    found = []
+    for case in data["dataset"]["cases"]:
+        outcome = outcomes[variant_id, case["id"]]
+        ident, word = esc(case["id"]), esc(outcome["label"])
+        name = (f'<span class="visually-hidden">{ident}: {word}</span>' if compact else
+                f'<span class="outcome-cell-id">{ident}</span><span class="visually-hidden">: {word}</span>')
+        found.append(f'<li><a class="outcome-cell outcome-{outcome["shown"]}" href="#case-{ident}" '
+                     f'title="{ident} · {word} · {esc(case["title"])}">{glyph(outcome["shown"])}{name}</a></li>')
+    kind = " outcome-cells-compact" if compact else ""
+    return f'<ol class="outcome-cells{kind}">{"".join(found)}</ol>'
+
+
+def cell_block(data, outcomes, variant):
+    """The cells of one version; behind a "Show all N cases" disclosure when the strip would pass COLLAPSE_LIMIT cells."""
+    found = cells(data, outcomes, variant["id"])
+    count = len(data["dataset"]["cases"])
+    if count * len(data["variants"]) <= COLLAPSE_LIMIT:
+        return found
+    who = "" if is_one_arm(data) else f'<span class="visually-hidden"> for {esc(arm_label(data, variant))}</span>'
+    return f'<details class="outcome-all"><summary>Show all {count} cases{who}</summary>{found}</details>'
+
+
+def row_count(data, outcomes, variant_id):
+    """`3 of 4 pass` over graded cases only. A case that no trial graded never counts as a fail."""
+    kinds = [outcomes[variant_id, c["id"]]["kind"] for c in data["dataset"]["cases"]]
+    graded = [k for k in kinds if k != "not-run"]
+    if not graded:
+        return "Not graded"
+    passed = graded.count("pass")
+    if len(graded) == len(kinds):
+        return f"{passed} of {len(kinds)} pass"
+    return f"{passed} of {len(graded)} graded pass · {len(kinds) - len(graded)} not graded"
+
+
+def outcome_strip(data):
+    """One linked cell per case, in dataset order, one row per version; empty without an outcome metric or cases."""
+    outcomes = case_outcomes(data)
+    if not outcomes:
+        return ""
+    variants = ordered_variants(data)
+    if is_one_arm(data):
+        rows = cell_block(data, outcomes, variants[0]) + legend(data, outcomes, variants[0]["id"])
+    else:
+        rows = "".join(
+            f'<div class="outcome-row"><p class="outcome-row-label">{esc(arm_label(data, v))} '
+            f'<span class="outcome-row-count">{row_count(data, outcomes, v["id"])}</span></p>'
+            f'{cell_block(data, outcomes, v)}</div>'
+            for v in variants) + legend(data, outcomes)
+    label = next(m["label"] for m in data["metrics"] if m["id"] == outcome_metric_id(data))
+    note = f" {review_note(data)}" if review_note(data) else ""
+    if shown_kinds(outcomes) & set(CHANGES):
+        note += f" {CHANGE_NOTE}"
+    return (f'<nav class="outcome-strip" aria-label="Outcome of each case">{rows}'
+            f'<p class="outcome-source">Pass and fail come from each trial\'s saved {esc(label)} score.{note}</p></nav>')
+
+
+def review_note(data):
+    """Name only the review words that the author used: `fair failure`, `case defect` or both."""
+    used = {f["kind"] for f in (data.get("conclusion") or {}).get("failures", [])}
+    words = [f'"{WORDS[k]}"' if not i else f'"{WORDS[k].lower()}"'
+             for i, k in enumerate(k for k in ("fair-failure", "case-defect") if k in used)]
+    if not words:
+        return ""
+    if len(words) == 1:
+        return f"{words[0]} is the author's review of each failure."
+    return f"{words[0]} and {words[1]} are the author's review of each failure."
+
+
+def trial_line(trial, metric, label):
+    score = (trial.get("scores") or {}).get(metric)
+    if trial["status"] != "completed":
+        word = f'Not graded ({esc(trial["status"])})'
+    elif score is None:
+        word = f"Not graded (no {esc(label)} score)"
+    else:
+        word = "Pass" if score == 1 else "Fail"
+    extra = "".join(f" · {esc(trial[key])}" for key in ("evidence", "note") if trial.get(key) is not None)
+    return f'<li><strong>Trial {trial["trial"]}</strong> · {word}{extra}</li>'
+
+
+def result_block(outcome, metric, label, heading_text):
+    lines = "".join(trial_line(t, metric, label) for t in outcome["trials"]) or "<li>No trial ran.</li>"
+    review = ""
+    if outcome["review"]:
+        review = (f'<p class="case-review">Reviewed as {WORDS[outcome["review"]["kind"]].lower()}. '
+                  '<a href="#failures">Cause and action</a></p>')
+    return f'<p class="case-result-title">{esc(heading_text)}</p><ul class="trial-list">{lines}</ul>{review}'
+
+
+def marks(data, outcomes, case_id):
+    variants = ordered_variants(data)
+    if is_one_arm(data):
+        outcome = outcomes[variants[0]["id"], case_id]
+        return f'<span class="outcome outcome-{outcome["shown"]}">{glyph(outcome["shown"])}{esc(outcome["label"])}</span>'
+    found = []
+    for v in variants:
+        outcome = outcomes[v["id"], case_id]
+        found.append(f'<span class="outcome outcome-{outcome["shown"]}" title="{esc(arm_label(data, v))}: {esc(outcome["label"])}">'
+                     f'{glyph(outcome["shown"])}<span class="outcome-arm">{esc(arm_label(data, v))}</span>: {esc(outcome["label"])}</span>')
+    return f'<span class="case-marks">{"".join(found)}</span>'
+
+
+def case_row(data, outcomes, case):
+    ident = esc(case["id"])
+    case_tags = case.get("tags", [])
+    # A phone shows only the first tag in the row; the body lists every tag, so none is lost when the row opens.
+    tags = "".join(f'<span class="tag{" tag-more" if i else ""}">{esc(tag)}</span>' for i, tag in enumerate(case_tags))
+    all_tags = ""
+    if len(case_tags) > 1:
+        listed = "".join(f'<span class="tag">{esc(tag)}</span>' for tag in case_tags)
+        all_tags = f'<div class="case-tags"><p class="label">Tags</p><p class="tags">{listed}</p></div>'
+    mark, result = "", ""
+    if outcomes:
+        metric = outcome_metric_id(data)
+        label = next(m["label"] for m in data["metrics"] if m["id"] == metric)
+        mark = marks(data, outcomes, case["id"])
+        variants = ordered_variants(data)
+        blocks = "".join(result_block(outcomes[v["id"], case["id"]], metric, label,
+                                      "Result" if is_one_arm(data) else arm_label(data, v)) for v in variants)
+        result = f'<div class="case-result">{blocks}</div>'
+    return (f'<details class="case" id="case-{ident}"><summary>{mark}<strong class="case-id">{ident}</strong>'
+            f'<span class="case-title">{esc(case["title"])}</span><span class="tags">{tags}</span></summary>'
+            f'<div class="case-content">{result}{all_tags}<p class="label">Input</p><pre>{esc(case["input"])}</pre>'
+            f'<p class="label">Expected behavior / grading criteria</p><pre>{esc(case["expected"])}</pre></div></details>')
+
+
+def case_list(data):
+    """Controls and the case rows: failures first, in groups, when an outcome metric exists."""
+    cases = data["dataset"]["cases"]
+    if not cases:
+        return '<p class="empty">No cases supplied.</p>'
+    outcomes = case_outcomes(data)
+    if not outcomes:
+        controls = CONTROLS.format(filter="") if len(cases) > 1 else ""
+        return controls + f'<div class="case-list">{"".join(case_row(data, outcomes, c) for c in cases)}</div>'
+    variants = ordered_variants(data)
+    members = {key: [] for key, _ in GROUPS}
+    for case in cases:
+        members[group_of([outcomes[v["id"], case["id"]]["kind"] for v in variants])].append(case)
+    shown = [key for key, _ in GROUPS if members[key]]
+    controls = ""
+    if len(cases) > 1:
+        has_filter = members["failed"] and len(shown) > 1
+        controls = CONTROLS.format(filter=FILTER if has_filter else "")
+    groups = "".join(
+        f'<div class="case-group" data-case-group="{key}"><h3 class="case-group-title">{title} · '
+        f'{count_text(len(members[key]))}</h3><div class="case-list">'
+        + "".join(case_row(data, outcomes, c) for c in members[key]) + '</div></div>'
+        for key, title in GROUPS if members[key])
+    return controls + groups
+
+
+def dataset_section(data):
+    dataset = data["dataset"]
+    hint = f'{count_text(len(dataset["cases"]))} · version {dataset["version"]}'
+    return f'<section id="dataset">{heading("Test cases", hint)}{case_list(data)}</section>'

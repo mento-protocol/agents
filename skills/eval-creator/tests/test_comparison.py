@@ -9,11 +9,19 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from report_comparison import comparison, paired_evidence
 from report_schema import validate
+from render_report import render
+
+
+def metric_row(output, label):
+    start = output.index(f"<strong>{label}</strong>")
+    return output[start:output.index("</tr>", start)]
 
 
 class ComparisonTests(unittest.TestCase):
     def setUp(self):
         self.data = json.loads((ROOT / "examples/review-demo.json").read_text())
+        # The demo names its own headline tiles; these tests exercise the default selection.
+        self.data.pop("headline_metric_ids", None)
         self.baseline = self.data["variants"][0]
         self.candidate = copy.deepcopy(self.baseline)
         self.candidate.update(id="candidate", label="Complete candidate")
@@ -434,6 +442,48 @@ class ComparisonTests(unittest.TestCase):
         validate(self.data)
         self.assertEqual(self.result()[0], "better")
         self.assertEqual(comparison(self.data, other, self.metric), ("neutral", "Candidate incomplete"))
+
+    def test_shared_note_and_coverage_sit_in_the_definitions_once(self):
+        """A comparison row keeps the name, the direction and the values; shared text moves to the disclosure."""
+        demo = json.loads((ROOT / "examples/review-demo.json").read_text())
+        note = "Known defects found among 2 labeled defects across 4 graded trials."
+        output = render(demo, "digest")
+        row = metric_row(output, "Known defects found")
+        self.assertNotIn(note, row)
+        self.assertNotIn("Sum over", row)
+        self.assertNotIn(demo["metrics"][1]["definition"], row)
+        self.assertIn('<div class="metric-note">Higher is better<span class="row-best">', row)
+        self.assertIn('<span class="row-best"> · Best <span class="numeric">2</span></span>', row)
+        self.assertIn('class="best-possible"', row)
+        quality = output[output.index('id="quality"'):output.index('id="usage"')]
+        definitions = quality[quality.index('<details class="metric-definitions">'):]
+        self.assertEqual(output.count(note), 1)
+        self.assertIn(f'<dd class="metric-note">{note}</dd>', definitions)
+        self.assertIn('<dd class="metric-note">Each version: Sum over 4 graded trials</dd>', definitions)
+        self.assertEqual(quality.count("Sum over 4 graded trials"), 3)  # once per count metric, all in definitions
+        self.assertNotIn("Sum over", quality[:quality.index('<details class="metric-definitions">')])
+
+    def test_coverage_that_differs_stays_in_each_cell(self):
+        demo = json.loads((ROOT / "examples/review-demo.json").read_text())
+        candidate = demo["variants"][1]
+        row = next(r for r in candidate["summary"] if r["metric_id"] == "found")
+        row["denominator"] = None
+        cells = metric_row(render(demo, "digest"), "Known defects found")
+        cells = cells[cells.index('data-label="Current /review"'):]
+        first, second = cells[:cells.index("</td>")], cells[cells.index("</td>"):]
+        self.assertIn('<div class="metric-note">Sum over 4 graded trials</div>', first)
+        self.assertIn("Trials: <span", second)
+
+    def test_different_notes_stay_in_their_own_cells(self):
+        demo = json.loads((ROOT / "examples/review-demo.json").read_text())
+        for variant, text in zip(demo["variants"], ("Fictional note one.", "Fictional note two.")):
+            next(r for r in variant["summary"] if r["metric_id"] == "found")["note"] = text
+        row = metric_row(render(demo, "digest"), "Known defects found")
+        cells = row[row.index('data-label="Current /review"'):]
+        self.assertEqual(row.count("Fictional note one."), 1)
+        self.assertEqual(row.count("Fictional note two."), 1)
+        self.assertIn("Fictional note one.", cells[:cells.index("</td>")])
+        self.assertIn("Fictional note two.", cells[cells.index("</td>"):])
 
 
 if __name__ == "__main__":

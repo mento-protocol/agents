@@ -8,6 +8,26 @@
   --soft: #e5f2ed;
   --amber: #795213;
   --amber-bg: #fbf0d8;
+  --good: #17623c;
+  --good-bg: #e3f3e6;
+  --bad: #9c3028;
+  --bad-bg: #fae3e1;
+  --info: #305f91;
+  --info-bg: #e6eff9;
+  --neutral: #40595d;
+  --neutral-bg: #eef0ee;
+  --good-line: #b8d9c2;
+  --none-line: #7a8c88;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --measure: 68ch;
 }
 * {
   box-sizing: border-box;
@@ -24,6 +44,11 @@ body {
 }
 a {
   color: var(--teal);
+  text-underline-offset: 3px;
+}
+::selection {
+  background: #bfe3d8;
+  color: var(--ink);
 }
 button,
 input,
@@ -35,68 +60,127 @@ summary,
 select {
   cursor: pointer;
 }
+/* One disclosure marker for every summary: a drawn triangle that turns down when open. It holds no glyph or data. */
+summary {
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::before {
+  content: "";
+  flex: none;
+  align-self: center;
+  display: inline-block;
+  width: 0;
+  height: 0;
+  margin-right: 8px;
+  border-style: solid;
+  border-width: 5px 0 5px 7px;
+  border-color: transparent transparent transparent currentColor;
+  vertical-align: 1px;
+}
+details[open] > summary::before {
+  transform: rotate(90deg);
+}
+/* A summary with a flex gap spaces the marker by that gap. */
+.case > summary::before,
+.run-line > summary::before {
+  margin-right: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  summary::before {
+    transition: transform 0.15s ease-out;
+  }
+}
 :focus-visible {
   outline: 3px solid #0a8dbe;
   outline-offset: 4px;
 }
 header {
   background: var(--ink);
-  color: white;
-  padding: 34px max(24px, calc((100vw - 1180px) / 2)) 28px;
-}
-header p {
-  max-width: 760px;
-  color: #d6e1dd;
-  margin: 12px 0 0;
-}
-.eyebrow {
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  font-weight: 750;
+  color: var(--white);
+  padding: var(--space-6) max(24px, calc((100vw - 1180px) / 2)) var(--space-4);
 }
 h1 {
-  font-size: clamp(28px, 4vw, 42px);
-  letter-spacing: -0.035em;
-  line-height: 1.15;
-  margin: 10px 0;
+  font-size: clamp(26px, 2.6vw, 34px);
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  margin: 0;
+  max-width: 32ch;
+  text-wrap: balance;
+}
+.subtitle {
+  max-width: var(--measure);
+  color: #d6e1dd;
+  margin: var(--space-2) 0 0;
 }
 h2 {
-  font-size: 23px;
-  letter-spacing: -0.025em;
-  margin: 0 0 8px;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  margin: 0;
 }
 h3 {
   font-size: 17px;
-  margin: 0 0 10px;
+  margin: 0 0 var(--space-3);
 }
 p {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
 }
-nav {
+header nav {
   display: flex;
-  gap: 24px;
-  margin-top: 24px;
   flex-wrap: wrap;
+  column-gap: var(--space-5);
+  margin-top: var(--space-4);
 }
-nav a {
+header nav a {
+  display: inline-block;
+  min-height: 24px;
+  padding: var(--space-1) 0;
   color: #e7f5ef;
-  text-decoration: none;
-  font-size: 13px;
-  border-bottom: 1px solid #789795;
-  padding-bottom: 3px;
+  font-size: 14px;
+  text-decoration: underline;
+  text-decoration-color: #789795;
+  text-underline-offset: 4px;
+}
+header nav a:hover {
+  text-decoration-color: currentColor;
+}
+header :focus-visible {
+  outline-color: #7fd3ef;
+}
+.skip-link {
+  position: absolute;
+  left: var(--space-4);
+  top: -100px;
+  z-index: 1;
+  padding: var(--space-2) var(--space-4);
+  background: var(--white);
+  color: var(--teal);
+  border-radius: 6px;
+}
+.skip-link:focus {
+  top: var(--space-4);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 main {
   max-width: 1228px;
   margin: auto;
-  padding: 24px;
+  padding: var(--space-5);
 }
 .demo {
   background: var(--amber-bg);
   border: 1px solid #e2cda3;
-  padding: 14px 18px;
-  border-radius: 8px;
-  margin-bottom: 26px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  margin-bottom: var(--space-5);
   color: #624511;
 }
 .demo strong {
@@ -105,59 +189,46 @@ main {
   letter-spacing: 0.05em;
 }
 section {
-  margin: 0 0 32px;
-  scroll-margin-top: 20px;
+  margin: 0 0 var(--space-7);
+  scroll-margin-top: var(--space-5);
 }
 .section-heading {
   display: flex;
-  gap: 16px;
+  gap: var(--space-4);
   align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 18px;
+  margin-bottom: var(--space-4);
 }
-.muted,
+.section-heading .hint {
+  margin: 0;
+}
 .hint {
   color: var(--muted);
-}
-.hint {
   font-size: 13px;
-}
-.grid {
-  display: grid;
-  grid-template-columns: 1.3fr 1fr;
-  gap: 18px;
 }
 .panel {
   background: var(--white);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 22px;
+  border-radius: var(--radius-sm);
+  padding: var(--space-5);
   overflow-wrap: anywhere;
 }
 .panel > p:last-child {
   margin-bottom: 0;
 }
-.decision {
-  border-left: 4px solid var(--teal);
-}
 .label {
   display: block;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 750;
   text-transform: uppercase;
   letter-spacing: 0.07em;
   margin-bottom: 7px;
 }
-.baseline {
-  margin-top: 20px;
-  border-top: 1px solid var(--line);
-  padding-top: 18px;
-}
 .revision {
   overflow-wrap: anywhere;
   font:
-    12px/1.6 ui-monospace,
+    13px/1.6 ui-monospace,
     SFMono-Regular,
     Consolas,
     monospace;
@@ -168,7 +239,7 @@ section {
   border-radius: 4px;
   background: #edf0ee;
   color: #40595d;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 750;
   text-transform: uppercase;
   letter-spacing: 0.035em;
@@ -192,23 +263,13 @@ section {
 .variant-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 16px;
-}
-.variant-title {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 15px;
-  margin-bottom: 12px;
-}
-.variant-title h3 {
-  margin: 3px 0;
+  gap: var(--space-4);
 }
 .changes {
   padding-left: 19px;
   color: var(--muted);
-  font-size: 13px;
-  margin: 14px 0 0;
+  font-size: 14px;
+  margin: var(--space-3) 0 0;
 }
 .bar {
   height: 5px;
@@ -228,11 +289,12 @@ section {
   font-size: 12px;
   color: var(--muted);
 }
+/* The frame of a table. The table's own cells carry 12 px by 16 px of padding, so no text touches it. */
 .table-wrap {
   overflow-x: auto;
   background: var(--white);
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
 }
 table {
   width: 100%;
@@ -242,14 +304,14 @@ table {
 th {
   background: #edf1ed;
   color: #435b5c;
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.055em;
   font-weight: 750;
 }
 th,
 td {
-  padding: 14px 17px;
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--line);
   vertical-align: top;
 }
@@ -258,33 +320,26 @@ tbody tr:last-child th {
   border-bottom: 0;
 }
 td {
-  font-size: 13px;
+  font-size: 14px;
 }
 td strong {
-  font-size: 14px;
+  font-size: 15px;
 }
 .numeric {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .small {
-  font-size: 12px;
+  font-size: 14px;
 }
 .unknown {
   color: #657875;
   font-style: italic;
 }
-.metrics td:first-child {
-  min-width: 190px;
-}
-.metrics td {
-  min-width: 155px;
-}
 .metric-note {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
-  margin-top: 4px;
-  max-width: 340px;
+  margin-top: var(--space-1);
 }
 .guardrails {
   padding-left: 20px;
@@ -295,35 +350,42 @@ td strong {
 }
 .case-list {
   display: grid;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
 }
 .case {
-  background: white;
+  background: var(--white);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
+  scroll-margin-top: var(--space-5);
 }
 .case > summary {
-  padding: 15px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--space-3);
+  min-height: 44px;
+  padding: var(--space-3) var(--space-4);
   font-size: 14px;
 }
-.case > summary .pill {
-  margin-left: 8px;
-}
 .case-content {
-  padding: 0 20px 20px;
+  padding: 0 var(--space-5) var(--space-5);
   border-top: 1px solid var(--line);
 }
 .case-content > p:first-child {
-  margin-top: 16px;
+  margin-top: var(--space-4);
 }
 .tags {
   display: inline-flex;
   gap: 5px;
   flex-wrap: wrap;
-  margin-left: 9px;
+}
+/* The body tag list repeats the row's tags for a phone, which shows only the first tag in the row. */
+.case-tags {
+  display: none;
 }
 .tag {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   background: #f0f3ef;
   padding: 2px 6px;
@@ -332,27 +394,27 @@ td strong {
 pre {
   background: #f4f6f2;
   border: 1px solid #e3e8e1;
-  padding: 13px;
+  padding: var(--space-3);
   border-radius: 6px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font:
-    12px/1.6 ui-monospace,
+    13px/1.6 ui-monospace,
     SFMono-Regular,
     Consolas,
     monospace;
-  margin: 7px 0 16px;
+  margin: var(--space-2) 0 var(--space-4);
   max-height: 480px;
   overflow: auto;
 }
 .note {
-  padding: 12px 0;
+  padding: var(--space-3) 0;
   color: var(--muted);
   font-size: 13px;
 }
 footer {
   border-top: 1px solid var(--line);
-  padding: 20px 0 30px;
+  padding: var(--space-5) 0 var(--space-6);
   color: var(--muted);
   font-size: 12px;
 }
@@ -360,107 +422,10 @@ footer {
   display: none !important;
 }
 .empty {
-  padding: 20px;
+  padding: var(--space-5);
   border: 1px dashed #adbfba;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
-}
-.run-status {
-  display: flex;
-  align-items: center;
-  gap: 30px;
-  margin-bottom: 28px;
-  padding: 18px 22px;
-}
-.run-phase {
-  flex: 1;
-}
-.conclusion {
-  border-left: 4px solid var(--teal);
-  margin-bottom: 18px;
-}
-.conclusion p {
-  font-size: 17px;
-  max-width: 900px;
-}
-.decision .answer {
-  margin: 14px 0;
-  overflow-wrap: anywhere;
-  padding: 12px 16px;
-  border-radius: 8px;
-  border-left: 4px solid #657875;
-  background: #eef0ee;
-}
-.decision .answer-improvement {
-  background: #e3f3e6;
-  border-left-color: #2e7d4f;
-}
-.decision .answer-regression {
-  background: #fae3e1;
-  border-left-color: #b3261e;
-}
-.decision .answer-inconclusive {
-  background: var(--amber-bg);
-  border-left-color: #c7891a;
-}
-.decision .answer-baseline-only {
-  background: #e6eff9;
-  border-left-color: #305f91;
-}
-.decision .answer-incomplete {
-  background: #eef0ee;
-  border-left-color: #657875;
-}
-.decision .answer p {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-}
-.decision .answer .hint {
-  font-size: 13px;
-  font-weight: 400;
-}
-@media (max-width: 700px) {
-  main {
-    padding: 18px;
-  }
-  .grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  header {
-    padding: 28px 20px;
-  }
-  nav {
-    gap: 16px;
-  }
-  .panel {
-    padding: 18px;
-  }
-  .section-heading {
-    display: block;
-  }
-  .section-heading .hint {
-    margin-top: 8px;
-  }
-  .case > summary {
-    padding: 13px;
-  }
-  .tags {
-    margin-left: 0;
-    display: flex;
-    margin-top: 6px;
-  }
-  th,
-  td {
-    padding: 12px;
-  }
-  .run-status {
-    flex-wrap: wrap;
-    gap: 18px;
-  }
-  .run-phase {
-    min-width: 180px;
-  }
 }
 @media print {
   header {
@@ -468,7 +433,7 @@ footer {
     color: black;
     padding: 0 0 20px;
   }
-  header p,
+  .subtitle,
   nav a {
     color: black;
   }
@@ -489,23 +454,28 @@ footer {
   .demo {
     background: white;
   }
+  .skip-link {
+    display: none;
+  }
+  .conclusion-row,
+  .failure {
+    break-inside: avoid;
+  }
+  .case-controls,
+  .page-end {
+    display: none !important;
+  }
+  [data-case-group][hidden] {
+    display: block !important;
+  }
 }
 
-.run-plan {
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
-  margin-top: 14px;
-  font-size: 13px;
-}
-.run-plan summary {
-  color: var(--teal);
-}
-.run-plan p {
-  margin: 10px 0 0;
-}
 .comparison-table {
   table-layout: fixed;
-  min-width: calc(28rem + var(--variant-count, 1) * 12rem);
+  min-width: calc(16rem + var(--variant-count, 1) * 11rem);
+}
+.comparison-table.has-best {
+  min-width: calc(26rem + var(--variant-count, 1) * 11rem);
 }
 .comparison-table th,
 .comparison-table td {
@@ -513,27 +483,26 @@ footer {
 }
 .comparison-table th:first-child,
 .comparison-table td:first-child {
-  width: 18rem;
+  width: 16rem;
 }
 .grader-validation {
-  min-width: 44rem;
-}
-.grader-validation td:first-child {
-  min-width: 11rem;
+  min-width: 40rem;
 }
 .comparison-table caption,
-.grader-validation caption {
+.grader-validation caption,
+.totals-table caption {
   text-align: left;
-  padding: 12px 17px;
+  padding: var(--space-3) var(--space-4);
   color: var(--muted);
   font-size: 12px;
-  background: white;
+  background: var(--white);
 }
-.comparison-table tbody th {
+.comparison-table tbody th,
+.grader-validation tbody th {
   text-transform: none;
   letter-spacing: normal;
-  font-size: 13px;
-  background: white;
+  font-size: 14px;
+  background: var(--white);
   font-weight: 500;
 }
 .comparison-table .scope-row th {
@@ -567,10 +536,1368 @@ footer {
   color: var(--muted);
 }
 
-.comparison-table th:nth-child(2),
-.comparison-table td.best-possible {
+/* The row header repeats best possible only on a phone, where the column is hidden. */
+.row-best {
+  display: none;
+}
+.comparison-table .best-possible {
   width: 10rem;
 }
-.trial-definition {
+.comparison-table td strong.numeric {
+  font-size: 16px;
+}
+
+/* Results: numbers first, how they were counted one step down. */
+.results-group + .results-group {
+  margin-top: var(--space-6);
+}
+.results-group h3 {
+  font-size: 17px;
+  margin: 0 0 var(--space-3);
+}
+.group-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  align-items: baseline;
+  justify-content: space-between;
+}
+.group-heading .hint {
+  margin: 0 0 var(--space-3);
+}
+.stat-grid {
+  display: grid;
+  /* auto-fit: the stats share the row, so no empty track sits at the end. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  margin: 0;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.stat-caption {
+  margin: 0 0 var(--space-2);
+  font-size: 13px;
+  color: var(--muted);
+}
+.stat {
+  display: grid;
+  /* Three rows: label, value and meta, so the values of one row line up. */
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  padding: 14px var(--space-4) var(--space-4);
+  box-shadow: -1px -1px 0 var(--line);
+  min-width: 0;
+}
+.stat dt {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--muted);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.stat dd {
+  margin: 0;
+}
+.stat-value {
+  align-self: end;
+  padding-top: 6px;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.stat-value .unknown {
+  font-size: 17px;
   font-weight: 400;
+}
+.stat-meta {
+  padding-top: var(--space-1);
+  font-size: 13px;
+  color: var(--muted);
+}
+.stat-meta .numeric,
+.metric-note .numeric {
+  white-space: normal;
+}
+.partial {
+  color: var(--amber);
+  font-weight: 600;
+}
+.partial a {
+  color: inherit;
+}
+/* A constant note under a required-check count: it counts required checks only. */
+.tile-note,
+.finding-note {
+  margin: var(--space-1) 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.metric-definitions,
+.methods {
+  margin-top: var(--space-3);
+}
+.metric-definitions > summary,
+.methods > summary {
+  display: inline-block;
+  min-height: 24px;
+  padding: var(--space-1) 0;
+  color: var(--teal);
+  font-weight: 600;
+}
+.metric-definitions dl,
+.metric-definitions > p,
+.methods-body {
+  max-width: var(--measure);
+  margin: var(--space-3) 0 0;
+}
+.metric-definitions dl > div + div {
+  margin-top: 14px;
+}
+.metric-definitions dt {
+  font-weight: 650;
+}
+.metric-definitions dd {
+  margin: 2px 0 0;
+}
+.methods {
+  margin-top: var(--space-6);
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-3);
+}
+.methods-body h4 {
+  font-size: 15px;
+  margin: 18px 0 var(--space-2);
+}
+/* The totals table keeps its content width; the note fills the rest of the row and drops below when narrow. */
+.totals-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3) var(--space-6);
+}
+.totals-body > .table-wrap {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+.totals-body > .note {
+  flex: 1 1 18rem;
+  max-width: var(--measure);
+  margin: 0;
+  padding: 0;
+}
+/* A difference from the baseline: arrow and words; colour repeats them. */
+.delta {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+  white-space: normal;
+}
+.delta .glyph {
+  width: 11px;
+  height: 11px;
+  margin-right: 3px;
+  vertical-align: -1px;
+}
+.delta-worse {
+  color: var(--bad);
+}
+.delta-better {
+  color: var(--good);
+}
+.totals-table .delta {
+  display: block;
+  margin-top: 2px;
+}
+/* The version name above its time and tokens; the two values share a line and wrap whole when narrow. */
+.tile-costs li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-4);
+}
+.tile-costs .tile-arm {
+  flex-basis: 100%;
+}
+.totals-table {
+  min-width: calc(12rem + var(--variant-count, 1) * 9rem);
+}
+.totals-table th[scope="row"] {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 14px;
+  font-weight: 500;
+  background: var(--white);
+}
+.totals-table .scope-row th {
+  background: #edf1ed;
+}
+/* One-arm run totals: a stat row per scope; a scope with no values is one quiet line. */
+.totals-grid + .stat-caption,
+.totals-grid + .totals-missing,
+.totals-missing + .stat-caption {
+  margin-top: var(--space-4);
+}
+.totals-missing {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.totals-grid ~ .note,
+.totals-missing ~ .note {
+  margin-top: var(--space-3);
+}
+.results-group > .note {
+  max-width: var(--measure);
+}
+
+/* Verdict strip: question, headline tiles, answer, run line. */
+.verdict {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--space-5) var(--space-6);
+  display: grid;
+  gap: var(--space-5);
+}
+.verdict-question {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.45;
+  font-weight: 600;
+  max-width: var(--measure);
+}
+.verdict-key {
+  font-weight: 700;
+  margin-right: var(--space-2);
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.verdict-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  margin: 0;
+}
+/* The left border is a divider rule between tiles, not a box edge; the tile keeps space on each side of it. */
+.tile {
+  padding: var(--space-1) var(--space-5);
+  border-left: 1px solid var(--line);
+  min-width: 0;
+}
+.tile:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.tile dt {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.tile dd {
+  margin: 0;
+}
+.tile-value {
+  margin-top: var(--space-1);
+  font-size: 30px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--ink);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tile-sub {
+  margin-top: var(--space-1);
+  font-size: 13px;
+  color: var(--muted);
+}
+.tile-arms {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+  font-size: 14px;
+}
+.tile-arms strong {
+  font-size: 18px;
+}
+/* Every comparison tile puts the version name above its value, as the time and tokens tile does. */
+.tile-arm {
+  display: block;
+  color: var(--muted);
+}
+/* A tile's difference label stays on one line; when space runs out it moves under the value whole. */
+.tile-arms .comparison-label,
+.tile-arms .delta {
+  display: inline-block;
+  white-space: nowrap;
+}
+/* A reason such as "Not comparable: candidate incomplete" is longer than a figure and wraps inside the tile. */
+.tile-arms .delta-issue {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tile-arms .comparison-label {
+  margin-left: var(--space-1);
+}
+.tile-arms .comparison-better,
+.tile-arms .comparison-worse,
+.tile-arms .comparison-same {
+  background: none;
+}
+.tile-arms .comparison-better .comparison-label {
+  color: var(--good);
+}
+.tile-arms .comparison-worse .comparison-label {
+  color: var(--bad);
+}
+
+/* Answer box: the author's verdict, tinted by its status word. */
+.answer {
+  --answer-bg: var(--neutral-bg);
+  --answer-ink: var(--neutral);
+  background: var(--answer-bg);
+  border: 1px solid color-mix(in srgb, var(--answer-ink) 30%, transparent);
+  border-radius: var(--radius-sm);
+  padding: var(--space-4) var(--space-5);
+  overflow-wrap: anywhere;
+}
+.answer-baseline-only {
+  --answer-bg: var(--info-bg);
+  --answer-ink: var(--info);
+}
+.answer-improvement {
+  --answer-bg: var(--good-bg);
+  --answer-ink: var(--good);
+}
+.answer-regression {
+  --answer-bg: var(--bad-bg);
+  --answer-ink: var(--bad);
+}
+.answer-inconclusive {
+  --answer-bg: var(--amber-bg);
+  --answer-ink: var(--amber);
+}
+.answer-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+.answer-head .label {
+  margin: 0;
+}
+.answer-status {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--answer-ink);
+}
+.answer-text {
+  max-width: var(--measure);
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+.verdict-next {
+  max-width: var(--measure);
+  margin: var(--space-3) 0 0;
+  font-size: 16px;
+}
+.answer-note {
+  margin: var(--space-3) 0 0;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+/* What we learned: the explanation, then labelled rows split by hairlines. */
+.conclusion-lead {
+  max-width: var(--measure);
+  font-size: 17px;
+  line-height: 1.5;
+  margin: 0 0 var(--space-4);
+}
+.conclusion-rows {
+  margin: 0;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.conclusion-row {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, var(--measure));
+  gap: var(--space-2) var(--space-6);
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--line);
+  scroll-margin-top: var(--space-5);
+}
+.conclusion-row:first-child {
+  border-top: 0;
+}
+.conclusion-row dt {
+  font-weight: 700;
+  line-height: 1.55;
+}
+.conclusion-row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.conclusion-row dd > :last-child {
+  margin-bottom: 0;
+}
+.failure-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.failure + .failure {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.failure p {
+  margin: 0 0 var(--space-1);
+}
+.failure-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+.failure-variant {
+  font-size: 13px;
+  color: var(--muted);
+}
+.case-ref {
+  display: inline-block;
+  min-height: 24px;
+  padding: 2px 0;
+  font:
+    650 14px/1.5 ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+}
+.failure-head .outcome {
+  align-self: center;
+}
+.failure-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.failure-action-default {
+  color: var(--muted);
+}
+.failure-action-label {
+  font-weight: 700;
+}
+.plain-list,
+.next-list {
+  margin: 0;
+  padding-left: 22px;
+}
+.plain-list li + li,
+.next-list li + li {
+  margin-top: var(--space-2);
+}
+.terms {
+  margin-top: var(--space-3);
+  font-size: 14px;
+}
+.terms summary {
+  color: var(--teal);
+  padding: 10px 0;
+}
+.terms dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 60ch);
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-1) 0 0;
+}
+.terms dt {
+  font-weight: 700;
+}
+.terms dd {
+  margin: 0;
+}
+
+/* Run line: one quiet line when complete, an alert at the top otherwise. */
+.run-line {
+  font-size: 14px;
+  color: var(--muted);
+}
+.verdict > .run-line:last-child {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-4);
+}
+.run-line > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+  min-height: 24px;
+}
+.run-more {
+  margin-left: auto;
+  color: var(--teal);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.run-detail {
+  margin-top: var(--space-3);
+  max-width: var(--measure);
+}
+.run-detail dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+.run-detail dt {
+  font-weight: 600;
+  color: var(--ink);
+}
+.run-detail dd {
+  margin: 0;
+}
+.run-alert {
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-4);
+  color: var(--ink);
+}
+.run-alert.run-incomplete,
+.run-alert.run-failed {
+  background: var(--amber-bg);
+  border: 1px solid #e2cda3;
+}
+.run-alert.run-running,
+.run-alert.run-planned {
+  background: var(--info-bg);
+  border: 1px solid #c7d8ec;
+}
+/* The warning shares its line with the disclosure marker (7 px wide, then the gap); the status chip and the
+   counts wrap below it. */
+.run-alert-text {
+  flex: 1 1 calc(100% - 7px - var(--space-2));
+  font-weight: 600;
+}
+
+/* What ran: purpose, versions and dataset, each stated once. */
+.setup-purpose {
+  max-width: var(--measure);
+  font-size: 16px;
+  margin-bottom: var(--space-4);
+}
+.setup-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+}
+.setup-grid > .variant-grid {
+  grid-column: 1 / -1;
+}
+.setup-rules {
+  margin-top: var(--space-4);
+}
+.setup-rules .guardrails {
+  max-width: var(--measure);
+}
+.role {
+  margin-left: var(--space-2);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.progress-label .pill {
+  margin-left: var(--space-2);
+}
+
+/* Case outcomes. Colour marks state only; glyph, border style and word carry it too.
+   A solid fill marks an outcome that asks for action: a case defect to repair, a failure nobody reviewed, a
+   regression. A fair failure and a pass are tints, so the eye lands on the action first. The strip, the legend
+   swatches and the row badges use the same weights. */
+.glyph {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.outcome-case-defect .glyph {
+  stroke-width: 1.5;
+}
+.outcome-strip {
+  display: grid;
+  gap: var(--space-2);
+}
+.outcome-cells {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+/* A large run: 24 px glyph squares in a dense grid. The id is in the title and the row the cell links to. */
+.outcome-cells-compact .outcome-cell {
+  min-width: 24px;
+  width: 24px;
+  min-height: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 4px;
+}
+.outcome-all > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--teal);
+  font-weight: 600;
+}
+.outcome-all[open] > summary {
+  margin-bottom: var(--space-2);
+}
+/* Cells in one line share its height, so a wrapped id does not leave a ragged row. */
+.outcome-cells > li {
+  display: flex;
+}
+.outcome-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 36px;
+  max-width: 20ch;
+  min-height: 44px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  /* One border width for every outcome, so the cells of two version rows line up. */
+  border: 2px solid transparent;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+/* The id wraps at any character and is never cut: a long id takes more lines and the cell grows taller.
+   Ids that share a long prefix stay apart in the strip. */
+.outcome-cell-id {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.15;
+}
+.outcome-cell.outcome-pass {
+  background: var(--good-bg);
+  border-color: var(--good-line);
+  color: var(--good);
+}
+.outcome-cell.outcome-fixed {
+  background: var(--good-bg);
+  border: 2px solid var(--good);
+  color: var(--good);
+}
+.outcome-cell.outcome-fail,
+.outcome-cell.outcome-regressed {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: var(--white);
+}
+/* A regression adds a dark border, so it stands apart from a failure the baseline shares. */
+.outcome-cell.outcome-regressed {
+  border: 2px solid var(--ink);
+}
+/* A case defect asks the reader to repair the case: a solid amber fill, as loud as an unreviewed failure. */
+.outcome-cell.outcome-case-defect {
+  background: var(--amber);
+  border: 2px solid var(--amber);
+  color: var(--white);
+}
+/* A fair failure needs no action: a tint with a solid red edge, its X glyph and dark red text. */
+.outcome-cell.outcome-fair-failure {
+  background: var(--bad-bg);
+  border: 2px solid var(--bad);
+  color: var(--bad);
+}
+.outcome-cell.outcome-not-run {
+  background: var(--white);
+  border: 2px dashed var(--none-line);
+  color: var(--muted);
+}
+.outcome-cell:hover {
+  border-style: solid;
+  border-color: var(--ink);
+}
+.outcome-cell:focus-visible {
+  outline-offset: 2px;
+}
+.outcome-row + .outcome-row {
+  margin-top: var(--space-1);
+}
+.outcome-row-label {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.outcome-row-count {
+  font-weight: 400;
+  color: var(--muted);
+}
+.outcome-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: var(--space-1) 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend-item.outcome-pass,
+.legend-item.outcome-fixed {
+  color: var(--good);
+}
+.legend-item.outcome-fail,
+.legend-item.outcome-fair-failure,
+.legend-item.outcome-regressed {
+  color: var(--bad);
+}
+.legend-item.outcome-case-defect {
+  color: var(--amber);
+}
+.legend-item.outcome-not-run {
+  color: var(--muted);
+}
+/* Each legend glyph sits on a swatch drawn like its strip cell, so the key matches the cells. */
+.legend-item .glyph {
+  box-sizing: content-box;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.legend-item.outcome-pass .glyph {
+  background: var(--good-bg);
+  border-color: var(--good-line);
+}
+.legend-item.outcome-fixed .glyph {
+  background: var(--good-bg);
+  border-color: var(--good);
+}
+.legend-item.outcome-fail .glyph,
+.legend-item.outcome-regressed .glyph {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: var(--white);
+}
+.legend-item.outcome-regressed .glyph {
+  border-color: var(--ink);
+}
+.legend-item.outcome-case-defect .glyph {
+  background: var(--amber);
+  border-color: var(--amber);
+  color: var(--white);
+}
+.legend-item.outcome-fair-failure .glyph {
+  background: var(--bad-bg);
+  border-color: var(--bad);
+}
+.legend-item.outcome-not-run .glyph {
+  background: var(--white);
+  border: 2px dashed var(--none-line);
+}
+.outcome-source {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  max-width: var(--measure);
+}
+
+/* Row marks: a tinted pill with glyph and word. */
+.outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.case > summary > .outcome {
+  min-width: 8.5rem;
+}
+.outcome.outcome-pass {
+  background: var(--good-bg);
+  color: var(--good);
+}
+.outcome.outcome-fixed {
+  background: var(--good-bg);
+  color: var(--good);
+  outline: 1px solid var(--good);
+  outline-offset: -1px;
+}
+.outcome.outcome-fail,
+.outcome.outcome-regressed {
+  background: var(--bad);
+  color: var(--white);
+}
+.outcome.outcome-fair-failure {
+  background: var(--bad-bg);
+  color: var(--bad);
+  outline: 1px solid var(--bad);
+  outline-offset: -1px;
+}
+.outcome.outcome-case-defect {
+  background: var(--amber);
+  color: var(--white);
+  outline: 1px solid var(--amber);
+  outline-offset: -1px;
+}
+.outcome.outcome-not-run {
+  background: var(--neutral-bg);
+  color: var(--muted);
+}
+.case-marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.case-marks .outcome {
+  min-width: 0;
+  max-width: 100%;
+}
+/* A long arm label shortens with an ellipsis; the mark's title attribute keeps the full text. */
+.outcome-arm {
+  display: inline-block;
+  min-width: 0;
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Case rows, grouped with failures first. */
+.case-id {
+  font-variant-numeric: tabular-nums;
+}
+.case-title {
+  flex: 1 1 20rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.case:target {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+.case-group + .case-group {
+  margin-top: var(--space-5);
+}
+.case-group-title {
+  font-size: 15px;
+  margin: 0 0 var(--space-2);
+}
+.case-result {
+  margin-top: var(--space-4);
+}
+.case-result-title {
+  margin: 0 0 6px;
+  font-weight: 650;
+  font-size: 14px;
+}
+.trial-list {
+  margin: 0 0 var(--space-3);
+  padding-left: 20px;
+  font-size: 14px;
+  max-width: var(--measure);
+}
+.trial-list li + li {
+  margin-top: var(--space-1);
+}
+.case-review {
+  font-size: 14px;
+  max-width: var(--measure);
+}
+.case-review a {
+  display: inline-block;
+  min-height: 24px;
+  padding-block: 2px;
+}
+/* Grading criteria wrap near 90 characters. A token too long to wrap scrolls inside the block. */
+.case-content pre {
+  max-width: 90ch;
+}
+
+/* Case controls: hidden until the page script runs. */
+.case-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-3);
+}
+.case-control {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 14px;
+}
+button.case-control:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+/* The whole label is the hit area: 32 px tall (from .case-control) here, 44 px on a phone or a touch screen. */
+.case-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+.case-filter input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--teal);
+}
+.case-filter-status {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Page end: a way back after the evidence. */
+.page-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: calc(-1 * var(--space-5)) 0 var(--space-5);
+}
+.page-end a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  font-weight: 600;
+}
+
+/* Adapt: every width. Controls get a 24 px floor; long ids never widen the page. */
+summary,
+header nav a,
+button {
+  min-height: 24px;
+}
+details > summary {
+  padding-block: 2px;
+}
+header,
+.verdict,
+.case > summary,
+.case-content,
+.stat,
+td,
+th {
+  overflow-wrap: anywhere;
+}
+.note,
+.panel > p,
+.setup-purpose,
+section > .hint {
+  max-width: var(--measure);
+}
+
+/* A comparison wider than its frame scrolls inside it; the metric name stays pinned left. */
+.comparison-table thead th:first-child,
+.comparison-table tbody > tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--white);
+}
+.comparison-table thead th:first-child {
+  background: #edf1ed;
+}
+
+/* Phone: one column, tap cells, tables as cards. */
+@media (max-width: 700px) {
+  header {
+    padding: var(--space-5) max(20px, env(safe-area-inset-right)) var(--space-4) max(20px, env(safe-area-inset-left));
+  }
+  main {
+    padding: 18px max(16px, env(safe-area-inset-right)) var(--space-5) max(16px, env(safe-area-inset-left));
+  }
+  section {
+    margin-bottom: var(--space-6);
+  }
+  .panel {
+    padding: var(--space-4);
+  }
+  .section-heading {
+    display: block;
+  }
+  .section-heading .hint {
+    margin-top: 6px;
+  }
+
+  /* Nav: every link visible, no sideways scroll. Two rows of equal 44 px cells on a six-column grid: five
+     links sit three over two, four links two over two, and each row fills the width. It stays static: the
+     footer's "Back to the summary" link returns here, and nothing covers a focused element. */
+  header nav {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--space-1);
+    margin-inline: calc(-1 * var(--space-1));
+  }
+  header nav a {
+    grid-column: span 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 var(--space-1);
+    text-align: center;
+    line-height: 1.2;
+  }
+  header nav a:first-child:nth-last-child(4),
+  header nav a:first-child:nth-last-child(4) ~ a,
+  header nav a:nth-child(4):nth-last-child(2),
+  header nav a:nth-child(5):last-child {
+    grid-column: span 3;
+  }
+  header nav a:focus-visible {
+    outline-offset: -3px;
+  }
+
+  /* Verdict strip: two tiles per row; an odd last tile spans the row. */
+  .verdict {
+    padding: var(--space-4);
+  }
+  /* The takeaway and the next step come right after the question, inside the first screen. A run line that
+     reports an unfinished run stays on top. */
+  .verdict > .run-line:first-child {
+    order: -3;
+  }
+  .verdict > .verdict-question {
+    order: -2;
+  }
+  .verdict > .answer {
+    order: -1;
+  }
+  /* The demonstration banner keeps its one-line warning; the detail sentence shows on wider screens. */
+  .demo {
+    margin-bottom: var(--space-4);
+  }
+  .demo-more {
+    display: none;
+  }
+  .verdict-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-4);
+    row-gap: var(--space-4);
+  }
+  .tile,
+  .tile:first-child {
+    padding: var(--space-3) 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .tile:nth-child(-n + 2) {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .verdict-tiles > .tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  /* A comparison tile lists every version; it takes the full row so names and values do not wrap. */
+  .verdict-tiles > .tile-compare {
+    grid-column: 1 / -1;
+  }
+  .verdict-tiles > .tile-compare:not(:first-child),
+  .verdict-tiles > .tile-compare + .tile {
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--line);
+  }
+  .tile-value {
+    font-size: clamp(22px, 6.5vw, 28px);
+  }
+  .answer {
+    padding: 14px var(--space-4);
+  }
+  .answer-text {
+    font-size: 16px;
+  }
+  .run-more {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+
+  /* What we learned: label above its text. */
+  .conclusion-row {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-4);
+  }
+  .terms dl {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+  }
+  .terms dd {
+    margin-bottom: var(--space-2);
+  }
+  .terms summary {
+    padding: 12px 0;
+  }
+
+  /* Results: two stats per row; an odd last stat spans the row. */
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stat:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .totals-body > .table-wrap {
+    flex-basis: 100%;
+  }
+  .stat-value {
+    font-size: clamp(20px, 6vw, 26px);
+  }
+  /* A one-arm totals table has two columns and stays a table; it needs no width floor here. */
+  .totals-table {
+    min-width: 0;
+  }
+  .totals-table :is(th, td) {
+    padding: var(--space-3);
+  }
+
+  /* Stack tables become one card per row. Each value sits under its column name. */
+  .table-wrap:has(> .stack-table) {
+    overflow-x: visible;
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .stack-table,
+  .stack-table tbody,
+  .stack-table tr,
+  .stack-table th,
+  .stack-table td {
+    display: block;
+    width: auto;
+    min-width: 0;
+  }
+  .table-wrap > .stack-table {
+    min-width: 0;
+    table-layout: auto;
+  }
+  .table-wrap > .stack-table :is(th, td) {
+    width: auto;
+    border-bottom: 0;
+  }
+  .stack-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .stack-table caption {
+    display: block;
+    padding: 0 0 var(--space-2);
+    background: none;
+  }
+  .stack-table tbody {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .stack-table tbody > tr {
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+  .stack-table tbody > tr > :first-child {
+    position: static;
+    padding: var(--space-3) var(--space-4);
+    background: var(--white);
+    font-size: 15px;
+  }
+  .stack-table td {
+    padding: 10px var(--space-4);
+    border-bottom: 0;
+    border-top: 1px solid var(--line);
+  }
+  .stack-table tbody > tr > td:first-child {
+    border-top: 0;
+  }
+  .stack-table td[data-label]::before {
+    content: attr(data-label);
+    content: attr(data-label) / "";
+    display: block;
+    white-space: normal;
+    margin-bottom: 2px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 750;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .stack-table td strong.numeric {
+    font-size: 17px;
+  }
+  /* A phone card names best possible on its header line, so the separate cell would repeat it. */
+  .stack-table td.best-possible {
+    display: none;
+  }
+  .stack-table .row-best {
+    display: inline;
+  }
+  /* Two versions: their values sit side by side under the row name, so a card is one row of numbers. */
+  .stack-table.pair tbody > tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stack-table.pair tbody > tr > th,
+  .stack-table.pair tbody > tr > td[colspan] {
+    grid-column: 1 / -1;
+  }
+  .stack-table.pair tbody > tr > td:not(.best-possible) + td {
+    border-left: 1px solid var(--line);
+  }
+  .stack-table tbody > tr.scope-row {
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .stack-table tbody > tr.scope-row > th {
+    padding: var(--space-2) 0 0;
+    background: none;
+    font-size: 12px;
+  }
+
+  /* What ran: one column. */
+  .setup-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Outcome strip and case list. */
+  .outcome-cell {
+    min-width: 44px;
+  }
+  .case-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .case-filter,
+  .case-filter-status {
+    grid-column: 1 / -1;
+  }
+  .case-control {
+    min-height: 44px;
+  }
+  .case > summary {
+    padding: var(--space-3) 14px;
+  }
+  .case > summary > .outcome {
+    min-width: 0;
+  }
+  /* Line one: mark, ID and the first tag. Line two: the title across the full width, so it rarely wraps. */
+  .case > summary .tags {
+    order: 1;
+  }
+  .case-title {
+    order: 2;
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .case > summary .tag-more {
+    display: none;
+  }
+  .case > summary .tag {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .case-tags {
+    display: block;
+  }
+  .case-content {
+    padding: 0 14px 14px;
+  }
+  .case-review a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  pre {
+    max-height: 60vh;
+  }
+}
+
+/* Touch: 44 px targets at any width, so a phone in landscape and a touch laptop get them too. */
+@media (pointer: coarse) {
+  header nav a,
+  .page-end a,
+  .case-review a,
+  .outcome-all > summary,
+  .case-control,
+  .run-line > summary,
+  .terms summary,
+  .metric-definitions > summary,
+  .methods > summary {
+    min-height: 44px;
+  }
+  header nav a,
+  .metric-definitions > summary,
+  .methods > summary {
+    display: inline-flex;
+    align-items: center;
+  }
+  details > summary {
+    padding-block: 12px;
+  }
+  .case > summary {
+    padding-block: var(--space-3);
+  }
+  .outcome-cell {
+    min-width: 44px;
+  }
+  .case-ref {
+    min-width: 44px;
+    min-height: 44px;
+    padding-block: 10px;
+  }
+  /* Inline id links in a tile: a taller hit area that does not move the text. */
+  .tile-sub a {
+    padding: 15px 4px;
+    margin: 0 -4px;
+  }
 }

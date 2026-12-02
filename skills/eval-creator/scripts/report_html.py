@@ -1,0 +1,123 @@
+"""Small markup helpers shared by the report page and the history page."""
+import html
+import re
+
+
+# A macOS or Linux home folder in escaped text: the user's folder under `Users` or `home` at the root, at the end
+# of the path or before a slash. A `file://` prefix goes with it, so a file address shows as `~/x.log`. A path
+# inside a longer path or a web address (a letter, digit, dot, tilde, slash or dash just before it) stays.
+# A name may hold `&` (escaped as `&amp;`) and inner dots; a dot, comma or bracket at its end ends the name.
+_NAME_CHAR = r"""(?:[^/\s"'<>&.,;:!?()\[\]{}]|&amp;)"""
+HOME_PATH = re.compile(rf"(?:\bfile://|(?<![\w.~/-]))/(?:Users|home)/{_NAME_CHAR}+(?:[.,;:!?()]+{_NAME_CHAR}+)*"
+                       rf"(?!{_NAME_CHAR})")
+# Markup splits into tags and text. Only text and these plain-text attributes change; a URL attribute such as
+# href or src never does, so the page links to what the evidence supplies.
+_TAG = re.compile(r"(<[^>]*>)")
+_TEXT_ATTRIBUTE = re.compile(r'(\s(?:title|aria-label|alt|data-label)=")([^"]*)(")')
+
+
+def esc(value):
+    return html.escape(str(value), quote=True)
+
+
+def collapse_home(markup):
+    """Show a local home folder as ~ so the page does not print a user name. Returns the markup and the count.
+
+    Text and plain-text attributes change; tags, URL attributes and the content of a script or style element
+    do not.
+    """
+    count = 0
+
+    def text(value):
+        nonlocal count
+        value, found = HOME_PATH.subn("~", value)
+        count += found
+        return value
+
+    def tag(match):
+        return _TEXT_ATTRIBUTE.sub(lambda m: m.group(1) + text(m.group(2)) + m.group(3), match)
+
+    parts, raw = [], False
+    for index, part in enumerate(_TAG.split(markup)):
+        if index % 2:
+            parts.append(tag(part))
+            name = re.match(r"</?\s*([a-zA-Z]+)", part)
+            if name and name.group(1).lower() in ("script", "style"):
+                raw = not part.startswith("</")
+        else:
+            parts.append(part if raw else text(part))
+    return "".join(parts), count
+
+
+def display(value, suffix="", places=4):
+    if value is None:
+        return '<span class="unknown">Unknown</span>'
+    formatted = f"{value:,}" if type(value) is int else f"{value:,.{places}f}".rstrip("0").rstrip(".")
+    return esc(formatted + suffix)
+
+
+def duration(seconds):
+    if seconds is None:
+        return display(None)
+    if seconds < 60:
+        return display(seconds, " sec")
+    minutes, remainder = divmod(round(seconds), 60)
+    return f'{minutes:,} min' + (f' {remainder} sec' if remainder else '')
+
+
+def ordered_variants(data):
+    """The baseline first, then the candidates in input order."""
+    return sorted(data["variants"], key=lambda v: v["id"] != data["baseline_id"])
+
+
+SHORT_ARM_ID = re.compile(r"[A-Z]\d?")
+
+
+def arm_labels(data):
+    """Version id -> the label the page shows, the same in every place.
+
+    A label that starts with a letter code id of one uppercase letter and at most one digit ('A vanilla',
+    'B2: tuned') shows without it. A model or version name such as 'o3', 'gpt' or 'v2' stays in the label. When
+    dropping the id would leave two versions with one label, every label stays as supplied.
+    """
+    supplied = {v["id"]: v["label"] for v in data["variants"]}
+    plain = {}
+    for ident, label in supplied.items():
+        found = SHORT_ARM_ID.fullmatch(ident) and re.fullmatch(rf"{re.escape(ident)}(?:\s*[:\u2013-]\s*|\s+)(\S.*)",
+                                                                  label, re.DOTALL)
+        plain[ident] = found.group(1).strip() if found else label
+    return plain if len(set(plain.values())) == len(plain) else supplied
+
+
+def arm_label(data, variant):
+    return arm_labels(data)[variant["id"]]
+
+
+def is_one_arm(data):
+    """The only switch between the baseline-only page and the comparison page."""
+    return len(data["variants"]) == 1
+
+
+def revision(variant):
+    value = variant["revision"]
+    label = value[:7] if re.fullmatch(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", value) else value
+    if variant.get("revision_url"):
+        return f'<a href="{esc(variant["revision_url"])}" title="{esc(value)}">{esc(label)}</a>'
+    return esc(label)
+
+
+def pill(state):
+    return f'<span class="pill {esc(state)}">{esc(state)}</span>'
+
+
+def heading(title, hint="", ident=""):
+    """A section heading. `ident` gives the h2 an id for aria-labelledby."""
+    id_attr = f' id="{esc(ident)}"' if ident else ""
+    hint_html = f'<p class="hint">{esc(hint)}</p>' if hint else ""
+    return f'<div class="section-heading"><h2{id_attr}>{esc(title)}</h2>{hint_html}</div>'
+
+
+def list_html(values, cls):
+    if not values:
+        return '<p class="unknown">None recorded.</p>'
+    return f'<ul class="{cls}">' + "".join(f"<li>{esc(v)}</li>" for v in values) + "</ul>"

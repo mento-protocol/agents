@@ -1,0 +1,224 @@
+"""The author's conclusion: the answer box words and the What we learned section. All data is fictional."""
+import copy
+import json
+import re
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from render_report import render
+from report_conclusion import STATUS_LABELS, next_line
+from report_schema import validate
+
+
+def section(output, ident):
+    start = output.index(f'<section id="{ident}"')
+    return output[start:output.index("</section>", start)]
+
+
+class ConclusionTests(unittest.TestCase):
+    def setUp(self):
+        self.data = json.loads((ROOT / "examples/review-demo.json").read_text())
+
+    def one_arm(self):
+        data = copy.deepcopy(self.data)
+        data["variants"] = data["variants"][:1]
+        data["conclusion"]["status"] = "baseline-only"
+        data["conclusion"]["failures"] = [f for f in data["conclusion"]["failures"] if f["variant_id"] == "baseline"]
+        return data
+
+    def test_status_words_replace_the_raw_status(self):
+        for status, word in STATUS_LABELS.items():
+            with self.subTest(status=status):
+                data = copy.deepcopy(self.data)
+                data["conclusion"] = {"status": status, "text": "Fictional interpretation."}
+                if status == "baseline-only":
+                    data["variants"] = data["variants"][:1]
+                output = render(data, "digest")
+                self.assertIn(f'class="answer answer-{status}"', output)
+                self.assertIn(f'<span class="answer-status">{word}</span>', output)
+                self.assertNotIn(f"Answer · {status}", output)
+
+    def test_author_note_appears_once(self):
+        output = render(self.data, "digest")
+        self.assertEqual(output.count("The eval author wrote this answer. This page does not compute it."), 1)
+        self.assertNotIn("Supplied interpretation", output)
+        self.data.pop("conclusion")
+        self.assertNotIn("The eval author wrote this answer.", render(self.data, "digest"))
+
+    def test_rows_follow_a_fixed_order(self):
+        self.data["conclusion"]["findings"].append({"label": "Second finding", "text": "A fictional second result."})
+        learned = section(render(self.data, "digest"), "conclusion")
+        labels = re.findall(r'<div class="conclusion-row"[^>]*><dt>([^<]+)</dt>', learned)
+        self.assertEqual(labels, ["Failures", "False findings", "Second finding", "Limits", "Next steps"])
+        self.assertIn('<div class="conclusion-row" id="next-steps"><dt>Next steps</dt>', learned)
+        self.assertIn('<ol class="next-list"><li>Keep the current /review skill.</li>', learned)
+
+    def test_failures_put_case_defects_first_then_dataset_order(self):
+        self.data["conclusion"]["failures"][0]["kind"] = "case-defect"
+        learned = section(render(self.data, "digest"), "conclusion")
+        heads = re.findall(r'href="#case-([^"]+)">[^<]+</a><span class="outcome outcome-([a-z-]+)"><svg [^>]*>.*?</svg>([^<]+)</span>',
+                           learned)
+        self.assertEqual(heads, [("plausible-noise", "case-defect", "Case defect"),
+                                 ("scope-leak", "fair-failure", "Fair failure")])
+        self.data["conclusion"]["failures"][0]["kind"] = "fair-failure"
+        learned = section(render(self.data, "digest"), "conclusion")
+        self.assertLess(learned.index('href="#case-scope-leak"'), learned.index('href="#case-plausible-noise"'))
+
+    def test_failure_shows_cause_action_and_title_once(self):
+        output = render(self.data, "digest")
+        failure = self.data["conclusion"]["failures"][0]
+        self.assertEqual(output.count(failure["cause"]), 1)
+        self.assertEqual(output.count(failure["action"]), 1)
+        self.assertIn(f'<span class="failure-action-label">Action:</span> {failure["action"]}', output)
+        no_action = section(output, "conclusion").split('href="#case-scope-leak"', 1)[1].split("</li>", 1)[0]
+        self.assertIn('<p class="failure-action failure-action-default"><span class="failure-action-label">Action:</span>'
+                      ' none. The case is fair; keep it.</p>', no_action)
+        self.assertIn('<p class="failure-title">A parameter rename breaks a keyword caller</p>', output)
+
+    def test_variant_label_only_on_a_multi_arm_page(self):
+        learned = section(render(self.data, "digest"), "conclusion")
+        self.assertIn('<span class="failure-variant">Require a failure path</span>', learned)
+        self.assertIn('<span class="failure-variant">Current /review</span>', learned)
+        one = self.one_arm()
+        for failure in one["conclusion"]["failures"]:
+            failure.pop("variant_id")
+        validate(one)
+        self.assertNotIn("failure-variant", section(render(one, "digest"), "conclusion"))
+
+    def test_failure_links_resolve_to_case_rows(self):
+        output = render(self.data, "digest")
+        for target in re.findall(r'class="case-ref" href="#([^"]+)"', output):
+            self.assertIn(f'id="{target}"', output)
+
+    def test_next_line_and_next_steps_row(self):
+        conclusion = self.data["conclusion"]
+        self.assertIn('<a href="#next-steps">All 2 next steps</a>', next_line(conclusion))
+        conclusion["next_steps"] = ["One fictional step."]
+        self.assertNotIn("<a ", next_line(conclusion))
+        output = render(self.data, "digest")
+        self.assertNotIn('id="next-steps"', output)
+        self.assertEqual(output.count("One fictional step."), 1)
+        del conclusion["next_steps"]
+        output = render(self.data, "digest")
+        self.assertIn('<span class="unknown">No next step supplied.</span>', section(output, "summary"))
+        self.assertEqual(output.count("No next step supplied."), 1)
+
+    def test_terms_define_only_the_words_in_use(self):
+        learned = section(render(self.data, "digest"), "conclusion")
+        terms = learned[learned.index('<details class="terms">'):]
+        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", terms), ["Case", "Trial", "Fair failure", "Regressed", "Fixed"])
+        # A case defect is never a version change, so the candidate's miss no longer reads as Regressed.
+        self.data["conclusion"]["failures"][0]["kind"] = "case-defect"
+        learned = section(render(self.data, "digest"), "conclusion")
+        terms = learned[learned.index('<details class="terms">'):]
+        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", terms), ["Case", "Trial", "Case defect", "Fair failure", "Fixed"])
+        del self.data["conclusion"]["failures"]
+        learned = section(render(self.data, "digest"), "conclusion")
+        terms = learned[learned.index('<details class="terms">'):]
+        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", terms), ["Case", "Trial", "Regressed", "Fixed"])
+        self.setUp()
+        learned = section(render(self.one_arm(), "digest"), "conclusion")
+        terms = learned[learned.index('<details class="terms">'):]
+        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", terms), ["Case", "Trial", "Fair failure"])
+
+    def test_old_conclusions_render_without_new_fields(self):
+        self.data["conclusion"] = {"status": "regression", "text": "A fictional explanation."}
+        output = render(self.data, "digest")
+        self.assertNotIn('id="conclusion"', output)
+        self.assertNotIn('href="#conclusion"', output)
+        self.assertEqual(output.count("A fictional explanation."), 1)
+        self.data["conclusion"]["answer"] = "A fictional answer."
+        output = render(self.data, "digest")
+        learned = section(output, "conclusion")
+        self.assertIn('<p class="conclusion-lead">A fictional explanation.</p>', learned)
+        self.assertNotIn("conclusion-rows", learned)
+        self.assertIn('<a href="#conclusion">What we learned</a>', output)
+        self.data["conclusion"]["answer"] = "A fictional explanation."
+        self.assertNotIn('id="conclusion"', render(self.data, "digest"))
+        self.data.pop("conclusion")
+        self.assertNotIn('id="conclusion"', render(self.data, "digest"))
+
+    def test_supplied_text_stays_inert(self):
+        attack = '<img src="x" onerror="alert(1)">'
+        conclusion = self.data["conclusion"]
+        conclusion["failures"][0].update(cause=attack, action=attack)
+        conclusion["findings"][0].update(label="<b>x</b>", text=attack)
+        conclusion["limits"] = [attack]
+        conclusion["next_steps"] = [attack, attack + " again"]
+        output = render(self.data, "digest")
+        self.assertNotIn("<img", output)
+        self.assertNotIn("<b>x</b>", output)
+        self.assertIn("&lt;img src=&quot;x&quot;", section(output, "conclusion"))
+        self.assertEqual(output.count("<script"), 1)
+
+
+    def required_and_reported(self, data):
+        """Fictional: one count metric about required checks and one finding about reported checks."""
+        metric = next(m for m in data["metrics"] if m["id"] == "unsupported")
+        metric["label"] = "Failed required checks"
+        data["conclusion"]["findings"] = [{"label": "Reported checks",
+                                           "text": "Fictional: 3 reported checks ran and 1 failed."}]
+        validate(data)
+        return data
+
+    def test_terms_define_required_and_reported_checks_when_shown(self):
+        output = render(self.required_and_reported(self.one_arm()), "digest")
+        learned = section(output, "conclusion")
+        terms = learned[learned.index('<details class="terms">'):]
+        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", terms),
+                         ["Case", "Trial", "Required check", "Reported check", "Fair failure"])
+        self.assertIn("<dd>A check that decides pass or fail.</dd>", terms)
+        self.assertIn("<dd>A check that is recorded only. It never changes pass or fail.</dd>", terms)
+        # The author's labels stay as supplied.
+        self.assertIn("<dt>Failed required checks</dt>", output)
+        self.assertIn("<dt>Reported checks</dt>", learned)
+        self.assertIn('<dd><p>Fictional: 3 reported checks ran and 1 failed.</p><p class="finding-note">'
+                      'Reported checks only: they are not part of the required-check count or the grade.</p></dd>',
+                      learned)
+        plain = render(self.one_arm(), "digest")
+        self.assertNotIn('<p class="finding-note">', plain)
+        self.assertNotIn("Required check", plain)
+        self.assertNotIn("Reported check", plain)
+
+    def test_required_check_count_carries_a_constant_note(self):
+        note = ("Counts required checks only, the checks that decide pass or fail. "
+                "Reported checks are counted apart, under What we learned.")
+        data = self.required_and_reported(self.one_arm())
+        data["headline_metric_ids"] = ["correct", "unsupported"]
+        validate(data)
+        output = render(data, "digest")
+        self.assertIn(f'<dd class="tile-note">{note}</dd>', section(output, "summary"))
+        # The stat keeps a short flag, so the Quality row stays even; the full note sits in the definitions.
+        stat = section(output, "scores").split('data-metric="unsupported"', 1)[1].split("</div>", 1)[0]
+        self.assertIn("required checks only", stat)
+        self.assertNotIn(note, stat)
+        self.assertNotIn("stat-note", output)
+        definitions = section(output, "scores").split('id="quality"', 1)[1].split("</details>", 1)[0]
+        self.assertIn(f'<dd class="metric-note check-note">{note}</dd>', definitions)
+        self.assertEqual(section(output, "scores").count(note), 1)
+        multi = self.required_and_reported(copy.deepcopy(self.data))
+        multi_output = render(multi, "digest")
+        self.assertIn(f'<span class="check-note"> · {note}</span>', section(multi_output, "scores"))
+        self.assertNotIn(note, render(self.data, "digest"))
+
+    def test_every_failure_has_the_same_shape(self):
+        data = self.one_arm()
+        data["conclusion"]["failures"][0]["kind"] = "case-defect"
+        data["conclusion"]["failures"][0].pop("action", None)
+        validate(data)
+        for output in (render(self.data, "digest"), render(data, "digest")):
+            items = re.findall(r'<li class="failure">(.*?)</li>', section(output, "conclusion"))
+            self.assertTrue(items)
+            for item in items:
+                parts = re.findall(r'<p class="([a-z -]+)"', item)
+                self.assertEqual([p.split()[0] for p in parts],
+                                 ["failure-head", "failure-title", "failure-cause", "failure-action"], item)
+        defect = re.findall(r'<li class="failure">(.*?)</li>', section(render(data, "digest"), "conclusion"))[0]
+        self.assertIn('<span class="failure-action-label">Action:</span> none supplied.</p>', defect)
+        self.assertNotIn("The case is fair", defect)
+
+if __name__ == "__main__":
+    unittest.main()

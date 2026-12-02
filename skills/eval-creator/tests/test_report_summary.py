@@ -1,0 +1,543 @@
+"""The page frame and verdict strip: header, nav, summary tiles, run line, What ran, and the script policy."""
+import base64
+import copy
+import hashlib
+import json
+import re
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from render_report import render
+from report_html import arm_labels
+from report_schema import validate
+from report_summary import shared_sub
+from report_script import REPORT_SCRIPT, content_security_policy
+
+
+def section(output, ident):
+    start = output.index(f'<section id="{ident}"')
+    return output[start:output.index("</section>", start)]
+
+
+class ReportSummaryTests(unittest.TestCase):
+    def setUp(self):
+        self.data = json.loads((ROOT / "examples/review-demo.json").read_text())
+        # The demo names its own headline tiles; these tests exercise the default selection.
+        self.data.pop("headline_metric_ids", None)
+
+    def one_arm(self):
+        data = copy.deepcopy(self.data)
+        data["variants"] = data["variants"][:1]
+        data["conclusion"]["status"] = "baseline-only"
+        data["conclusion"]["failures"] = [f for f in data["conclusion"]["failures"] if f["variant_id"] == "baseline"]
+        return data
+
+    def with_cost_metrics(self, data):
+        """Add fictional tokens and seconds metrics with known summaries."""
+        data["metrics"] += [
+            {"id": "tokens", "label": "Tokens per trial", "definition": "Fictional mean tokens.", "unit": "tokens",
+             "aggregation": "mean_per_trial", "direction": "context", "comparison_eligible": False},
+            {"id": "seconds", "label": "Time per trial", "definition": "Fictional mean time.", "unit": "seconds",
+             "aggregation": "mean_per_trial", "direction": "context", "comparison_eligible": False}]
+        for variant in data["variants"]:
+            variant["summary"] += [{"metric_id": "tokens", "value": 1200, "numerator": None, "denominator": 4},
+                                   {"metric_id": "seconds", "value": 95, "numerator": None, "denominator": 4}]
+        return data
+
+    def test_header_has_no_eyebrow_or_fixed_subtitle(self):
+        output = render(self.data, "digest")
+        self.assertNotIn('class="eyebrow"', output)
+        self.assertNotIn("The proposed change, the test cases", output)
+        self.assertIsNone(re.search(r">0\d /", output))
+
+    def test_subtitle_names_the_run_shape(self):
+        self.assertIn('<p class="subtitle">Current /review compared with Require a failure path on 4 test cases.</p>',
+                      render(self.data, "digest"))
+        data = self.one_arm()
+        data["variants"][0]["label"] = "Current <b>review</b>"
+        self.assertIn('<p class="subtitle">Baseline run of Current &lt;b&gt;review&lt;/b&gt; on 4 test cases.</p>',
+                      render(data, "digest"))
+
+    def heading_and_subtitle(self, data):
+        output = render(data, "digest")
+        h1 = re.search(r"<h1>(.*?)</h1>", output).group(1)
+        sub = re.search(r'<p class="subtitle">(.*?)</p>', output).group(1)
+        title = re.search(r"<title>(.*?) · Eval report</title>", output).group(1)
+        return h1, sub, title
+
+    def test_title_that_names_an_arm_falls_back_to_a_run_title(self):
+        data = self.one_arm()
+        data["title"] = "Results: A solved 3 of 4 graded trials"
+        data["variants"][0].update(id="A", label="A plain")
+        data["baseline_id"] = "A"
+        for failure in data["conclusion"]["failures"]:
+            failure["variant_id"] = "A"
+        h1, sub, title = self.heading_and_subtitle(data)
+        for text in (h1, sub):
+            self.assertIsNone(re.search(r"(?<!\w)A(?!\w)", text), text)
+        self.assertEqual(h1, title)
+        self.assertEqual(h1, "Plain: Correct case verdicts in 3 of 4 graded trials")
+        self.assertEqual(sub, "Baseline run of plain on 4 test cases.")
+
+    def with_ids(self, data, *ids):
+        """Rename the versions to short IDs such as A and B, with labels that start with the ID."""
+        old = {v["id"]: new for v, new in zip(data["variants"], ids)}
+        for variant in data["variants"]:
+            variant["label"] = f'{old[variant["id"]]} {variant["label"].lower()}'
+            variant["id"] = old[variant["id"]]
+        data["baseline_id"] = old[data["baseline_id"]]
+        for failure in data["conclusion"].get("failures", []):
+            failure["variant_id"] = old[failure["variant_id"]]
+        validate(data)
+        return data
+
+    def test_one_arm_title_that_uses_the_id_as_a_name_becomes_a_sentence(self):
+        data = self.with_ids(self.one_arm(), "A")
+        data["metrics"][0]["label"] = "Solved"
+        data["conclusion"]["failures"][0]["kind"] = "case-defect"
+        for title in ("Results: A solved 3 of 4 graded trials", "A solved 3 of 4", "Run 2: A passed most cases"):
+            data["title"] = title
+            h1, _, _ = self.heading_and_subtitle(data)
+            self.assertEqual(h1, "Current /review solved 3 of 4 graded trials; 1 case needs repair", title)
+            self.assertTrue(h1[0].isupper())
+
+    def test_ordinary_titles_with_short_ids_are_kept(self):
+        """The article A, the A/B phrase and a question that names both arms are not arm names."""
+        for data in (self.with_ids(copy.deepcopy(self.data), "A", "B"), self.with_ids(self.one_arm(), "A")):
+            for title in ("A faster review prompt", "Is B better than A?", "A/B test of the review prompt"):
+                data["title"] = title
+                h1, _, page_title = self.heading_and_subtitle(data)
+                self.assertEqual(h1, title)
+                self.assertEqual(page_title, title)
+
+    def test_multi_arm_page_keeps_a_title_that_names_an_arm(self):
+        data = self.with_ids(copy.deepcopy(self.data), "A", "B")
+        data["title"] = "Results: A solved 3 of 4 and B solved 3 of 4"
+        h1, _, _ = self.heading_and_subtitle(data)
+        self.assertEqual(h1, data["title"])
+
+    def test_every_place_names_a_version_by_one_label(self):
+        """Header, tiles, table and run-total heads, strip rows, case marks and failures drop the short ID."""
+        output = render(self.with_ids(copy.deepcopy(self.data), "A", "B"), "digest")
+        body = output[output.index("<header>"):output.index("<script>")]
+        for label in ("current /review", "require a failure path"):
+            self.assertNotIn(f"A {label}", body)
+            self.assertNotIn(f"B {label}", body)
+        self.assertIn('<p class="subtitle">current /review compared with require a failure path', body)
+        self.assertIn('<span class="tile-arm">require a failure path</span>', body)
+        self.assertIn('<th scope="col" role="columnheader">current /review</th>', section(output, "scores"))
+        self.assertIn('data-label="require a failure path"', section(output, "scores"))
+        self.assertIn('current /review <span class="outcome-row-count">', body)
+        self.assertIn('<span class="outcome-arm">require a failure path</span>', body)
+        self.assertIn('<span class="failure-variant">current /review</span>', body)
+
+    def test_labels_that_would_collide_stay_as_supplied(self):
+        data = self.with_ids(copy.deepcopy(self.data), "A", "B")
+        data["variants"][0]["label"], data["variants"][1]["label"] = "A same", "B same"
+        output = render(data, "digest")
+        self.assertIn('<p class="subtitle">A same compared with B same', output)
+        self.assertIn('<th scope="col" role="columnheader">B same</th>', section(output, "scores"))
+
+    def test_model_like_ids_keep_their_full_labels(self):
+        """Only one uppercase letter and at most one digit counts as a letter code ID."""
+        cases = ([("o3", "o3 high effort")], [("gpt", "gpt 4.1 mini"), ("B", "B tuned prompt")],
+                 [("v2", "v2 prompt")], [("B2", "B2: tuned"), ("A", "A vanilla")])
+        expected = ({"o3": "o3 high effort"}, {"gpt": "gpt 4.1 mini", "B": "tuned prompt"},
+                    {"v2": "v2 prompt"}, {"B2": "tuned", "A": "vanilla"})
+        for pairs, want in zip(cases, expected):
+            data = {"variants": [{"id": ident, "label": label} for ident, label in pairs]}
+            self.assertEqual(arm_labels(data), want)
+
+    def test_per_trial_total_tile_says_per_trial(self):
+        data = self.with_cost_metrics(self.one_arm())
+        data["metrics"][-2]["label"] = "Total tokens"
+        output = render(data, "digest")
+        self.assertIn("<dt>Tokens per trial</dt>", section(output, "summary"))
+        self.assertNotIn("Total tokens", output)
+
+    def test_title_without_arm_id_or_results_prefix_is_unchanged(self):
+        data = self.one_arm()
+        data["title"] = "Plain model solves 3 of 4 cases"
+        h1, _, title = self.heading_and_subtitle(data)
+        self.assertEqual(h1, "Plain model solves 3 of 4 cases")
+        self.assertEqual(title, h1)
+
+    def test_multi_arm_demo_heading_and_subtitle_do_not_change(self):
+        h1, sub, _ = self.heading_and_subtitle(self.data)
+        self.assertEqual(h1, self.data["title"])
+        self.assertEqual(sub, "Current /review compared with Require a failure path on 4 test cases.")
+        self.data["title"] = "The candidate beats the baseline on 3 of 4 cases"
+        h1, _, _ = self.heading_and_subtitle(self.data)
+        self.assertEqual(h1, self.data["title"])
+
+    def test_section_order_and_removed_sections(self):
+        output = render(self.data, "digest")
+        order = [output.index(f'id="{ident}"') for ident in ("summary", "conclusion", "scores", "dataset", "setup", "evidence")]
+        self.assertEqual(order, sorted(order))
+        for gone in ('id="brief"', 'id="variants"', "Execution status", "Execution plan", "Current baseline ·"):
+            self.assertNotIn(gone, output)
+
+    def test_nav_and_skip_links_resolve(self):
+        for data in (self.data, self.one_arm()):
+            output = render(data, "digest")
+            nav = output[output.index("<nav"):output.index("</nav>")]
+            targets = re.findall(r'href="#([^"]+)"', nav) + ["summary"]
+            for target in targets:
+                self.assertIn(f'id="{target}"', output)
+            self.assertIn('<a class="skip-link" href="#summary">', output)
+        self.assertIn('<a href="#setup">Versions</a>', render(self.data, "digest"))
+        self.assertIn('<a href="#setup">What ran</a>', render(self.one_arm(), "digest"))
+
+    def test_default_headline_metrics(self):
+        tiles = section(render(self.data, "digest"), "summary")
+        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", tiles.split('class="run-detail"')[0]),
+                         ["Known defects missed", "False findings", "Known defects found", "Time and input tokens"])
+        data = self.with_cost_metrics(self.one_arm())
+        validate(data)
+        tiles = section(render(data, "digest"), "summary").split('class="run-detail"')[0]
+        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", tiles),
+                         ["Correct case verdicts", "Tokens per trial", "Time per trial"])
+        self.assertIn('<dd class="tile-value numeric"><span class="numeric" title="1,200">1.2K</span></dd>'
+                      '<dd class="tile-sub">mean per trial</dd>', tiles)
+        self.assertIn('<dd class="tile-value numeric"><span class="numeric" title="95 s">1 min 35 s</span></dd>', tiles)
+
+    def set_summary(self, data, variant_index, metric_id, value):
+        """Set a fictional count summary and spread it over the saved trial scores, so the comparison holds."""
+        variant = data["variants"][variant_index]
+        next(r for r in variant["summary"] if r["metric_id"] == metric_id)["value"] = value
+        scored = [r for r in variant["results"] if metric_id in r.get("scores", {})]
+        for index, result in enumerate(scored):
+            result["scores"][metric_id] = value if index == 0 else 0
+
+    def test_comparison_tiles_lead_with_the_metrics_that_changed(self):
+        """No headline_metric_ids: the largest regression, the largest improvement, then other changes.
+
+        The unchanged primary metric stays out. The fictional demo: missed 0 -> 1 (worse), unsupported 1 -> 0
+        (better), found 2 -> 1 (worse, a smaller share)."""
+        _, labels = self.tile_labels(self.data)
+        self.assertEqual(labels[:3], ["Known defects missed", "False findings", "Known defects found"])
+        self.assertNotIn("Correct case verdicts", labels)
+        self.assertLessEqual(len(labels), 5)
+
+    def test_changed_primary_metric_leads_and_no_change_keeps_the_default(self):
+        data = copy.deepcopy(self.data)
+        for row in data["variants"][1]["results"]:
+            if row["case_id"] == data["dataset"]["cases"][0]["id"]:
+                row["scores"]["correct"] = 1 - row["scores"]["correct"]
+        candidate = data["variants"][1]
+        graded = [r["scores"]["correct"] for r in candidate["results"] if r.get("scores", {}).get("correct") is not None]
+        next(r for r in candidate["summary"] if r["metric_id"] == "correct").update(
+            numerator=sum(graded), value=100 * sum(graded) / len(graded))
+        validate(data)
+        _, labels = self.tile_labels(data)
+        self.assertEqual(labels[0], "Correct case verdicts")
+        self.assertEqual(labels[1:3], ["Known defects missed", "False findings"])
+        same = copy.deepcopy(self.data)
+        for ident in ("found", "unsupported", "missed"):
+            base = next(r for r in same["variants"][0]["summary"] if r["metric_id"] == ident)["value"]
+            self.set_summary(same, 1, ident, base)
+            self.set_summary(same, 0, ident, base)
+        same["conclusion"]["status"] = "inconclusive"
+        validate(same)
+        self.assertEqual(self.tile_labels(same)[1], ["Correct case verdicts", "Time and input tokens"])
+
+    def test_unknown_difference_never_picks_a_tile(self):
+        """A candidate that did not finish compares as unknown, so no metric counts as changed."""
+        data = copy.deepcopy(self.data)
+        data["variants"][1]["status"] = "incomplete"
+        data["run"]["status"] = "incomplete"
+        validate(data)
+        summary = section(render(data, "digest"), "summary")
+        tiles = summary[summary.index('<dl class="verdict-tiles">'):summary.index('<div class="answer')]
+        labels = re.findall(r"<dt>([^<]+)</dt>", tiles)
+        self.assertEqual(labels[0], "Correct case verdicts")
+        self.assertNotIn("Known defects missed", labels)
+
+    def test_comparison_count_tile_states_the_shared_trial_count_once(self):
+        """Count tiles say 'over 4 trials each' when both versions share it; a rate tile adds no count line."""
+        summary, _ = self.tile_labels(self.data)
+        tiles = summary[summary.index('<dl class="verdict-tiles">'):summary.index("</dl>")]
+        missed = tiles[tiles.index("<dt>Known defects missed</dt>"):]
+        missed = missed[:missed.index("</div>")]
+        self.assertIn('<dd class="tile-sub">over 4 trials each</dd>', missed)
+        data = copy.deepcopy(self.data)
+        data["headline_metric_ids"] = ["correct"]
+        summary, _ = self.tile_labels(data)
+        correct = summary[summary.index("<dt>Correct case verdicts</dt>"):]
+        self.assertNotIn("trials each", correct[:correct.index("</div>")])
+        metric = next(m for m in self.data["metrics"] if m["id"] == "missed")
+        rows = [dict(metric_id="missed", value=0, numerator=None, denominator=4, note=""),
+                dict(metric_id="missed", value=1, numerator=None, denominator=3, note="")]
+        self.assertEqual(shared_sub(metric, rows), "")
+        rows[1]["denominator"] = 4
+        self.assertEqual(shared_sub(metric, rows), '<dd class="tile-sub">over 4 trials each</dd>')
+
+    def test_supplied_headline_metric_ids_override_the_changed_metrics(self):
+        self.data["headline_metric_ids"] = ["correct"]
+        self.assertEqual(self.tile_labels(self.data)[1], ["Correct case verdicts", "Time and input tokens"])
+
+    def test_supplied_headline_metrics_keep_their_order(self):
+        self.data["headline_metric_ids"] = ["found", "correct"]
+        tiles = section(render(self.data, "digest"), "summary").split('class="run-detail"')[0]
+        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", tiles),
+                         ["Known defects found", "Correct case verdicts", "Time and input tokens"])
+
+    def test_one_arm_tile_shows_counts(self):
+        summary = section(render(self.one_arm(), "digest"), "summary")
+        self.assertIn('<dd class="tile-value numeric">3/4</dd><dd class="tile-sub"><span class="numeric">75%</span> of graded trials</dd>', summary)
+        self.assertNotIn("tile-compare", summary)
+
+    def test_multi_arm_tile_names_each_version_and_its_difference(self):
+        self.data["headline_metric_ids"] = ["correct"]
+        summary = section(render(self.data, "digest"), "summary")
+        tile = summary[summary.index('class="tile tile-compare"'):]
+        tile = tile[:tile.index("</div>")]
+        self.assertIn('<span class="tile-arm">Current /review</span>', tile)
+        self.assertIn('<span class="tile-arm">Require a failure path</span>', tile)
+        self.assertIn('<span class="comparison-label">Same as baseline</span>', tile)
+
+    def test_multi_arm_tile_never_rounds_a_difference_away(self):
+        """A tile beside a Better or Worse label shows values that differ, at the Results table's precision."""
+        metric = next(m for m in self.data["metrics"] if m["id"] == "found")
+        metric.update(unit="tokens", aggregation="mean_per_trial", direction="lower", comparison_eligible=True)
+        metric.pop("best_possible", None)
+        metric.pop("best_possible_note", None)
+        for variant, value in zip(self.data["variants"], (2_148_050, 2_149_990)):
+            next(r for r in variant["summary"] if r["metric_id"] == "found")["value"] = value
+            for result in variant["results"]:
+                if "found" in result.get("scores", {}):
+                    result["scores"]["found"] = value
+        self.data["headline_metric_ids"] = ["found"]
+        output = render(self.data, "digest")
+        tile = section(output, "summary")
+        tile = tile[tile.index('<ul class="tile-arms">'):tile.index("</ul>")]
+        values = re.findall(r'<strong class="numeric">(?:<span[^>]*>)?([^<]+)<', tile)
+        self.assertEqual(len(values), 2)
+        self.assertNotEqual(values[0], values[1])
+        self.assertIn("Worse vs baseline", tile)
+        row = section(output, "scores")
+        row = row[row.index("<strong>Known defects found</strong>"):]
+        row = row[:row.index("</tr>")]
+        self.assertEqual(values, re.findall(r'<strong class="numeric"[^>]*>([^<]+)</strong>', row))
+
+    def test_unknown_metric_tile_is_omitted(self):
+        self.data.pop("conclusion")
+        self.data["run"].update(status="planned", elapsed_seconds=None)
+        for variant in self.data["variants"]:
+            variant.update(status="planned", completed=0, results=[])
+            for row in variant["summary"]:
+                row.update(value=None, numerator=None, denominator=None)
+        summary = section(render(self.data, "digest"), "summary")
+        self.assertNotIn("verdict-tiles", summary)
+        self.assertNotIn('class="answer ', summary)
+        self.assertIn("No trial has run yet.", summary)
+        self.assertLess(summary.index("run-line"), summary.index("verdict-question"))
+
+    def test_answer_and_next_step_sit_in_the_summary_once(self):
+        output = render(self.data, "digest")
+        summary = section(output, "summary")
+        answer = self.data["conclusion"]["answer"]
+        self.assertEqual(output.count(answer), 1)
+        self.assertIn(answer, summary)
+        self.assertIn('class="answer answer-regression"', summary)
+        self.assertIn('<span class="answer-status">Regression</span>', summary)
+        self.assertIn('<span class="verdict-key">Next</span> Keep the current /review skill.'
+                      ' <a href="#next-steps">All 2 next steps</a></p>', summary)
+        self.assertLess(summary.index("verdict-question"), summary.index('class="answer '))
+        self.assertEqual(output.count("The eval author wrote this answer."), 1)
+        del self.data["conclusion"]["next_steps"]
+        self.assertIn('<span class="unknown">No next step supplied.</span>', render(self.data, "digest"))
+
+    def tile_labels(self, data):
+        summary = section(render(data, "digest"), "summary").split('class="run-detail"')[0]
+        return summary, re.findall(r"<dt>([^<]+)</dt>", summary)
+
+    def test_no_repair_tile_when_no_case_needs_repair(self):
+        """Fair failures only: a zero repair tile would take a headline place to say nothing."""
+        self.assertTrue(self.data["conclusion"]["failures"])
+        for data in (self.data, self.one_arm()):
+            summary, labels = self.tile_labels(data)
+            self.assertNotIn("Cases that need repair", labels)
+
+    def test_comparison_summary_shows_cost_difference(self):
+        """Fictional usage: 84 s against 110 s and 8,400 against 10,300 input tokens."""
+        summary, labels = self.tile_labels(self.data)
+        self.assertEqual(labels[-1], "Time and input tokens")
+        tile = summary[summary.index("<dt>Time and input tokens</dt>"):]
+        tile = tile[:tile.index("</div>")]
+        self.assertIn('<strong class="numeric" title="110 s">1 min 50 s</strong> <span class="delta delta-worse">', tile)
+        self.assertIn("Worse · 31% more</span>", tile)
+        self.assertIn("10.3K</strong> input tokens <span class=\"delta delta-worse\">", tile)
+        self.assertIn("Worse · 23% more</span>", tile)
+        self.assertIn('<svg class="glyph"', tile)
+        baseline = tile[:tile.index("</li>")]
+        self.assertNotIn("delta", baseline)
+
+    def test_cost_tile_says_unknown_and_computes_nothing_without_a_value(self):
+        self.data["variants"][0]["usage"]["seconds"] = None
+        self.data["variants"][1]["usage"]["input_tokens"] = None
+        summary, _ = self.tile_labels(self.data)
+        tile = summary[summary.index("<dt>Time and input tokens</dt>"):]
+        tile = tile[:tile.index("</div>")]
+        self.assertIn('<span class="delta delta-unknown">Difference unknown</span>', tile)
+        self.assertNotIn("%", tile)
+        self.assertEqual(tile.count("Unknown</span>"), 2)
+
+    def test_cost_tile_only_without_a_time_or_token_headline(self):
+        data = self.with_cost_metrics(self.data)
+        data["headline_metric_ids"] = ["correct", "tokens"]
+        validate(data)
+        _, labels = self.tile_labels(data)
+        self.assertNotIn("Time and input tokens", labels)
+        self.assertNotIn("Time and input tokens", self.tile_labels(self.one_arm())[1])
+        for variant in self.data["variants"]:
+            variant["usage"] = {key: None for key in variant["usage"]}
+        self.assertNotIn("Time and input tokens", self.tile_labels(self.data)[1])
+
+    def test_cost_and_repair_tiles_share_the_tile_cap(self):
+        self.data["headline_metric_ids"] = ["correct", "found", "unsupported", "missed"]
+        self.data["conclusion"]["failures"][0]["kind"] = "case-defect"
+        _, labels = self.tile_labels(self.data)
+        self.assertEqual(len(labels), 5)
+        self.assertEqual(labels[-2:], ["Time and input tokens", "Cases that need repair"])
+
+    def test_repair_tile_links_each_case_defect(self):
+        data = self.one_arm()
+        data["conclusion"]["failures"][0]["kind"] = "case-defect"
+        output = render(data, "digest")
+        summary = section(output, "summary")
+        self.assertIn('<dt>Cases that need repair</dt><dd class="tile-value numeric">1</dd>'
+                      '<dd class="tile-sub">3 of 4 cases fit · <a href="#case-scope-leak">scope-leak</a></dd>', summary)
+        self.assertIn('id="case-scope-leak"', output)
+        del data["conclusion"]["failures"]
+        self.assertNotIn("Cases that need repair", render(data, "digest"))
+
+    def test_run_line_collapses_status(self):
+        summary = section(render(self.data, "digest"), "summary")
+        line = summary[summary.index('<details class="run-line'):]
+        self.assertTrue(line.startswith('<details class="run-line run-complete">'))
+        self.assertIn("8 of 8 trials completed across 2 versions", line)
+        self.assertIn("3 min 22 s wall clock of a 20 min limit (includes setup and grading)", line)
+        detail = line[line.index('class="run-detail"'):]
+        self.assertIn(self.data["run"]["phase"], detail)
+        self.assertIn(self.data["budget"]["note"], detail)
+        self.assertTrue(summary.endswith("</details></div>"))
+        candidate = self.data["variants"][1]
+        candidate.update(status="incomplete", completed=2, results=candidate["results"][:2])
+        candidate["summary"][0].update(value=100, numerator=2, denominator=2)
+        next(r for r in candidate["summary"] if r["metric_id"] == "missed").update(value=0)
+        for row in candidate["summary"][1:]:
+            row["denominator"] = 2
+        self.data["run"]["status"] = "incomplete"
+        self.data["conclusion"] = {"status": "incomplete", "text": "Two trials did not run."}
+        summary = section(render(self.data, "digest"), "summary")
+        self.assertIn('<details class="run-line run-incomplete run-alert">', summary)
+        self.assertIn("This run stopped before every trial finished.", summary)
+        self.assertLess(summary.index("run-line"), summary.index("verdict-tiles"))
+
+    def test_run_time_wording(self):
+        self.data["budget"]["max_seconds"] = 50400
+        self.assertIn("3 min 22 s wall clock of a 14 h limit", render(self.data, "digest"))
+        self.data["budget"]["max_seconds"] = 480
+        self.assertIn("3 min 22 s wall clock of an 8 min limit", render(self.data, "digest"))
+        self.data["budget"]["max_seconds"] = None
+        self.data["run"]["elapsed_seconds"] = None
+        output = render(self.data, "digest")
+        self.assertIn('<span>Wall-clock time <span class="unknown">Unknown</span></span>', output)
+
+    def test_setup_states_each_fact_once(self):
+        for data in (self.data, self.one_arm()):
+            output = render(data, "digest")
+            setup = section(output, "setup")
+            for fact in (data["purpose"], data["dataset"]["provenance"]):
+                self.assertEqual(output.count(fact), 1)
+                self.assertIn(fact, setup)
+            self.assertEqual(output.count(data["variants"][0]["revision"]), 1)
+        one = section(render(self.one_arm(), "digest"), "setup")
+        self.assertIn("<h2>What ran</h2>", one)
+        self.assertNotIn('class="bar"', one)
+        self.assertNotIn("Baseline and candidates", one)
+        many = section(render(self.data, "digest"), "setup")
+        self.assertIn("<h2>Versions compared</h2>", many)
+        self.assertIn('Current /review <span class="role">Baseline</span>', many)
+        self.assertNotIn('class="bar"', many)
+
+    def planned(self, data):
+        data.pop("conclusion", None)
+        data["run"].update(status="planned", elapsed_seconds=None)
+        for variant in data["variants"]:
+            variant.update(status="planned", completed=0, results=[])
+            for row in variant["summary"]:
+                row.update(value=None, numerator=None, denominator=None)
+        return data
+
+    def test_planned_run_shows_setup_and_rules_before_results(self):
+        """A briefing answers what runs, on which cases, and what must not regress before any result."""
+        for data in (self.planned(copy.deepcopy(self.data)), self.planned(self.one_arm())):
+            output = render(data, "digest")
+            results = output.index('<section id="scores">')
+            self.assertLess(output.index('<section id="summary"'), output.index('<section id="setup">'))
+            self.assertLess(output.index('<section id="setup">'), results)
+            setup = section(output, "setup")
+            facts = [data["purpose"], data["dataset"]["provenance"], data["guardrails"][0]]
+            facts += [change for variant in data["variants"] for change in variant["changes"]]
+            for fact in facts:
+                self.assertIn(fact, setup)
+                self.assertLess(output.index(fact), results)
+            # The rules are an open list in the setup section, listed once, and not inside a disclosure.
+            self.assertIn("<h3>Rules this eval follows</h3>", setup)
+            self.assertNotIn("<details", setup[setup.index("Rules this eval follows"):])
+            for rule in data["guardrails"]:
+                self.assertEqual(output.count(rule), 1)
+            self.assertNotIn("Rules this eval follows", section(output, "scores"))
+            nav = output[output.index('<nav aria-label="Report sections">'):]
+            nav = nav[:nav.index("</nav>")]
+            self.assertLess(nav.index('href="#setup"'), nav.index('href="#scores"'))
+        one = render(self.planned(self.one_arm()), "digest")
+        self.assertIn("<h2>What will run</h2>", one)
+        self.assertIn('<a href="#setup">What will run</a>', one)
+
+    def test_started_run_keeps_setup_after_test_cases_and_rules_in_methods(self):
+        for data in (self.data, self.one_arm()):
+            output = render(data, "digest")
+            order = [output.index(f'<section id="{ident}"') for ident in
+                     ("summary", "conclusion", "scores", "dataset", "setup", "evidence")]
+            self.assertEqual(order, sorted(order))
+            self.assertNotIn("Rules this eval follows", section(output, "setup"))
+            self.assertIn("Rules this eval follows", section(output, "scores"))
+            nav = output[output.index('<nav aria-label="Report sections">'):]
+            nav = nav[:nav.index("</nav>")]
+            self.assertLess(nav.index('href="#dataset"'), nav.index('href="#setup"'))
+
+    def test_csp_hashes_the_constant_script(self):
+        output = render(self.data, "digest")
+        policy = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', output).group(1)
+        self.assertEqual(policy, content_security_policy())
+        for part in ("default-src 'none'", "style-src 'unsafe-inline'", "base-uri 'none'", "form-action 'none'"):
+            self.assertIn(part, policy)
+        script_src = re.search(r"script-src ([^;]+);", policy).group(1)
+        expected = base64.b64encode(hashlib.sha256(REPORT_SCRIPT.encode("utf-8")).digest()).decode("ascii")
+        self.assertEqual(script_src, f"'sha256-{expected}'")
+        self.assertEqual(output.count("<script"), 1)
+        self.assertEqual(output.split("<script>", 1)[1].split("</script>", 1)[0], REPORT_SCRIPT)
+        for banned in ("</", "innerHTML", "eval", "fetch", "XMLHttpRequest", "localStorage", "sessionStorage", "import("):
+            self.assertNotIn(banned, REPORT_SCRIPT)
+
+    def test_untrusted_labels_stay_inert_in_the_frame(self):
+        attack = '</script><script>alert(1)</script>'
+        self.data["decision"] = attack
+        self.data["variants"][1]["label"] = attack
+        self.data["run"]["phase"] = attack
+        self.data["budget"]["note"] = 'x" onmouseover="alert(1)'
+        output = render(self.data, "digest")
+        self.assertEqual(output.count("<script"), 1)
+        self.assertNotIn('onmouseover="alert', output)
+        self.assertIn("&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;", section(output, "summary"))
+        self.assertIn("compared with &lt;/script&gt;", output)
+
+
+if __name__ == "__main__":
+    unittest.main()

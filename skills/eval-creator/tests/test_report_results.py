@@ -1,0 +1,503 @@
+"""The Results section: stat grid or comparison table, quality and cost groups, rounding, definitions and methods."""
+import copy
+import json
+from pathlib import Path
+import re
+import sys
+import time
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from render_report import render
+from report_format import format_duration, format_value, metric_group, row_step, value_html
+from report_schema import validate
+
+
+def section(output, ident):
+    start = output.index(f'<section id="{ident}"')
+    return output[start:output.index("</section>", start)]
+
+
+def block(text, start_marker, end_marker):
+    start = text.index(start_marker)
+    return text[start:text.index(end_marker, start)]
+
+
+class ReportResultsTests(unittest.TestCase):
+    def setUp(self):
+        self.data = json.loads((ROOT / "examples/review-demo.json").read_text())
+
+    def one_arm(self):
+        data = copy.deepcopy(self.data)
+        data["variants"] = data["variants"][:1]
+        data["conclusion"]["status"] = "baseline-only"
+        data["conclusion"]["failures"] = [f for f in data["conclusion"]["failures"] if f["variant_id"] == "baseline"]
+        return data
+
+    def add_tokens_metric(self, data, **extra):
+        data["metrics"].append({"id": "tokens", "label": "Tokens per trial", "definition": "Fictional mean tokens.",
+                                "unit": "tokens", "aggregation": "mean_per_trial", "direction": "lower",
+                                "comparison_eligible": False, **extra})
+        for variant in data["variants"]:
+            variant["summary"].append({"metric_id": "tokens", "value": 1732419.25, "numerator": None, "denominator": 4})
+        return data
+
+    def test_one_arm_shows_stat_grid_not_comparison_table(self):
+        scores = section(render(self.one_arm(), "digest"), "scores")
+        self.assertIn('<dl class="stat-grid">', scores)
+        self.assertNotIn("comparison-table", scores)
+        self.assertNotIn(">Best possible</th>", scores)
+        self.assertIn("3 of 4 graded trials · best <span class=\"numeric\">100%</span>", scores)
+        self.assertIn("Sum over 4 graded trials · best <span class=\"numeric\">2</span>", scores)
+        self.assertNotIn("Each cell names its difference", scores)
+
+    def test_time_label_drops_unit_and_mean_stat_says_per_trial(self):
+        """A seconds value reads as time words, so the label loses '(seconds)'; a mean says it is per trial."""
+        data = self.add_tokens_metric(self.one_arm())
+        data["metrics"].append({"id": "answer_seconds", "label": "Time to answer (seconds)",
+                                "definition": "Fictional mean time.", "unit": "seconds",
+                                "aggregation": "mean_per_trial", "direction": "lower", "comparison_eligible": False})
+        data["variants"][0]["summary"].append(
+            {"metric_id": "answer_seconds", "value": 187.4, "numerator": None, "denominator": 4})
+        data["headline_metric_ids"] = ["correct", "tokens", "answer_seconds"]
+        output = render(data, "digest")
+        self.assertNotIn("(seconds)", output)
+        self.assertIn("<dt>Time to answer</dt>", section(output, "summary"))
+        stat = block(section(output, "scores"), 'data-metric="answer_seconds"', "</div>")
+        self.assertIn("<dt>Time to answer</dt>", stat)
+        self.assertIn("3 min 7 s", stat)
+        tokens = block(section(output, "scores"), 'data-metric="tokens"', "</div>")
+        # Both cost stats share these words, so they show once above the grid and not under each value.
+        cost = block(section(output, "scores"), 'id="cost"', "</dl>")
+        self.assertIn('<p class="stat-caption">Each value: mean per trial · 4 trials · lower is better</p>', cost)
+        self.assertEqual(cost.count("mean per trial"), 1)
+        self.assertIn('<dd class="stat-meta"></dd>', tokens)
+        self.assertIn("1.73M", tokens)
+        self.assertIn("1.73M", block(section(output, "summary"), "<dt>Tokens per trial</dt>", "</div>"))
+        counted = block(section(output, "scores"), 'data-metric="correct"', "</div>")
+        self.assertNotIn("mean per trial", counted)
+
+    def test_multi_arm_keeps_comparison_and_best_possible_column(self):
+        scores = section(render(self.data, "digest"), "scores")
+        self.assertIn('<table class="comparison-table metrics stack-table has-best pair" role="table"', scores)
+        self.assertIn("Same as baseline", scores)
+        self.assertEqual(scores.count('<th scope="col" role="columnheader" class="best-possible">Best possible</th>'), 1)
+        self.assertIn("Best possible is the ideal result", scores)
+        for metric in self.data["metrics"]:
+            metric.pop("best_possible", None)
+            metric.pop("best_possible_note", None)
+        scores = section(render(self.data, "digest"), "scores")
+        self.assertNotIn("best-possible", scores)
+        self.assertNotIn("Best possible is the ideal result", scores)
+        self.assertIn('<th scope="col" role="columnheader">Current /review</th>'
+                      '<th scope="col" role="columnheader">Require a failure path</th>', scores)
+
+    def test_metric_group_default_and_override(self):
+        data = self.add_tokens_metric(self.one_arm())
+        scores = section(render(data, "digest"), "scores")
+        self.assertIn('data-metric="tokens"', block(scores, 'id="cost"', "</details>"))
+        self.assertNotIn('data-metric="tokens"', block(scores, 'id="quality"', "</details>"))
+        data["metrics"][-1]["group"] = "quality"
+        scores = section(render(data, "digest"), "scores")
+        self.assertNotIn('id="cost"', scores)
+        self.assertIn('data-metric="tokens"', block(scores, 'id="quality"', "</details>"))
+        self.assertEqual(metric_group({"unit": " USD "}), "cost")
+        self.assertEqual(metric_group({"unit": "percent"}), "quality")
+        for bad in ("speed", None, 1, ""):
+            data["metrics"][-1]["group"] = bad
+            with self.subTest(group=bad), self.assertRaisesRegex(ValueError, "metric.group"):
+                validate(data)
+
+    def test_format_value_rounding(self):
+        for unit, value, expected in (
+                ("percent", 78.5714, "78.6%"), ("percent", 100.0, "100%"), ("tokens", 1732419.375, "1.73M"),
+                ("tokens", 18342.642857, "18.3K"), ("tokens", 12047.25, "12K"), ("tokens", 483210, "483K"),
+                ("tokens", 47381244, "47.4M"), ("tokens", 812, "812"), ("USD", 2.384272, "$2.38"),
+                ("usd", 0.004, "&lt; $0.01"), ("usd", 0, "$0.00"), ("usd", 1.0, "$1.00"), ("usd", 2.5, "$2.50"), ("usd", 1234.5, "$1,235"),
+                ("seconds", 187.462071, "3 min 7 s"), ("seconds", 4975.266, "1 h 23 min"),
+                ("seconds", 4.21, "4.2 s"), ("seconds", 42.4, "42 s"), ("seconds", 1200, "20 min"),
+                ("seconds", 50400, "14 h"), ("requests", 19.392857, "19.4"), ("turns", 143.6, "144"),
+                ("milliseconds", 12.345, "12.3 ms"), ("ms", 1234.5, "1,235 ms"),
+                ("fraction", 0.6667, "0.67"), ("count", 5, "5"), ("count", 1234, "1,234")):
+            with self.subTest(unit=unit, value=value):
+                self.assertEqual(format_value(unit, value), expected)
+        self.assertEqual(value_html("percent", 78.5714), '<span class="numeric" title="78.5714%">78.6%</span>')
+        self.assertEqual(value_html("seconds", 187.4621, "strong"),
+                         '<strong class="numeric" title="187.4621 s">3 min 7 s</strong>')
+        self.assertEqual(value_html("count", 5), '<span class="numeric">5</span>')
+        self.assertEqual(value_html("count", None), '<span class="unknown">Unknown</span>')
+        self.assertEqual(format_duration(None), '<span class="unknown">Unknown</span>')
+
+    def test_duration_rounds_before_it_splits(self):
+        """A rest never reads 60 s and a minute count never reads 60 min, at any precision step."""
+        for seconds, step, expected in (
+                (59.4, 0, "59 s"), (59.5, 0, "1 min"), (59.6, 0, "1 min"), (119.97, 0, "2 min"),
+                (3599.6, 0, "1 h"), (3600, 0, "1 h"), (3570, 0, "59 min 30 s"),
+                (59.5, 1, "59.5 s"), (59.6, 1, "59.6 s"), (59.96, 1, "1 min"), (119.97, 1, "2 min"),
+                (3599.6, 1, "59 min 59.6 s"), (3599.96, 1, "1 h"), (3600, 1, "1 h"), (4975, 1, "1 h 22 min 55 s"),
+                (59.5, 2, "59.5 s"), (119.97, 2, "119.97 s"), (3599.6, 2, "3,599.6 s"), (3600, 2, "3,600 s")):
+            with self.subTest(seconds=seconds, step=step):
+                text = format_duration(seconds, step)
+                self.assertEqual(text, expected)
+                self.assertIsNone(re.search(r"(?<![\d.,])60(\.0+)? (s|min)\b", text), text)
+
+    def test_every_unit_formats_any_value_the_schema_accepts(self):
+        """Huge and tiny finite values round without a decimal context error, in every unit and step."""
+        units = ("tokens", "usd", "seconds", "percent", "count", "fraction", "ms", "requests")
+        for unit in units:
+            for value in (1e30, 10**40, 1e308, 5e-324, 1e-300):
+                for step in (0, 1, 2):
+                    with self.subTest(unit=unit, value=value, step=step):
+                        self.assertTrue(format_value(unit, value, step))
+                self.assertIn('class="numeric"', value_html(unit, value))
+        self.assertEqual(format_value("tokens", 10**40), "1 \u00d7 10\u2074\u2070")
+        self.assertEqual(format_value("seconds", 1e30, 2), "2.8 \u00d7 10\u00b2\u2076 h")
+        self.assertEqual(format_value("percent", 2.5e6), "2.5 \u00d7 10\u2076%")
+        self.assertEqual(format_value("usd", 9.96e15), "$1 \u00d7 10\u00b9\u2076")
+        self.assertEqual(format_value("tokens", 10**15 - 1), "1,000,000,000M")
+        self.assertIn('title="10,000,000,000,000,000,000,000,000,000,000,000,000,000"', value_html("tokens", 10**40))
+        self.assertEqual(format_value("ms", 1e-300), "0 ms")
+
+    def test_huge_values_render_through_the_whole_page(self):
+        data = self.add_tokens_metric(copy.deepcopy(self.data))
+        data["metrics"].append({"id": "answer_seconds", "label": "Time per trial", "definition": "Fictional time.",
+                                "unit": "seconds", "aggregation": "mean_per_trial", "direction": "lower",
+                                "comparison_eligible": False})
+        for variant, value in zip(data["variants"], (1e30, 1e308)):
+            variant["summary"].append({"metric_id": "answer_seconds", "value": value, "numerator": None,
+                                       "denominator": 4})
+            next(r for r in variant["summary"] if r["metric_id"] == "tokens")["value"] = 10**40
+            variant.setdefault("usage", {}).update(seconds=1e30, output_tokens=10**40)
+            variant.setdefault("overhead", {}).update(seconds=5e-324)
+        data["run"]["elapsed_seconds"] = 1e308
+        data["headline_metric_ids"] = ["correct", "tokens", "answer_seconds"]
+        validate(data)
+        for case in (data, self.one_arm_of(data)):
+            output = render(case, "digest")
+            self.assertIn("1 \u00d7 10\u2074\u2070", output)
+            self.assertIn("2.8 \u00d7 10\u00b2\u2076 h", output)
+            visible = re.sub(r'title="[^"]*"', "", output)
+            self.assertIsNone(re.search(r"\d(?:[\d,]){24}", visible), "a long digit run shows outside a title")
+
+    def one_arm_of(self, data):
+        data = copy.deepcopy(data)
+        data["variants"] = data["variants"][:1]
+        data["conclusion"]["status"] = "baseline-only"
+        data["conclusion"]["failures"] = [f for f in data["conclusion"]["failures"] if f["variant_id"] == "baseline"]
+        return data
+
+    def test_comparison_row_adds_precision_when_rounding_hides_a_difference(self):
+        self.assertEqual(row_step("percent", [98.86, 98.9]), 1)
+        self.assertEqual(row_step("percent", [98.86, 99.4]), 0)
+        self.assertEqual(row_step("percent", [98.861, 98.864]), 2)
+        self.assertEqual(row_step("percent", [75, 75, None]), 0)
+        self.assertEqual(format_value("seconds", 188.44, 1), "3 min 8.4 s")
+        self.data.pop("conclusion")
+        metric = self.data["metrics"][0]
+        metric.update(comparison_eligible=False)
+        metric.pop("aggregation")
+        for pair in ((98.86, 98.9), (98.86, 99.4)):
+            for variant, value in zip(self.data["variants"], pair):
+                variant["summary"][0].update(value=value, numerator=None)
+            with self.subTest(pair=pair):
+                row = re.search(r'<tr role="row"><th scope="row" role="rowheader"><strong>Correct case verdicts</strong>.*?</tr>',
+                                render(self.data, "digest"), re.S).group()
+                shown = re.findall(r'data-label="[^"]*"><strong class="numeric"[^>]*>(.*?)</strong>', row)
+                self.assertEqual(shown[1:], ["98.86%", "98.9%"] if pair[1] == 98.9 else ["98.9%", "99.4%"])
+
+    def test_definitions_live_in_disclosure_once(self):
+        for data in (self.data, self.one_arm()):
+            output = render(data, "digest")
+            for metric in data["metrics"]:
+                with self.subTest(metric=metric["id"], arms=len(data["variants"])):
+                    self.assertEqual(output.count(metric["definition"]), 1)
+                    position = output.index(metric["definition"])
+                    opened = output.rindex('<details class="metric-definitions">', 0, position)
+                    self.assertNotIn("</details>", output[opened:position])
+            for cell in re.findall(r"<td[^>]*>.*?</td>", section(output, "scores"), re.S):
+                for metric in data["metrics"]:
+                    self.assertNotIn(metric["definition"], cell)
+
+    def test_one_arm_summary_notes_move_into_definitions(self):
+        output = render(self.one_arm(), "digest")
+        note = self.data["variants"][0]["summary"][0]["note"]
+        self.assertEqual(output.count(note), 1)
+        self.assertIn(f'<dd class="metric-note">{note}</dd>', block(output, '<details class="metric-definitions">',
+                                                                      "</details>"))
+        self.assertIn("Percent · higher is better · best possible", output)
+
+    def test_methods_disclosure_counts_rules_and_omits_an_empty_list(self):
+        output = render(self.data, "digest")
+        methods = block(output, '<details class="methods" id="methods">', "</details>")
+        self.assertIn("How these results were measured · 3 rules</summary>", methods)
+        self.assertIn("Colours repeat each cell's label.", methods)
+        self.assertIn("Parallel trial times cannot be added to get elapsed time.", methods)
+        self.assertNotIn("Colours repeat", block(render(self.one_arm(), "digest"), 'id="methods"', "</details>"))
+        self.data["guardrails"] = self.data["guardrails"][:1]
+        self.assertIn("measured · 1 rule</summary>", render(self.data, "digest"))
+
+    def test_partial_coverage_is_named_in_words(self):
+        data = self.one_arm()
+        row = next(r for r in data["variants"][0]["results"] if r["scores"]["unsupported"] == 0)
+        row["scores"]["unsupported"] = None
+        next(r for r in data["variants"][0]["summary"] if r["metric_id"] == "unsupported")["denominator"] = 3
+        validate(data)
+        stat = block(render(data, "digest"), 'data-metric="unsupported"', "</div>")
+        self.assertIn("Sum over 3 graded trials", stat)
+        self.assertIn('<span class="partial">1 trial without a value · case '
+                      '<a href="#case-missing-check">missing-check</a></span>', stat)
+
+    def test_run_totals_mark_missing_scope_once(self):
+        scores = section(render(self.data, "digest"), "scores")
+        totals = block(scores, '<div class="results-group" id="usage">', "</table>")
+        self.assertIn('<th scope="row" role="rowheader">Summed trial time</th>', totals)
+        self.assertIn('<span class="numeric" title="8,400">8.4K</span>', totals)
+        self.assertNotIn("best-possible", totals)
+        self.assertIn("Summed trial time adds up each trial's own time", scores)
+        self.assertIn("wall-clock time from the start to the end of the whole run", scores)
+        self.assertNotIn("subscription usage", scores)
+        for variant in self.data["variants"]:
+            del variant["overhead"]
+        totals = block(section(render(self.data, "digest"), "scores"), 'id="usage"', "</table>")
+        self.assertEqual(totals.count("Not recorded."), 1)
+        self.assertIn('<tr data-scope="overhead" role="row"><td colspan="3" role="cell" class="unknown">Not recorded.</td></tr>', totals)
+        self.assertNotIn('data-scope="overhead" data-resource=', totals)
+
+    def test_scores_section_has_no_conclusion_text_and_keeps_group_order(self):
+        data = self.add_tokens_metric(self.data)
+        data["grader_validation"] = [{"id": "judge", "grader": "Fictional judge", "reference": "Owner labels",
+                                      "n": 40, "raw_agreement": 0.9, "majority_floor": 0.8, "kappa": 0.5,
+                                      "positive_agreement": 0.7, "negative_agreement": 0.95,
+                                      "positive_label": "defect"}]
+        scores = section(render(data, "digest"), "scores")
+        self.assertNotIn(data["conclusion"]["text"], scores)
+        order = [scores.index(marker) for marker in ('id="quality"', 'id="grader-agreement"', 'id="cost"',
+                                                     'id="usage"', 'id="methods"')]
+        self.assertEqual(order, sorted(order))
+        self.assertIn("<caption>Cost metrics for each version</caption>", scores)
+        cost = block(scores, 'id="cost"', "</table>")
+        self.assertNotIn("best-possible", cost)
+
+    # Phone layout (adapt): stack tables turn into cards below 700 px through CSS and data-label.
+
+    def grader(self):
+        return {"id": "judge-a", "grader": "Fictional judge", "reference": "Owner labels", "n": 40,
+                "raw_agreement": 0.9, "majority_floor": 0.8, "kappa": 0.5,
+                "positive_agreement": 0.7, "negative_agreement": 0.95, "positive_label": "defect"}
+
+    def test_comparison_cells_carry_their_column_label(self):
+        self.data["grader_validation"] = [self.grader()]
+        scores = section(render(self.data, "digest"), "scores")
+        labels = [v["label"] for v in self.data["variants"]]
+        tables = re.findall(r'<table class="[^"]*stack-table[^"]*".*?</table>', scores, re.S)
+        self.assertEqual(len(tables), 3)  # quality comparison, grader agreement, run totals
+        for table in tables:
+            heads = re.findall(r'<th scope="col" role="columnheader"[^>]*>(.*?)</th>',
+                               block(table, "<thead", "</thead>"))
+            for row in re.findall(r'<tr[^>]*role="row"[^>]*>(.*?)</tr>', block(table, "<tbody", "</tbody>"), re.S):
+                if row.startswith('<th colspan'):
+                    continue
+                self.assertTrue(row.startswith('<th scope="row" role="rowheader">'), row[:80])
+                self.assertNotIn("data-label", row[:row.index("</th>")])
+                cells = re.findall(r'<td role="cell"[^>]* data-label="([^"]*)">', row)
+                self.assertEqual(cells, heads[1:], row[:80])
+        self.assertIn(f'data-label="{labels[1]}"', tables[0])
+
+    def test_column_label_stays_inert_in_data_label(self):
+        self.data["variants"][1]["label"] = 'x" onmouseover="alert(1) <b>y</b>'
+        scores = section(render(self.data, "digest"), "scores")
+        self.assertIn('data-label="x&quot; onmouseover=&quot;alert(1) &lt;b&gt;y&lt;/b&gt;"', scores)
+        self.assertNotIn("<b>y</b>", scores)
+        self.assertNotIn('" onmouseover="', scores)
+
+    def test_stackable_tables_keep_table_roles(self):
+        self.data["grader_validation"] = [self.grader()]
+        scores = section(render(self.data, "digest"), "scores")
+        for table in re.findall(r'<table class="[^"]*stack-table[^"]*".*?</table>', scores, re.S):
+            self.assertRegex(table, r'^<table class="[^"]*" role="table"')
+            self.assertIn('<thead role="rowgroup"><tr role="row">', table)
+            self.assertIn('<tbody role="rowgroup">', table)
+            self.assertNotRegex(table, r"<tr(?![^>]*role=\"row\")[ >]")
+            self.assertNotRegex(table, r'<th scope="col"(?! role="columnheader")')
+            self.assertNotRegex(table, r"<td(?![^>]*role=\"cell\")[ >]")
+
+    def test_run_totals_mark_each_candidate_difference(self):
+        totals = block(section(render(self.data, "digest"), "scores"), 'id="usage"', "</table>")
+        row = block(totals, 'data-scope="usage" data-resource="seconds"', "</tr>")
+        cells = row.split("<td")[1:]
+        self.assertNotIn("delta", cells[0])
+        self.assertIn('<span class="delta delta-worse"><svg class="glyph"', cells[1])
+        self.assertIn("Worse · 31% more than baseline</span>", cells[1])
+        cached = block(totals, 'data-resource="cached_input_tokens"', "</tr>")
+        self.assertIn('class="delta delta-context"', cached)
+        self.assertNotIn("Worse", cached)
+        overhead = block(totals, 'data-scope="overhead" data-resource="seconds"', "</tr>")
+        self.assertIn('<span class="delta delta-same">Same as baseline</span>', overhead)
+
+    def test_run_totals_lower_usage_reads_better(self):
+        self.data["variants"][1]["usage"]["seconds"] = 42
+        totals = block(section(render(self.data, "digest"), "scores"), 'id="usage"', "</table>")
+        row = block(totals, 'data-scope="usage" data-resource="seconds"', "</tr>")
+        self.assertIn('class="delta delta-better"', row)
+        self.assertIn("Better · 50% less than baseline", row)
+
+    def stopped_candidate(self):
+        """A fictional candidate stopped after 2 of 4 trials, so its sums are lower but not comparable."""
+        data = self.data
+        data["run"]["status"] = "incomplete"
+        data["conclusion"] = {"status": "incomplete", "text": "Fictional run stopped early."}
+        candidate = data["variants"][1]
+        candidate.update(status="incomplete", completed=2, results=candidate["results"][:2])
+        candidate["usage"] = {key: value // 4 for key, value in candidate["usage"].items()}
+        for row in candidate["summary"]:
+            row.update(value=None, numerator=None, denominator=None)
+            row.pop("note", None)
+        return data
+
+    def assert_no_cost_verdict(self, output):
+        totals = block(section(output, "scores"), 'id="usage"', "</table>")
+        start = output.index("<dt>Time and input tokens</dt>")
+        tile = output[start:output.index("</div>", start)]
+        for part in (totals, tile):
+            self.assertNotIn("Better", part)
+            self.assertNotIn("Worse", part)
+            self.assertNotIn("delta-better", part)
+            self.assertNotIn("delta-worse", part)
+            self.assertNotIn("% less", part)
+        return totals, tile
+
+    def test_cost_differences_need_a_complete_candidate(self):
+        totals, tile = self.assert_no_cost_verdict(render(self.stopped_candidate(), "digest"))
+        self.assertIn('<span class="delta delta-context delta-issue">Not comparable: candidate incomplete</span>', totals)
+        self.assertIn("Not comparable: candidate incomplete", tile)
+
+    def test_cost_differences_need_the_same_trials(self):
+        candidate = self.data["variants"][1]
+        candidate["results"][-1]["trial"] = 2
+        candidate["usage"]["seconds"] = 42
+        self.data["conclusion"] = {"status": "inconclusive", "text": "Fictional trial sets differ."}
+        output = render(self.data, "digest")
+        totals, _ = self.assert_no_cost_verdict(output)
+        self.assertIn("Not comparable: different trial sets", totals)
+
+    def test_seconds_suffix_drop_is_linear_and_exact(self):
+        from report_format import display_label
+        for label, expected in (("Time (seconds) ", "Time"), ("Time (SEC)", "Time"), ("Time  (s)", "Time"),
+                                ("(seconds)", "(seconds)"), ("Time (ms)", "Time (ms)"), ("Times", "Times")):
+            with self.subTest(label=label):
+                self.assertEqual(display_label({"label": label, "unit": "seconds"}), expected)
+        label = "x" + " " * 200_000 + "x"
+        started = time.perf_counter()
+        self.assertEqual(display_label({"label": label, "unit": "seconds"}), label)
+        self.data["metrics"].append({"id": "spaces", "label": label + " (s)", "definition": "Fictional time.",
+                                     "unit": "seconds", "aggregation": "mean_per_trial", "direction": "lower",
+                                     "comparison_eligible": False})
+        render(self.data, "digest")
+        self.assertLess(time.perf_counter() - started, 1.0)
+
+    def test_run_totals_never_compute_a_difference_from_an_unknown(self):
+        self.data["variants"][0]["usage"]["seconds"] = None
+        self.data["variants"][1]["usage"]["input_tokens"] = None
+        totals = block(section(render(self.data, "digest"), "scores"), 'id="usage"', "</table>")
+        time = block(totals, 'data-scope="usage" data-resource="seconds"', "</tr>")
+        self.assertIn('<span class="delta delta-unknown">Difference unknown</span>', time)
+        self.assertNotIn("%", time)
+        tokens = block(totals, 'data-scope="usage" data-resource="input_tokens"', "</tr>")
+        self.assertNotIn("delta", tokens)
+        self.assertIn("Unknown", tokens)
+
+    def test_run_totals_handle_a_zero_baseline_and_huge_values(self):
+        self.data["variants"][0]["usage"]["output_tokens"] = 0
+        self.data["variants"][0]["usage"]["input_tokens"] = 10**40
+        self.data["variants"][1]["usage"]["input_tokens"] = 3 * 10**40
+        totals = block(section(render(self.data, "digest"), "scores"), 'id="usage"', "</table>")
+        output = block(totals, 'data-resource="output_tokens"', "</tr>")
+        self.assertIn("Worse · more than baseline", output)
+        self.assertIn("Worse · 200% more than baseline", block(totals, 'data-resource="input_tokens"', "</tr>"))
+
+    def test_a_huge_difference_shows_as_a_power_of_ten(self):
+        self.data["variants"][0]["usage"].update(input_tokens=5, cached_input_tokens=0)
+        self.data["variants"][1]["usage"]["input_tokens"] = 10**308
+        totals = block(section(render(self.data, "digest"), "scores"), 'id="usage"', "</table>")
+        self.assertIn("Worse \u00b7 2 \u00d7 10\u00b3\u2070\u2079% more than baseline",
+                      block(totals, 'data-resource="input_tokens"', "</tr>"))
+
+    def test_a_cut_that_leaves_a_value_never_reads_as_a_full_cut(self):
+        self.data["variants"][0]["usage"].update(input_tokens=100000, cached_input_tokens=0)
+        self.data["variants"][1]["usage"].update(input_tokens=100, cached_input_tokens=0)
+        totals = block(section(render(self.data, "digest"), "scores"), 'id="usage"', "</table>")
+        row = block(totals, 'data-resource="input_tokens"', "</tr>")
+        self.assertIn("Better \u00b7 over 99% less than baseline", row)
+        self.assertNotIn("100% less", row)
+        self.data["variants"][1]["usage"].update(input_tokens=0, cached_input_tokens=0)
+        totals = block(section(render(self.data, "digest"), "scores"), 'id="usage"', "</table>")
+        self.assertIn("100% less than baseline", block(totals, 'data-resource="input_tokens"', "</tr>"))
+
+    def test_grids_size_to_their_content(self):
+        """No empty track after the last stat; the totals note fills the row beside the table; two versions pair up."""
+        css = (ROOT / "assets/report.css").read_text()
+        stat_grid = block(css, ".stat-grid {", "}")
+        self.assertIn("repeat(auto-fit,", stat_grid)
+        self.assertNotIn("auto-fill", stat_grid)
+        self.assertIn(".totals-body > .note {", css)
+        self.assertNotIn("#usage .table-wrap", css)
+        phone = css[css.index("@media (max-width: 700px)"):]
+        self.assertIn(".stack-table.pair tbody > tr {\n    display: grid;", phone)
+        self.assertIn(".stat:last-child:nth-child(odd)", phone)
+        output = render(self.data, "digest")
+        self.assertIn('<div class="totals-body"><div class="table-wrap">', output)
+        self.assertIn("comparison-table metrics stack-table has-best pair", output)
+        self.assertIn('<table class="totals-table stack-table pair"', output)
+        self.data["variants"].append(copy.deepcopy(self.data["variants"][1]) | {"id": "third", "label": "Third"})
+        self.assertNotIn(" pair", block(render(self.data, "digest"), '<table class="comparison-table', ">"))
+
+    def test_one_arm_totals_are_a_stat_row_without_table_scaffolding(self):
+        """One version needs no version column, no group rows and no table: four totals, then one line per
+        scope that has no values."""
+        data = self.one_arm()
+        for variant in data["variants"]:
+            variant.pop("overhead", None)
+        scores = section(render(data, "digest"), "scores")
+        totals = block(scores, 'id="usage"', '<p class="note">')
+        self.assertNotIn("<table", totals)
+        self.assertNotIn("scope-row", totals)
+        self.assertNotIn("delta", totals)
+        self.assertIn('<p class="stat-caption">Evaluated workflow, over all trials</p><dl class="stat-grid totals-grid">',
+                      totals)
+        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", totals),
+                         ["Summed trial time", "Input tokens", "Cached input (part of input)", "Output tokens"])
+        self.assertIn('<p class="totals-missing" data-scope="overhead">Eval setup and grading: not recorded.</p>', totals)
+        self.assertEqual(totals.count("not recorded"), 1)
+        self.assertIn("Summed trial time adds up each trial's own time", scores)
+        self.assertNotIn("Each candidate cell names its difference", scores)
+
+    def test_viewport_allows_safe_area_padding(self):
+        self.assertIn('<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
+                      render(self.data, "digest"))
+
+    def test_phone_css_has_no_fixed_table_floor(self):
+        # A string guard for the phone regression (values behind a sideways scroll); not a layout proof.
+        css = (ROOT / "assets/report.css").read_text()
+        for floor in ("min-width: 155px", "min-width: 190px", "min-width: 44rem", "min-width: 11rem"):
+            self.assertNotIn(floor, css)
+        self.assertEqual(css.count("@media (max-width: 700px)"), 1)
+        for rule in (".stack-table td[data-label]::before", "@media (pointer: coarse)",
+                     ".table-wrap > .stack-table", "env(safe-area-inset-left)"):
+            self.assertIn(rule, css)
+        self.assertNotRegex(css, r"font-size:\s*(?:[0-9]|1[01])px")
+
+
+    def test_partial_coverage_names_the_metric_when_trials_do_not_show_the_gap(self):
+        from report_format import partial_text
+        metric = {"id": "found", "label": "Known defects <found>", "unit": "count"}
+        variant = {"results": [{"case_id": "c1", "trial": 1, "status": "completed", "scores": {"found": 1}},
+                               {"case_id": "c2", "trial": 1, "status": "completed", "scores": {"found": 0}}]}
+        text = partial_text(variant, metric, {"denominator": 1})
+        self.assertEqual(text, '<span class="partial">1 trial without a value for Known defects &lt;found&gt;</span>')
+        variant["results"][1]["scores"]["found"] = None
+        self.assertIn('<a href="#case-c2">c2</a>', partial_text(variant, metric, {"denominator": 1}))
+        self.assertEqual(partial_text(variant, metric, {"denominator": 2}), "")
+
+if __name__ == "__main__":
+    unittest.main()

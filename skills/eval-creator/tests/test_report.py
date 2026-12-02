@@ -12,12 +12,15 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from render_report import render
+from report_script import REPORT_SCRIPT
 from report_schema import validate
 
 
 class ReportTests(unittest.TestCase):
     def setUp(self):
         self.data = json.loads((ROOT / "examples/review-demo.json").read_text())
+        # The demo names its own headline tiles; these tests exercise the default selection.
+        self.data.pop("headline_metric_ids", None)
 
     def make_incomplete(self):
         candidate = self.data["variants"][1]
@@ -32,16 +35,17 @@ class ReportTests(unittest.TestCase):
     def test_demo_shows_direction_and_human_readable_budget(self):
         output = render(self.data, "test-digest")
         self.assertIn("SYNTHETIC DEMONSTRATION", output)
-        self.assertIn("4 out of 4 trials completed", output)
-        self.assertIn("Graded trials: 4", output)
-        self.assertIn("3 min 22 sec / 20 min", output)
+        self.assertIn("4 of 4 trials completed", output)
+        self.assertIn("8 of 8 trials completed across 2 versions", output)
+        self.assertIn("Sum over 4 graded trials", output)
+        self.assertIn("3 min 22 s wall clock of a 20 min limit", output)
         self.assertIn("Better vs baseline", output)
         self.assertIn("Worse vs baseline", output)
         self.assertIn("Keep the current /review skill", output)
         self.assertNotIn("$", output)
         self.make_incomplete()
         partial = render(self.data, "test-digest")
-        self.assertIn("2 out of 4 trials completed", partial)
+        self.assertIn("2 of 4 trials completed", partial)
         self.assertIn("Candidate incomplete", partial)
         self.assertNotIn("Better vs baseline", partial)
 
@@ -60,7 +64,7 @@ class ReportTests(unittest.TestCase):
         self.data["run"]["elapsed_seconds"] = None
         self.data["conclusion"]["text"] = '<img src="x" onerror="alert(1)">'
         output = render(self.data, "digest")
-        self.assertIn('class="unknown">Unknown</span> / 20 min', output)
+        self.assertIn('Wall-clock time <span class="unknown">Unknown</span> of a 20 min limit', output)
         self.assertNotIn('<img src=', output)
         self.assertIn('&lt;img src=', output)
         del self.data["conclusion"]
@@ -75,12 +79,11 @@ class ReportTests(unittest.TestCase):
             for summary in variant["summary"]:
                 summary.update(value=None, numerator=None, denominator=None)
         output = render(self.data, "digest")
-        brief = output.split('<section id="brief">', 1)[1].split('</section>', 1)[0]
-        self.assertIn('Execution status</span><span class="pill complete">complete</span>', brief)
-        self.assertIn('class="answer answer-inconclusive"', brief)
-        self.assertIn('Answer · inconclusive', brief)
-        self.assertLess(brief.index(self.data["decision"]), brief.index('Answer · inconclusive'))
-        self.assertLess(brief.index(self.data["conclusion"]["text"]), brief.index(self.data["purpose"]))
+        summary = output.split('<section id="summary"', 1)[1].split('</section>', 1)[0]
+        self.assertIn('class="answer answer-inconclusive"', summary)
+        self.assertIn('<span class="answer-status">Inconclusive</span>', summary)
+        self.assertLess(summary.index(self.data["decision"]), summary.index('answer-status'))
+        self.assertIn(self.data["conclusion"]["text"], summary)
         self.assertEqual(output.count(self.data["conclusion"]["text"]), 1)
         self.assertIn('class="unknown">Unknown</span>', output)
 
@@ -88,8 +91,8 @@ class ReportTests(unittest.TestCase):
         self.data["conclusion"].pop("answer", None)
         self.data["conclusion"]["text"] = '<img src="x" onerror="alert(1)">'
         output = render(self.data, "digest")
-        brief = output.split('<section id="brief">', 1)[1].split('</section>', 1)[0]
-        self.assertIn('&lt;img src=&quot;x&quot; onerror=&quot;alert(1)&quot;&gt;', brief)
+        summary = output.split('<section id="summary"', 1)[1].split('</section>', 1)[0]
+        self.assertIn('&lt;img src=&quot;x&quot; onerror=&quot;alert(1)&quot;&gt;', summary)
         self.assertNotIn('<img', output)
 
     def test_planned_report_without_conclusion_has_no_answer(self):
@@ -101,25 +104,26 @@ class ReportTests(unittest.TestCase):
                 summary.update(value=None, numerator=None, denominator=None)
         output = render(self.data, "digest")
         self.assertNotIn('class="answer ', output)
-        self.assertNotIn('Answer ·', output)
+        self.assertNotIn('class="answer-status"', output)
         self.assertIn(self.data["decision"], output)
 
     def test_answer_is_shown_in_the_question_panel_and_stays_inert(self):
         self.data["conclusion"]["answer"] = "Keep the baseline. <b>No</b> candidate wins."
         self.data["conclusion"]["text"] = "The <em>candidate</em> missed the known defect."
         output = render(self.data, "digest")
-        question, answer, dataset = (output.index(marker) for marker in
-                                     ("Question this eval answers", "Answer · regression", "Dataset for this eval"))
+        question, answer, setup = (output.index(marker) for marker in
+                                   ("Question</span>", 'answer-status">Regression', 'id="setup"'))
         self.assertLess(question, answer)
-        self.assertLess(answer, dataset)
+        self.assertLess(answer, setup)
         self.assertIn("Keep the baseline. &lt;b&gt;No&lt;/b&gt; candidate wins.", output)
         self.assertIn('class="answer answer-regression"', output)
-        brief = output.split('<section id="brief">', 1)[1].split('</section>', 1)[0]
-        scores = output.split('<section id="scores">', 1)[1].split('</section>', 1)[0]
+        summary = output.split('<section id="summary"', 1)[1].split('</section>', 1)[0]
+        learned = output.split('<section id="conclusion"', 1)[1].split('</section>', 1)[0]
         explanation = "The &lt;em&gt;candidate&lt;/em&gt; missed the known defect."
-        self.assertNotIn(explanation, brief)
+        self.assertNotIn(explanation, summary)
         self.assertEqual(output.count(explanation), 1)
-        self.assertLess(scores.index(explanation), scores.index('<table'))
+        self.assertIn(f'<p class="conclusion-lead">{explanation}</p>', learned)
+        self.assertLess(output.index('<section id="conclusion"'), output.index('<section id="scores"'))
         self.assertNotIn('<em>', output)
         self.data["conclusion"]["status"] = "inconclusive"
         self.assertIn('class="answer answer-inconclusive"', render(self.data, "digest"))
@@ -127,11 +131,11 @@ class ReportTests(unittest.TestCase):
         self.assertNotIn("<b>No</b>", output)
         del self.data["conclusion"]["answer"]
         fallback = render(self.data, "digest")
-        self.assertIn(f'Answer · regression</span><p>{explanation}</p>', fallback)
+        self.assertIn(f'<p class="answer-text">{explanation}</p>', fallback)
         self.assertEqual(fallback.count(explanation), 1)
-        self.assertNotIn('class="panel conclusion"', fallback)
+        self.assertNotIn('class="conclusion-lead"', fallback)
         del self.data["conclusion"]
-        self.assertNotIn("Answer ·", render(self.data, "digest"))
+        self.assertNotIn('class="answer-status"', render(self.data, "digest"))
         for bad in ("", " ", 3):
             self.data["conclusion"] = {"status": "regression", "text": "The candidate regressed.", "answer": bad}
             with self.assertRaisesRegex(ValueError, "conclusion.answer: expected nonempty text"):
@@ -141,7 +145,7 @@ class ReportTests(unittest.TestCase):
         self.data["conclusion"].update(answer="Keep the baseline.", text="Keep the baseline.")
         output = render(self.data, "digest")
         self.assertEqual(output.count("Keep the baseline."), 1)
-        self.assertNotIn('class="panel conclusion"', output)
+        self.assertNotIn('class="conclusion-lead"', output)
 
     def test_untrusted_content_cannot_become_active_markup(self):
         attack = '</script><img src="https://attacker.invalid/x" onerror="alert(1)"><script>alert(2)</script>'
@@ -151,7 +155,9 @@ class ReportTests(unittest.TestCase):
         output = render(self.data, "digest")
         self.assertNotIn(attack, output)
         self.assertIn("&lt;/script&gt;&lt;img", output)
-        self.assertEqual(output.count("<script>"), 0)
+        self.assertEqual(output.count("<script"), 1)
+        script = output.split("<script>", 1)[1].split("</script>", 1)[0]
+        self.assertEqual(script, REPORT_SCRIPT)
         self.assertNotIn('<img src=', output)
         self.assertIn("default-src 'none'", output)
 
@@ -175,8 +181,8 @@ class ReportTests(unittest.TestCase):
         metric = self.data["metrics"][1]
         metric.update(best_possible=10, best_possible_note="10 labeled bugs; one trial per case.")
         output = render(self.data, "digest")
-        self.assertIn('<td class="best-possible"><strong class="numeric">10</strong>', output)
-        self.assertIn('Graded trials: 4', output)
+        self.assertIn('<td role="cell" class="best-possible" data-label="Best possible"><strong class="numeric">10</strong>', output)
+        self.assertIn('Sum over 4 graded trials', output)
         for value in (True, -1, 1.5, float("inf")):
             metric["best_possible"] = value
             with self.assertRaises(ValueError):
@@ -186,7 +192,8 @@ class ReportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "best_possible_note"):
             validate(self.data)
         del metric["best_possible"]
-        self.assertIn('<td class="best-possible"><span class="unknown">Unknown</span>', render(self.data, "digest"))
+        self.assertIn('<td role="cell" class="best-possible" data-label="Best possible"><span class="unknown">Unknown</span>',
+                      render(self.data, "digest"))
 
     def test_answer_style_tracks_each_valid_supplied_conclusion_status(self):
         for status in ("baseline-only", "improvement", "regression", "inconclusive", "incomplete"):
@@ -199,7 +206,7 @@ class ReportTests(unittest.TestCase):
                 self.assertIn(f'class="answer answer-{status}"', output)
                 self.assertEqual(output.count(data["conclusion"]["text"]), 1)
 
-    def test_shared_results_note_appears_once_above_table_and_keeps_cell_caveat(self):
+    def test_results_note_and_guardrails_sit_in_the_methods_disclosure(self):
         self.data["results_note"] = 'Counts per delivered review. <img src="x" onerror="alert(1)">'
         for variant in self.data["variants"]:
             for summary in variant["summary"]:
@@ -209,7 +216,14 @@ class ReportTests(unittest.TestCase):
         shared = 'Counts per delivered review. &lt;img src=&quot;x&quot; onerror=&quot;alert(1)&quot;&gt;'
         scores = output.split('<section id="scores">', 1)[1].split('</section>', 1)[0]
         self.assertEqual(output.count(shared), 1)
-        self.assertIn(f'<p class="note">{shared}</p>\n<div class="table-wrap">', scores)
+        methods = scores[scores.index('<details class="methods" id="methods">'):]
+        methods = methods[:methods.index("</details>")]
+        self.assertIn(f"<p>{shared}</p>", methods)
+        rules = self.data["guardrails"]
+        self.assertIn(f"How these results were measured · {len(rules)} rules</summary>", methods)
+        for rule in rules:
+            self.assertEqual(output.count(rule), 1)
+            self.assertIn(rule, methods)
         self.assertIn('<div class="metric-note">Only the &lt;original&gt; case was assessed.</div>', scores)
         self.assertNotIn('<img', output)
         self.assertNotIn("No interpretation supplied.", output)
@@ -243,23 +257,24 @@ class ReportTests(unittest.TestCase):
         self.data["grader_validation"] = [self.grader_row(note="Second labeller <i>blind</i> to the arm",
                                                           raw_agreement=0.9234, majority_floor=0.9231)]
         page = render(self.data, "digest")
-        table = page[page.index('<table class="grader-validation">'):]
+        table = page[page.index('<table class="grader-validation stack-table" role="table">'):]
         table = table[:table.index("</table>")]
-        self.assertIn("<td class=\"numeric\">92.34%</td><td class=\"numeric\">92.31%</td>", table)
+        self.assertIn('<td role="cell" class="numeric" data-label="Raw agreement">92.34%</td>'
+                      '<td role="cell" class="numeric" data-label="Majority-class floor">92.31%</td>', table)
         self.assertIn("0.448", table)
         self.assertIn("50% / 94.44%", table)
         self.assertIn("Positive label: false &lt;call&gt;", table)
         self.assertIn("Judge &lt;b&gt;A&lt;/b&gt;", table)
         self.assertIn("&lt;i&gt;blind&lt;/i&gt;", table)
-        self.assertLess(page.index('<table class="grader-validation">'), page.index('<span class="label">Guardrails</span>'))
+        self.assertLess(page.index('<table class="grader-validation stack-table" role="table">'), page.index('<details class="methods"'))
 
     def test_grader_validation_is_optional_and_unknown_values_stay_unknown(self):
         page = render(self.data, "digest")
-        self.assertNotIn('<table class="grader-validation">', page)
+        self.assertNotIn('<table class="grader-validation stack-table" role="table">', page)
         self.assertNotIn("Majority-class floor", page)
         self.data["grader_validation"] = [self.grader_row(kappa=None, positive_agreement=None, negative_agreement=None,
                                                           positive_label=None, majority_floor=0.4)]
-        table = render(self.data, "digest").split('<table class="grader-validation">')[1].split("</table>")[0]
+        table = render(self.data, "digest").split('<table class="grader-validation stack-table" role="table">')[1].split("</table>")[0]
         self.assertEqual(table.count('<span class="unknown">Unknown</span>'), 3)
         self.assertNotIn("Positive label", table)
 
@@ -282,11 +297,11 @@ class ReportTests(unittest.TestCase):
         self.data["variants"][0]["overhead"]["seconds"] = 0
         output = render(self.data, "digest")
         def seconds_cell(scope):
-            row = re.search(r'<tr data-scope="' + scope + r'" data-resource="seconds">(.*?)</tr>', output, re.S)
+            row = re.search(r'<tr data-scope="' + scope + r'" data-resource="seconds"[^>]*>(.*?)</tr>', output, re.S)
             self.assertIsNotNone(row)
-            return re.findall(r'<td[^>]*>(.*?)</td>', row.group(1), re.S)[1]
+            return re.findall(r'<td[^>]*>(.*?)</td>', row.group(1), re.S)[0]
         self.assertEqual(seconds_cell("usage"), '<span class="unknown">Unknown</span>')
-        self.assertEqual(seconds_cell("overhead"), '0 sec')
+        self.assertEqual(seconds_cell("overhead"), '<span class="numeric">0 s</span>')
 
     def test_improvement_requires_comparison_evidence(self):
         self.data["run"]["status"] = "complete"
@@ -350,9 +365,9 @@ class ReportTests(unittest.TestCase):
         self.data["run"].update(status="incomplete", phase="Stopped after an observed regression")
         self.data["conclusion"] = {"status": "regression", "text": "The candidate missed the known keyword defect."}
         output = render(self.data, "digest")
-        self.assertIn("Answer · regression", output)
+        self.assertIn('answer-status">Regression', output)
         self.assertIn("The candidate missed the known keyword defect.", output)
-        self.assertIn("3 out of 4 trials completed", output)
+        self.assertIn("3 of 4 trials completed", output)
         self.assertIn("Baseline incomplete", output)
 
     def test_comparative_conclusions_require_measured_matched_trials(self):
@@ -430,6 +445,7 @@ class ReportTests(unittest.TestCase):
             data = copy.deepcopy(self.data)
             data["metrics"] = data["metrics"][:1]
             data["conclusion"]["status"] = claim
+            data["conclusion"].pop("failures")  # the rewritten trial scores no longer match these entries
             for variant in data["variants"]:
                 variant["summary"] = variant["summary"][:1]
                 for row in variant["results"]:
@@ -457,7 +473,7 @@ class ReportTests(unittest.TestCase):
                                    "numerator": None, "denominator": 4}]
         self.data["conclusion"] = {"status": "improvement", "text": "Observed mean latency decreased."}
         output = render(self.data, "digest")
-        self.assertIn("Answer · improvement", output)
+        self.assertIn('answer-status">Improvement', output)
         self.assertIn("Better vs baseline", output)
 
     def test_unsupported_rate_cannot_support_a_conclusion(self):
@@ -527,16 +543,17 @@ class ReportTests(unittest.TestCase):
             data["variants"][1]["summary"][0]["value"] = supplied
             with self.subTest(unit=unit):
                 output = render(data, "digest")
-                row = re.search(r'<tr><td><strong>Correct case verdicts</strong>.*?</tr>', output, re.S)
+                row = re.search(r'<tr role="row"><th scope="row" role="rowheader"><strong>Correct case verdicts</strong>.*?</tr>', output, re.S)
                 self.assertIsNotNone(row)
-                measured = re.findall(r'<td class="comparison-[^"]+">(.*?)</td>', row.group(), re.S)
-                self.assertEqual([re.search(r'<strong class="numeric">(.*?)</strong>', cell).group(1) for cell in measured],
+                measured = re.findall(r'<td role="cell" class="comparison-[^"]+" data-label="[^"]*">(.*?)</td>', row.group(), re.S)
+                self.assertEqual([re.search(r'<strong class="numeric"[^>]*>(.*?)</strong>', cell).group(1) for cell in measured],
                                  [expected, expected])
                 self.assertIn("Same as baseline", row.group())
                 self.assertEqual(data["variants"][1]["summary"][0]["value"], supplied)
 
-    def test_repeating_rates_display_two_percent_places_and_keep_stored_values(self):
-        for unit, supplied, expected in (("percent", 66.67, "66.67%"), ("fraction", .6667, "0.6667")):
+    def test_repeating_rates_round_to_one_place_and_keep_stored_values(self):
+        for unit, supplied, expected, exact in (("percent", 66.67, "66.7%", "66.6667%"),
+                                                ("fraction", .6667, "0.67", "0.6667")):
             data = copy.deepcopy(self.data)
             data["metrics"][0]["unit"] = unit
             data["metrics"][0]["best_possible"] = 100 if unit == "percent" else 1
@@ -548,10 +565,12 @@ class ReportTests(unittest.TestCase):
                 variant["summary"][0].update(value=supplied, numerator=2, denominator=3)
             with self.subTest(unit=unit):
                 output = render(data, "digest")
-                row = re.search(r'<tr><td><strong>Correct case verdicts</strong>.*?</tr>', output, re.S).group()
-                self.assertEqual(re.findall(r'<td class="comparison-[^"]+"><strong class="numeric">(.*?)</strong>', row),
-                                 [expected, expected])
-                self.assertNotIn("66.6667%", output)
+                row = re.search(r'<tr role="row"><th scope="row" role="rowheader"><strong>Correct case verdicts</strong>.*?</tr>', output, re.S).group()
+                self.assertEqual(re.findall(r'<td role="cell" class="comparison-[^"]+" data-label="[^"]*"><strong class="numeric" '
+                                            r'title="([^"]+)">(.*?)</strong>', row),
+                                 [(exact, expected)] * 2)
+                self.assertIn(f">{expected}<", row)
+                self.assertNotIn(">66.6667%<", output)
                 self.assertEqual([v["summary"][0]["value"] for v in data["variants"]], [supplied, supplied])
 
     def test_dataset_hint_names_the_version(self):

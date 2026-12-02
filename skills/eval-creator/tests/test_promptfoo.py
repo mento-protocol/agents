@@ -287,6 +287,7 @@ class PromptfooTests(unittest.TestCase):
         native, brief = fixture()
         metric = next(m for m in brief["metrics"] if m["unit"] == "percent")
         metric.pop("aggregation", None)
+        brief["conclusion"].pop("failures")  # failures need an outcome metric, which this brief no longer has
         native["config"]["metadata"]["evalCreator"]["brief_sha256"] = "sha256:" + digest(brief)
         report = import_results(native, brief)
         imported = next(m for m in report["metrics"] if m["id"] == metric["id"])

@@ -89,6 +89,26 @@ def paired_evidence(baseline, candidate, metric, complete=False):
     return True
 
 
+def trial_set_issue(baseline, variant, metric=None):
+    """Why two versions cannot be compared on their trials, else None.
+
+    Both versions must be complete, every trial must have completed, and both must hold the same (case, trial)
+    keys: within the metric's cases for a metric, over all results for run totals and cost.
+    """
+    if baseline["status"] != "complete":
+        return "Baseline incomplete"
+    if variant["status"] != "complete":
+        return "Candidate incomplete"
+    if not baseline["results"] or not variant["results"]:
+        return "No completed trials"
+    if any(r["status"] != "completed" for v in (baseline, variant) for r in v["results"]):
+        return "Trials incomplete"
+    rows = (lambda v: scoped_results(v, metric)) if metric else (lambda v: v["results"])
+    if {(r["case_id"], r["trial"]) for r in rows(baseline)} != {(r["case_id"], r["trial"]) for r in rows(variant)}:
+        return "Different trial sets"
+    return None
+
+
 def comparison(data, variant, metric):
     """Return a display state and label; never infer an adoption decision."""
     if variant["id"] == data["baseline_id"]:
@@ -99,17 +119,9 @@ def comparison(data, variant, metric):
         return "neutral", "Comparison not established"
 
     baseline = next(v for v in data["variants"] if v["id"] == data["baseline_id"])
-    if baseline["status"] != "complete":
-        return "neutral", "Baseline incomplete"
-    if variant["status"] != "complete":
-        return "neutral", "Candidate incomplete"
-    if not baseline["results"] or not variant["results"]:
-        return "neutral", "No completed trials"
-    if any(r["status"] != "completed" for v in (baseline, variant) for r in v["results"]):
-        return "neutral", "Trials incomplete"
-    keys = lambda v: {(r["case_id"], r["trial"]) for r in scoped_results(v, metric)}
-    if keys(baseline) != keys(variant):
-        return "neutral", "Different trial sets"
+    issue = trial_set_issue(baseline, variant, metric)
+    if issue:
+        return "neutral", issue
     ident = metric["id"]
     if any(r.get("scores", {}).get(ident) is None
            for v in (baseline, variant) for r in scoped_results(v, metric)):

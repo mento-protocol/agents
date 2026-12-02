@@ -136,6 +136,10 @@ The first screen must answer:
 4. What should improve, and what must not regress?
 5. How many calls are planned, how long may they run, and what will they consume?
 
+The renderer answers 2 to 4 on a planned run: it puts the setup and the rules
+directly after the summary. Supply `purpose`, each version's `changes`,
+`dataset.provenance` and `guardrails`.
+
 Link inspectable cases, including inputs and expected behavior, through the
 framework export or a suitable existing artifact. Explain each candidate's
 relevant change in plain words. Give the page a concrete task
@@ -148,7 +152,8 @@ version, model, effort, and service tier. Explain “trial” beside trial progr
 
 Show one shared time allowance for the whole comparison alongside elapsed time;
 do not repeat it as separate overview and budget limits. Format durations in
-minutes and seconds, such as `3 min 12 sec`, rather than raw second counts.
+minutes and seconds rather than raw second counts. The report page prints
+`3 min 12 s`; the history page prints `3 min 12 sec`.
 For subscription runs, make token use the primary resource measure. Omit dollar
 estimates by default. Show costs when actual API billing or the user's request
 makes them relevant; do not change billing modes to populate a report.
@@ -240,10 +245,22 @@ python3 <skill-dir>/scripts/render_report.py \
   --input <repo-report.json> --output <local-report.html>
 ```
 
-Lead the results title or subtitle with the one or two main findings. Keep the
+Lead the results title with the one or two main findings. The renderer
+writes the subtitle from the run's shape; do not put findings there. Keep the
 original question visible and put a visually highlighted answer directly below
 it. Supply `conclusion.answer` for a short direct answer and use `text` for any
-additional explanation. Existing reports can use `text` alone. Color the answer by its conclusion: green for improvement, red for regression,
+additional explanation. Existing reports can use `text` alone. In `answer`
+and `text`, give each sentence at most one measure, and use a number that a
+tile shows, in the same unit and rounding, such as `1.73M tokens` and
+`3 min 7 s`. Say what each count counts. Say in plain words who accepted
+what, such as "a manual review accepted 1 more solution", not "an audit
+accepts". The report format lists these rules under `conclusion`. Supply `next_steps`
+for every finished run: a few actions the result supports, at most five. Put
+each failed case in `failures` with its kind and cause. Use
+`findings` for other labelled results and `limits` for what the run cannot
+show. Define a harness word where it first appears. Write `title` as the run
+and its main result in about 80 characters; do not start with `Results:` or use
+arm IDs such as `A`. Color the answer by its conclusion: green for improvement, red for regression,
 amber for inconclusive, blue for baseline-only, and gray for incomplete. Keep the
 status label visible so color is not the only signal. State what the evidence
 supports and the main limit; do not infer a winner from execution completion. Use the same briefing so the reader can compare
@@ -271,8 +288,8 @@ cannot settle it. Apply corrections consistently across candidates and retain
 their source evidence. Preserve failures, original grades, and
 frozen aggregation rules when correcting a report. Avoid a single combined score
 that hides a failed guardrail. Put shared counting rules and table-wide notes
-once above the results table. Reserve cell notes for facts specific to that
-metric and version. Report:
+once in `results_note`; the page shows it in the Results methods disclosure.
+Reserve cell notes for facts specific to that metric and version. Report:
 
 - Counts, denominators, coverage, and per-case evidence for each metric.
 - The best possible score beside each metric, based on the planned dataset and

@@ -8,12 +8,39 @@
   },
   "conclusion": {
     "status": "regression",
-    "answer": "No, keep the current /review skill: the candidate misses the renamed-keyword defect, which the stated requirement does not allow.",
-    "text": "Keep the current /review skill in this fictional example. The added check removes one false finding but misses the renamed-keyword defect. It also takes longer and uses more tokens. Missing a known defect breaks the stated requirement."
+    "answer": "No, keep the current /review skill: the candidate missed 1 known defect, the renamed keyword call, and the stated requirement allows no missed defect.",
+    "text": "Keep the current /review skill in this fictional example. The candidate cut false findings from 1 to 0. It missed 1 known defect that the current skill found. Its trials took 31% more time. They used 23% more input tokens. Missing a known defect breaks the stated requirement.",
+    "failures": [
+      {
+        "variant_id": "candidate",
+        "case_id": "plausible-noise",
+        "kind": "fair-failure",
+        "cause": "The candidate dropped the broken keyword call because it could not trace a failure path.",
+        "action": "Keep the case. It tests the stated requirement."
+      },
+      {
+        "variant_id": "baseline",
+        "case_id": "scope-leak",
+        "kind": "fair-failure",
+        "cause": "The current skill reported a valid defect outside the changed code as a finding."
+      }
+    ],
+    "findings": [
+      {
+        "label": "False findings",
+        "text": "The candidate removed the one false finding, on scope-leak. It found no new false findings."
+      }
+    ],
+    "limits": ["One trial per case. Four cases cannot show a rate."],
+    "next_steps": [
+      "Keep the current /review skill.",
+      "Try a narrower rule: require a failure path only for low-confidence findings, then rerun all four cases."
+    ]
   },
   "title": "Requiring a failure path cut false findings but missed a known bug",
   "purpose": "Compare the current /review skill with a candidate that must cite the changed code, trace an affected caller, and describe a triggering input before reporting a defect.",
   "decision": "Should /review require a traced failure path for every finding?",
+  "headline_metric_ids": ["missed", "unsupported"],
   "baseline_id": "baseline",
   "dataset": {
     "name": "Review defects and clean changes",

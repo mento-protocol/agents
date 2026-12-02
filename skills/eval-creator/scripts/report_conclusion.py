@@ -1,0 +1,167 @@
+"""The author's conclusion: the answer box in the summary and the What we learned section."""
+import re
+
+from report_cases import WORDS, case_outcomes, glyph
+from report_html import arm_labels, esc, heading, is_one_arm, ordered_variants
+
+STATUS_LABELS = {
+    "baseline-only": "Baseline only",
+    "improvement": "Improvement",
+    "regression": "Regression",
+    "inconclusive": "Inconclusive",
+    "incomplete": "Incomplete",
+}
+KIND_LABELS = {"case-defect": "Case defect", "fair-failure": "Fair failure"}
+KIND_ORDER = ("case-defect", "fair-failure")
+AUTHOR_NOTE = "The eval author wrote this answer. This page does not compute it."
+TERMS = (
+    ("Case", "One task in the dataset, with its input and its grading rule."),
+    ("Trial", "One attempt at one case. Each version runs its own trials."),
+)
+FAIR_ACTION = "none. The case is fair; keep it."
+REPORTED_NOTE = "Reported checks only: they are not part of the required-check count or the grade."
+NO_ACTION = "none supplied."
+CHECK_TERMS = (
+    ("Required check", re.compile(r"\brequired checks?\b", re.IGNORECASE), "A check that decides pass or fail."),
+    ("Reported check", re.compile(r"\breported checks?\b", re.IGNORECASE),
+     "A check that is recorded only. It never changes pass or fail."),
+)
+CHANGE_TERMS = {
+    "regressed": "The case passed in the baseline and failed in this version.",
+    "fixed": "The case failed in the baseline and passed in this version.",
+}
+KIND_TERMS = {
+    "fair-failure": "The version failed at what the case is built to test. Keep the case.",
+    "case-defect": ("The case or its grading rule is wrong, so the failure says nothing about the version. "
+                    "Repair the case before you compare versions."),
+}
+
+
+def next_line(conclusion):
+    """The first next step, or a visible note that the author gave none; links to the full list when there are more."""
+    steps = conclusion.get("next_steps") or []
+    first = esc(steps[0]) if steps else '<span class="unknown">No next step supplied.</span>'
+    more = f' <a href="#next-steps">All {len(steps)} next steps</a>' if len(steps) >= 2 else ""
+    return f'<p class="verdict-next"><span class="verdict-key">Next</span> {first}{more}</p>'
+
+
+def answer_box(data):
+    """The answer, its status word and the next step; empty until a conclusion exists."""
+    conclusion = data.get("conclusion")
+    if not conclusion:
+        return ""
+    status = conclusion["status"]
+    return (f'<div class="answer answer-{esc(status)}">'
+            f'<p class="answer-head"><span class="label">Answer</span>'
+            f'<span class="answer-status">{esc(STATUS_LABELS[status])}</span></p>'
+            f'<p class="answer-text">{esc(conclusion.get("answer", conclusion["text"]))}</p>'
+            f'{next_line(conclusion)}'
+            f'<p class="answer-note">{AUTHOR_NOTE}</p></div>')
+
+
+def lead(conclusion):
+    """The explanation, only when it differs from the answer shown in the summary."""
+    if "answer" not in conclusion or conclusion["text"] == conclusion["answer"]:
+        return ""
+    return f'<p class="conclusion-lead">{esc(conclusion["text"])}</p>'
+
+
+def ordered_failures(data):
+    """Case defects first, then fair failures; within a kind, dataset order, then version order."""
+    cases = {c["id"]: i for i, c in enumerate(data["dataset"]["cases"])}
+    arms = {v["id"]: i for i, v in enumerate(ordered_variants(data))}
+    sole = data["variants"][0]["id"]
+    return sorted(data["conclusion"].get("failures", []),
+                  key=lambda f: (KIND_ORDER.index(f["kind"]), cases[f["case_id"]],
+                                 arms[f.get("variant_id", sole)]))
+
+
+def action_line(failure):
+    """Every failure has an Action line: the author's action, else a constant line marked as the page's own words."""
+    if "action" in failure:
+        text, cls = esc(failure["action"]), "failure-action"
+    else:
+        text = FAIR_ACTION if failure["kind"] == "fair-failure" else NO_ACTION
+        cls = "failure-action failure-action-default"
+    return f'<p class="{cls}"><span class="failure-action-label">Action:</span> {text}</p>'
+
+
+def failure_item(data, failure, outcomes):
+    """One shape for every failure: the head (version, case, mark), the title line, the cause, the action."""
+    titles = {c["id"]: c["title"] for c in data["dataset"]["cases"]}
+    labels = arm_labels(data)
+    case_id = failure["case_id"]
+    variant_id = failure.get("variant_id", data["variants"][0]["id"])
+    outcome = outcomes.get((variant_id, case_id)) or {}
+    # A candidate failure that passed in the baseline reads as Regressed; the review still shows in the action.
+    shown = "regressed" if outcome.get("shown") == "regressed" else failure["kind"]
+    word = WORDS[shown] if shown == "regressed" else KIND_LABELS[shown]
+    variant = "" if is_one_arm(data) else f'<span class="failure-variant">{esc(labels[variant_id])}</span>'
+    return (f'<li class="failure"><p class="failure-head">{variant}'
+            f'<a class="case-ref" href="#case-{esc(case_id)}">{esc(case_id)}</a>'
+            f'<span class="outcome outcome-{shown}">{glyph(shown)}{word}</span></p>'
+            f'<p class="failure-title">{esc(titles[case_id])}</p>'
+            f'<p class="failure-cause">{esc(failure["cause"])}</p>{action_line(failure)}</li>')
+
+
+def row(label, body, ident=""):
+    id_attr = f' id="{ident}"' if ident else ""
+    return f'<div class="conclusion-row"{id_attr}><dt>{label}</dt><dd>{body}</dd></div>'
+
+
+def rows(data):
+    """Labelled rows in a fixed order: Failures, the author's findings, Limits, Next steps (two or more)."""
+    conclusion = data["conclusion"]
+    found = []
+    failures = ordered_failures(data)
+    if failures:
+        outcomes = case_outcomes(data)
+        items = "".join(failure_item(data, f, outcomes) for f in failures)
+        found.append(row("Failures", f'<ul class="failure-list">{items}</ul>', "failures"))
+    for finding in conclusion.get("findings", []):
+        # A constant note, so a reported-check count never reads as the required-check count beside it.
+        note = f'<p class="finding-note">{REPORTED_NOTE}</p>' if CHECK_TERMS[1][1].search(finding["label"]) else ""
+        found.append(row(esc(finding["label"]), f'<p>{esc(finding["text"])}</p>{note}'))
+    if conclusion.get("limits"):
+        items = "".join(f"<li>{esc(v)}</li>" for v in conclusion["limits"])
+        found.append(row("Limits", f'<ul class="plain-list">{items}</ul>', "limits"))
+    steps = conclusion.get("next_steps") or []
+    if len(steps) >= 2:
+        items = "".join(f"<li>{esc(v)}</li>" for v in steps)
+        found.append(row("Next steps", f'<ol class="next-list">{items}</ol>', "next-steps"))
+    return found
+
+
+def page_text(data):
+    """The author's words that the page shows about metrics and findings, for the check terms."""
+    parts = [f'{m["label"]} {m["definition"]}' for m in data["metrics"]]
+    parts += [f'{f["label"]} {f["text"]}' for f in data["conclusion"].get("findings", [])]
+    return " ".join(parts)
+
+
+def terms(data):
+    """Define the harness words once: case and trial always; each other word only when the page shows it."""
+    kinds = {f["kind"] for f in data["conclusion"].get("failures", [])}
+    text = page_text(data)
+    shown = {o["shown"] for o in case_outcomes(data).values()}
+    entries = list(TERMS) + [(term, meaning) for term, pattern, meaning in CHECK_TERMS if pattern.search(text)]
+    entries += [(KIND_LABELS[k], KIND_TERMS[k]) for k in KIND_ORDER if k in kinds]
+    entries += [(WORDS[k], meaning) for k, meaning in CHANGE_TERMS.items() if k in shown]
+    body = "".join(f"<dt>{term}</dt><dd>{text}</dd>" for term, text in entries)
+    return f'<details class="terms"><summary>Terms used in this report</summary><dl>{body}</dl></details>'
+
+
+def has_conclusion_section(data):
+    conclusion = data.get("conclusion")
+    return bool(conclusion) and bool(lead(conclusion) or rows(data))
+
+
+def conclusion_section(data):
+    """What we learned: the explanation and labelled rows. Empty when the answer box already says everything."""
+    if not has_conclusion_section(data):
+        return ""
+    found = rows(data)
+    listing = f'<dl class="conclusion-rows">{"".join(found)}</dl>' if found else ""
+    return (f'<section id="conclusion" aria-labelledby="conclusion-title">'
+            f'{heading("What we learned", ident="conclusion-title")}'
+            f'{lead(data["conclusion"])}{listing}{terms(data)}</section>')

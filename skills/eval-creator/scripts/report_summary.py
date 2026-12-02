@@ -1,0 +1,377 @@
+"""The top of the report: header subtitle, verdict strip with tiles and run line, and the What ran section."""
+import re
+
+from report_comparison import comparison
+from report_conclusion import answer_box
+from report_cost import cost_tile
+from report_format import check_note, display_label, format_duration, per_trial_text, rate_value, row_step, value_html
+from report_html import arm_label, display, esc, heading, is_one_arm, list_html, ordered_variants, pill, revision
+
+MAX_TILES = 5
+# Default headline numbers on a comparison: 3, so the cost and repair tiles still fit in MAX_TILES.
+MAX_AUTO_TILES = 3
+MAX_LINKED_IDS = 6
+MAX_ARM_ID = 3
+ALERTS = {
+    "running": "This run is still going. Values cover completed trials only.",
+    "incomplete": "This run stopped before every trial finished. Values cover completed trials only.",
+    "failed": "This run failed. Values cover completed trials only.",
+    "planned": "No trial has run yet.",
+}
+
+
+def unit_of(metric):
+    return str(metric.get("unit", "")).strip().lower()
+
+
+def cases_text(count):
+    return f'{count} test case{"" if count == 1 else "s"}'
+
+
+ARM_VERBS = ("solved", "solves", "scored", "scores", "passed", "passes", "failed", "fails", "completed",
+             "completes", "beat", "beats", "missed", "misses", "found", "finds")
+
+
+def names_an_arm(data, title):
+    """True when a one-arm title uses the arm's short ID as a name.
+
+    That is `Results: A ...`, or the ID followed by an arm verb, as in `A solved 14 of 16`. The article in
+    `A faster prompt`, the `A/B` in `A/B test` and a comparison page never count.
+    """
+    if not is_one_arm(data):
+        return False
+    ident = data["variants"][0]["id"]
+    if len(ident) > MAX_ARM_ID:
+        return False
+    name = rf"(?<![\w/]){re.escape(ident)}(?![\w/])"
+    verbs = "|".join(ARM_VERBS)
+    return bool(re.match(rf"\s*Results:\s*{name}", title) or re.search(rf"{name}\s+(?:{verbs})\b", title))
+
+
+def sentence_start(text):
+    return text[:1].upper() + text[1:]
+
+
+def heading_title(data):
+    """The page heading as plain text: the supplied title, or a run title when a one-arm title names the arm.
+
+    The fallback reads as a sentence and uses only saved numbers: the first headline metric's counts and the
+    author's case defects. A one-word past-tense metric such as `Solved` becomes the verb.
+    """
+    title = data["title"]
+    if not names_an_arm(data, title):
+        return title
+    base = data["variants"][0]
+    name = sentence_start(arm_label(data, base))
+    metrics = headline_metrics(data)
+    row = summary_row(base, metrics[0]) if metrics else {}
+    if has_counts(row):
+        label = display_label(metrics[0])
+        counts = f'{row["numerator"]:,} of {row["denominator"]:,}'
+        if is_trial_rate(metrics[0]):
+            counts += " graded trials"
+        verb = re.fullmatch(r"[A-Za-z]+ed", label)
+        result = f"{name} {label.lower()} {counts}" if verb else f"{name}: {label} in {counts}"
+    else:
+        result = f"{name}: baseline run"
+    failures = (data.get("conclusion") or {}).get("failures") or []
+    defects = len({f["case_id"] for f in failures if f["kind"] == "case-defect"})
+    repair = f'; {defects} case{" needs" if defects == 1 else "s need"} repair' if defects else ""
+    return result + repair
+
+
+def subtitle(data):
+    """One sentence that names the run's shape: a baseline run or a comparison."""
+    variants = ordered_variants(data)
+    base, others = esc(arm_label(data, variants[0])), [esc(arm_label(data, v)) for v in variants[1:]]
+    count = cases_text(len(data["dataset"]["cases"]))
+    if not others:
+        return f"Baseline run of {base} on {count}."
+    if len(others) == 1:
+        named = others[0]
+    elif len(others) == 2:
+        named = f"{others[0]} and {others[1]}"
+    elif len(others) == 3:
+        named = f"{others[0]}, {others[1]}, and {others[2]}"
+    else:
+        named = f"{len(others)} candidates"
+    return f"{base} compared with {named} on {count}."
+
+
+def change_size(data, variant, metric):
+    """How far a version's summary moved from the baseline's, from 0 to 1, so metrics of any unit rank together."""
+    base = summary_row(next(v for v in data["variants"] if v["id"] == data["baseline_id"]), metric)
+    row = summary_row(variant, metric)
+    before, after = base["value"], row["value"]
+    if has_counts(base) and has_counts(row):
+        before, after = base["numerator"] / base["denominator"], row["numerator"] / row["denominator"]
+    largest = max(abs(before), abs(after))
+    return abs(after - before) / largest if largest else 0
+
+
+def changed_metrics(data):
+    """Metrics that a candidate measurably moved against the baseline: (worse, better), each largest change first.
+
+    Only a Better or Worse comparison counts. An unknown, partial or not comparable difference never counts.
+    A metric that is worse for any candidate counts as worse.
+    """
+    found = {"worse": [], "better": []}
+    for index, metric in enumerate(data["metrics"]):
+        sizes = {"worse": [], "better": []}
+        for variant in ordered_variants(data)[1:]:
+            state, _ = comparison(data, variant, metric)
+            if state in sizes:
+                sizes[state].append(change_size(data, variant, metric))
+        state = "worse" if sizes["worse"] else "better" if sizes["better"] else None
+        if state:
+            found[state].append((-max(sizes[state]), index, metric))
+    return tuple([m for _, _, m in sorted(found[key], key=lambda item: item[:2])] for key in ("worse", "better"))
+
+
+def deciding_metrics(data):
+    """A comparison's default headline: the largest regression, the largest improvement, then the other changes.
+
+    The primary (first) metric leads when it changed. Empty when no metric changed.
+    """
+    worse, better = changed_metrics(data)
+    order = worse[:1] + better[:1] + worse[1:] + better[1:]
+    primary = data["metrics"][0]
+    if primary in order:
+        order = [primary] + [m for m in order if m is not primary]
+    return order[:MAX_AUTO_TILES]
+
+
+def headline_metrics(data):
+    """The supplied headline metrics; else, on a comparison, the metrics that changed against the baseline;
+    else the first metric, the first tokens metric and the first seconds metric."""
+    by_id = {m["id"]: m for m in data["metrics"]}
+    if "headline_metric_ids" in data:
+        return [by_id[i] for i in data["headline_metric_ids"]]
+    if not is_one_arm(data):
+        deciding = deciding_metrics(data)
+        if deciding:
+            return deciding
+    picks = []
+    candidates = (data["metrics"][:1],
+                  [m for m in data["metrics"] if unit_of(m) == "tokens"][:1],
+                  [m for m in data["metrics"] if unit_of(m) == "seconds"][:1])
+    for found in candidates:
+        if found and found[0] not in picks:
+            picks.append(found[0])
+    return picks
+
+
+def summary_row(variant, metric):
+    return next((r for r in variant["summary"] if r["metric_id"] == metric["id"]), {})
+
+
+def has_counts(row):
+    return row.get("numerator") is not None and row.get("denominator")
+
+
+def is_known(row):
+    return row.get("value") is not None or bool(has_counts(row))
+
+
+def rate_text(metric, row):
+    rate = row["numerator"] / row["denominator"]
+    if unit_of(metric) == "fraction":
+        return value_html("fraction", rate)
+    return value_html("percent", rate * 100)
+
+
+def tile_value(metric, row, step=0):
+    if not is_known(row):
+        return display(None)
+    if has_counts(row):
+        return f'{display(row["numerator"])}/{display(row["denominator"])}'
+    return value_html(metric["unit"], row["value"], step=step)
+
+
+def is_trial_rate(metric):
+    """True when the counts are graded trials: a binary mean. Other rates count something else, such as defects."""
+    return metric.get("aggregation") == "binary_mean"
+
+
+def tile_sub(metric, row):
+    if not is_known(row):
+        return ""
+    if has_counts(row):
+        return f"{rate_text(metric, row)}" + (" of graded trials" if is_trial_rate(metric) else "")
+    if per_trial_text(metric):
+        return per_trial_text(metric)
+    if unit_of(metric) != "seconds" and row.get("denominator") is not None:
+        return f'over {display(row["denominator"])} trials'
+    return ""
+
+
+def metric_tile(data, metric):
+    variants = ordered_variants(data)
+    rows = [summary_row(v, metric) for v in variants]
+    if not any(is_known(row) for row in rows):
+        return ""
+    label = f'<dt>{esc(display_label(metric))}</dt>'
+    note = f'<dd class="tile-note">{check_note(metric)}</dd>' if check_note(metric) else ""
+    if is_one_arm(data):
+        sub = tile_sub(metric, rows[0])
+        sub_html = f'<dd class="tile-sub">{sub}</dd>' if sub else ""
+        return (f'<div class="tile">{label}<dd class="tile-value numeric">{tile_value(metric, rows[0])}</dd>'
+                f'{sub_html}{note}</div>')
+    # The same tie-break as the Results table: rounding never shows two different values as one text.
+    step = row_step(metric["unit"], [rate_value(metric, r) for r in rows])
+    items = [f'<li><span class="tile-arm">{esc(arm_label(data, variants[0]))}</span> '
+             f'<strong class="numeric">{tile_value(metric, rows[0], step)}</strong></li>']
+    for variant, row in zip(variants[1:], rows[1:]):
+        state, text = comparison(data, variant, metric)
+        items.append(f'<li class="comparison-{esc(state)}"><span class="tile-arm">{esc(arm_label(data, variant))}</span> '
+                     f'<strong class="numeric">{tile_value(metric, row, step)}</strong> '
+                     f'<span class="comparison-label">{esc(text)}</span></li>')
+    return (f'<div class="tile tile-compare">{label}<dd><ul class="tile-arms">{"".join(items)}</ul></dd>'
+            f'{shared_sub(metric, rows)}{note}</div>')
+
+
+def shared_sub(metric, rows):
+    """The trial count under a comparison tile, when every version has the same one; a rate stays per version."""
+    if any(not is_known(row) or has_counts(row) for row in rows):
+        return ""
+    subs = {tile_sub(metric, row) for row in rows}
+    sub = subs.pop() if len(subs) == 1 else ""
+    return f'<dd class="tile-sub">{sub} each</dd>' if sub.startswith("over ") else ""
+
+
+def repair_tile(data):
+    """Cases the author marked as defects in the case itself; only when there is at least one.
+
+    A zero tile would take a headline place to say nothing; the Test cases groups already show the count. The
+    sub-line also names the fit count, so an answer that says "15 of 16 cases fit" matches a number in the strip.
+    """
+    failures = (data.get("conclusion") or {}).get("failures") or []
+    defects = {f["case_id"] for f in failures if f["kind"] == "case-defect"}
+    cases = data["dataset"]["cases"]
+    ids = [c["id"] for c in cases if c["id"] in defects]
+    if not ids:
+        return ""
+    links = ", ".join(f'<a href="#case-{esc(i)}">{esc(i)}</a>' for i in ids[:MAX_LINKED_IDS])
+    if len(ids) > MAX_LINKED_IDS:
+        links += f" and {len(ids) - MAX_LINKED_IDS} more"
+    fit = len(cases) - len(ids)
+    return (f'<div class="tile"><dt>Cases that need repair</dt><dd class="tile-value numeric">{len(ids)}</dd>'
+            f'<dd class="tile-sub">{fit} of {len(cases)} cases fit · {links}</dd></div>')
+
+
+TIME_AND_TOKEN_UNITS = {"tokens", "token", "seconds", "second", "sec", "s"}
+
+
+def tiles(data):
+    """Headline metric tiles, then a cost tile on a comparison without a time or token headline, then repairs."""
+    metrics = headline_metrics(data)
+    found = [t for t in (metric_tile(data, m) for m in metrics) if t]
+    has_cost = any(unit_of(m) in TIME_AND_TOKEN_UNITS for m in metrics)
+    extra = [t for t in ("" if is_one_arm(data) or has_cost else cost_tile(data), repair_tile(data)) if t]
+    found = found[:MAX_TILES - len(extra)] + extra
+    return f'<dl class="verdict-tiles">{"".join(found)}</dl>' if found else ""
+
+
+def article(spoken_number):
+    """'an' before numbers read with a leading vowel sound: 8, 11, 18, 80 to 89, 800 and so on."""
+    return "an" if re.match(r"8|1[18](\D|$)", spoken_number) else "a"
+
+
+def time_text(run, budget):
+    elapsed, limit = run.get("elapsed_seconds"), budget.get("max_seconds")
+    limit_text = ""
+    if limit is not None:
+        limit_text = f" of {article(format_duration(limit))} {format_duration(limit)} limit"
+    if elapsed is None:
+        return f'Wall-clock time {display(None)}{limit_text}'
+    return f"{format_duration(elapsed)} wall clock{limit_text} (includes setup and grading)"
+
+
+def run_line(data):
+    """Run progress in one line; stage, budget and plan sit behind the disclosure."""
+    run, budget = data["run"], data["budget"]
+    status = run["status"]
+    done = sum(v["completed"] for v in data["variants"])
+    planned = sum(v["planned"] for v in data["variants"])
+    across = "" if is_one_arm(data) else f" across {len(data['variants'])} versions"
+    alert = ALERTS.get(status)
+    alert_html = f'<span class="run-alert-text">{esc(alert)}</span>' if alert else ""
+    return (f'<details class="run-line run-{esc(status)}{" run-alert" if alert else ""}">'
+            f'<summary>{alert_html}{pill(status)}'
+            f'<span>{done} of {planned} trials completed{across}</span>'
+            f'<span class="run-sep" aria-hidden="true">·</span><span>{time_text(run, budget)}</span>'
+            '<span class="run-more">Run details</span></summary>'
+            f'<div class="run-detail"><dl><dt>Stage</dt><dd>{esc(run["phase"])}</dd>'
+            f'<dt>Budget</dt><dd>{esc(budget["status"])}</dd>'
+            f'<dt>Model call limit</dt><dd class="numeric">{display(budget.get("max_calls"))}</dd>'
+            f'<dt>Plan</dt><dd>{esc(budget["note"])}</dd></dl></div></details>')
+
+
+def summary_section(data, outcome_strip=""):
+    """The verdict strip: question, headline tiles, answer and next step, outcome strip, run line."""
+    line = run_line(data)
+    complete = data["run"]["status"] == "complete"
+    question = (f'<p class="verdict-question"><span class="verdict-key">Question</span> '
+                f'{esc(data["decision"])}</p>')
+    return ('<section id="summary" aria-labelledby="summary-title">'
+            '<h2 id="summary-title" class="visually-hidden">Summary</h2><div class="verdict">'
+            + ("" if complete else line) + question + tiles(data) + answer_box(data) + outcome_strip
+            + (line if complete else "") + '</div></section>')
+
+
+def variant_card(data, variant):
+    role = "Baseline" if variant["id"] == data["baseline_id"] else "Candidate"
+    done, planned = variant["completed"], variant["planned"]
+    state = "" if variant["status"] == "complete" else " " + pill(variant["status"])
+    bar = ""
+    if done < planned:
+        bar = f'<div class="bar" aria-hidden="true"><span style="width:{100 * done / planned:.2f}%"></span></div>'
+    return (f'<article class="panel"><h3>{esc(arm_label(data, variant))} <span class="role">{role}</span></h3>'
+            f'<p class="revision">{revision(variant)}</p>'
+            f'<p class="hint">Runtime: {esc(variant.get("runtime") or "Unknown")}</p>'
+            f'{list_html(variant["changes"], "changes")}'
+            f'<p class="progress-label">{done} of {planned} trials completed{state}</p>{bar}</article>')
+
+
+def dataset_panel(data):
+    dataset = data["dataset"]
+    return (f'<div class="panel"><h3>{cases_text(len(dataset["cases"]))} · {esc(dataset["name"])}</h3>'
+            f'<p class="small">{esc(dataset["provenance"])}</p>'
+            f'<p class="hint">Dataset version: {esc(dataset["version"])}</p></div>')
+
+
+def is_briefing(data):
+    """A planned run: no trial has run, so the page is a briefing before execution."""
+    return data["run"]["status"] == "planned"
+
+
+def setup_title(data):
+    """'Versions compared' for a comparison; 'What ran' for one arm, or 'What will run' before any trial."""
+    if not is_one_arm(data):
+        return "Versions compared"
+    return "What will run" if is_briefing(data) else "What ran"
+
+
+def guardrails_block(data):
+    """The eval's rules as an open list. Only a briefing shows them here; a run that has started keeps them
+    in the Results methods disclosure, so the page lists them once."""
+    rules = data.get("guardrails") or []
+    if not is_briefing(data) or not rules:
+        return ""
+    return f'<div class="panel setup-rules"><h3>Rules this eval follows</h3>{list_html(rules, "guardrails")}</div>'
+
+
+def setup_section(data):
+    """What ran: the purpose, each version and the dataset, each stated once; a briefing adds the rules."""
+    purpose = f'<p class="setup-purpose">{esc(data["purpose"])}</p>'
+    title, rules = setup_title(data), guardrails_block(data)
+    if is_one_arm(data):
+        variant = data["variants"][0]
+        card = (f'<div class="panel"><h3>{esc(arm_label(data, variant))}</h3><p class="revision">{revision(variant)}</p>'
+                f'<p class="hint">Runtime: {esc(variant.get("runtime") or "Unknown")}</p>'
+                f'{list_html(variant["changes"], "changes")}</div>')
+        return (f'<section id="setup">{heading(title)}{purpose}'
+                f'<div class="setup-grid">{card}{dataset_panel(data)}</div>{rules}</section>')
+    cards = "".join(variant_card(data, v) for v in ordered_variants(data))
+    return (f'<section id="setup">{heading(title)}{purpose}'
+            f'<div class="setup-grid"><div class="variant-grid">{cards}</div>{dataset_panel(data)}</div>{rules}</section>')

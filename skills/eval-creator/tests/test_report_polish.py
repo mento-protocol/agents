@@ -1,0 +1,173 @@
+"""Polish of the report page: home folder paths, the page end, labelled times and the CSS floors."""
+import json
+from pathlib import Path
+import re
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from render_report import render
+from report_html import collapse_home, esc
+from report_script import REPORT_SCRIPT, content_security_policy
+
+# Built from parts so that no file in the repository holds a literal home folder path.
+MAC_HOME = "/" + "Users" + "/example-user"
+LINUX_HOME = "/" + "home" + "/example-user"
+CSS = (ROOT / "assets" / "report.css").read_text(encoding="utf-8")
+
+
+def demo():
+    return json.loads((ROOT / "examples" / "review-demo.json").read_text(encoding="utf-8"))
+
+
+def one_arm(data):
+    data["variants"] = [v for v in data["variants"] if v["id"] == data["baseline_id"]]
+    data["conclusion"] = {"status": "baseline-only", "text": "Fictional baseline answer."}
+    return data
+
+
+class HomePathTests(unittest.TestCase):
+    def test_home_folders_collapse_and_urls_stay(self):
+        markup, count = collapse_home(f"bin {MAC_HOME}/tools/agent and &quot;{LINUX_HOME}/out/run-1&quot;")
+        self.assertEqual(markup, "bin ~/tools/agent and &quot;~/out/run-1&quot;")
+        self.assertEqual(count, 2)
+        url = "https://example.com" + MAC_HOME + "/x"
+        self.assertEqual(collapse_home(url), (url, 0))
+        self.assertEqual(collapse_home("C:/data/run"), ("C:/data/run", 0))
+
+    def test_page_shows_no_home_folder_and_says_why(self):
+        data = demo()
+        data["variants"][0]["revision"] = f"Fictional build at {MAC_HOME}/bin/agent"
+        data["source"] = {"plan_file": f"{LINUX_HOME}/plans/plan.json"}
+        output = render(data, "digest")
+        self.assertNotIn(MAC_HOME, output)
+        self.assertNotIn(LINUX_HOME, output)
+        self.assertIn("Fictional build at ~/bin/agent", output)
+        self.assertIn("~/plans/plan.json", output)
+        self.assertIn("Paths in a home folder show as ~.", output)
+
+    def test_end_of_path_file_urls_and_names_with_ampersand_collapse(self):
+        alice, bob = "/" + "Users" + "/alice", "/" + "home" + "/bob"
+        text = esc(f"cwd was {alice} and log at file://{alice}/x.log, ({bob}). {alice}&co/x and {bob}.")
+        self.assertEqual(collapse_home(text), ("cwd was ~ and log at ~/x.log, (~). ~/x and ~.", 5))
+        for kept in (f"x{alice}/y", f"https://example.com{bob}/y", f"~{alice}"):
+            self.assertEqual(collapse_home(kept), (kept, 0))
+
+    def test_links_keep_their_target_and_text_collapses(self):
+        alice = "/" + "Users" + "/alice"
+        url = f"https://example.com/blob?path={alice}/repo/f#{alice}/g"
+        markup = f'<a href="{esc(url)}" title="{alice}/r">{alice}/r</a><script>{alice}/s</script>'
+        self.assertEqual(collapse_home(markup),
+                         (f'<a href="{esc(url)}" title="~/r">~/r</a><script>{alice}/s</script>', 2))
+        data = demo()
+        data["variants"][0]["revision_url"] = url
+        output = render(data, "digest")
+        self.assertIn(f'href="{esc(url)}"', output)
+        self.assertNotIn("Paths in a home folder show as ~.", output)
+
+    def test_title_only_path_collapses_and_the_footer_says_so(self):
+        data = demo()
+        data["title"] = "Run of " + "/" + "Users" + "/bob/bin/agent"
+        output = render(data, "digest")
+        self.assertNotIn("/" + "Users" + "/bob", output)
+        self.assertIn("<h1>Run of ~/bin/agent", output)
+        self.assertIn("Paths in a home folder show as ~.", output)
+
+    def test_page_without_home_paths_has_no_note_and_keeps_the_script(self):
+        output = render(demo(), "digest")
+        self.assertNotIn("show as ~", output)
+        self.assertIn(f"<script>{REPORT_SCRIPT}</script>", output)
+        self.assertIn(content_security_policy(), output)
+
+
+class PageEndTests(unittest.TestCase):
+    def test_page_ends_with_a_way_back(self):
+        output = render(demo(), "digest")
+        end = output[output.index('<nav class="page-end"'):output.index("<footer>")]
+        self.assertIn('<a href="#summary">Back to the summary</a>', end)
+        self.assertLess(output.index('<section id="evidence">'), output.index('<nav class="page-end"'))
+
+    def test_next_steps_link_only_with_a_list(self):
+        data = demo()
+        data.setdefault("conclusion", {"status": "inconclusive", "text": "Fictional."})
+        data["conclusion"]["next_steps"] = ["Fictional step one.", "Fictional step two."]
+        self.assertIn('<a href="#next-steps">Read the next steps</a>', render(data, "digest"))
+        data["conclusion"]["next_steps"] = ["Fictional step one."]
+        self.assertNotIn("Read the next steps", render(data, "digest"))
+
+
+class LabelTests(unittest.TestCase):
+    def test_both_times_carry_their_basis(self):
+        output = render(one_arm(demo()), "digest")
+        self.assertIn("wall clock", output)
+        self.assertIn('data-resource="seconds"><dt>Summed trial time</dt>', output)
+        self.assertNotIn("Recorded time", output)
+
+    def test_author_note_is_active_voice(self):
+        output = render(one_arm(demo()), "digest")
+        self.assertIn("The eval author wrote this answer. This page does not compute it.", output)
+        self.assertNotIn("Written by", output)
+
+    def test_no_eyebrow_or_section_numbers(self):
+        output = render(demo(), "digest")
+        self.assertNotIn("eyebrow", output)
+        self.assertIsNone(re.search(r">0[1-9] / ", output))
+
+
+class CssFloorTests(unittest.TestCase):
+    def test_no_text_under_12_px(self):
+        sizes = [int(v) for v in re.findall(r"font-size:\s*(\d+)px", CSS)]
+        sizes += [int(v) for v in re.findall(r"font:\s*(?:\d+\s+)?(\d+)px/", CSS)]
+        self.assertTrue(sizes)
+        self.assertGreaterEqual(min(sizes), 12)
+
+    def test_skip_link_reduced_motion_and_one_print_block(self):
+        self.assertIn(".skip-link:focus", CSS)
+        self.assertIn("@media (prefers-reduced-motion: reduce)", CSS)
+        self.assertEqual(CSS.count("@media print"), 1)
+
+    def test_no_wide_side_stripe(self):
+        for width in re.findall(r"border-(?:left|right):\s*(\d+)px", CSS):
+            self.assertLessEqual(int(width), 1)
+
+    def rule(self, selector):
+        match = re.search(rf"(?m)^{re.escape(selector)} \{{([^}}]*)\}}", CSS)
+        self.assertIsNotNone(match, selector)
+        return match.group(1)
+
+    def test_every_summary_shares_one_drawn_marker(self):
+        """The native marker hides everywhere, one drawn triangle replaces it and turns when open; no text cue."""
+        self.assertIn("list-style: none", self.rule("summary"))
+        self.assertIn("display: none", self.rule("summary::-webkit-details-marker"))
+        marker = self.rule("summary::before")
+        self.assertIn('content: ""', marker)
+        self.assertIn("border-width: 5px 0 5px 7px", marker)
+        self.assertIn("rotate(90deg)", self.rule("details[open] > summary::before"))
+        self.assertEqual(CSS.count("::-webkit-details-marker"), 1)
+        self.assertNotIn(".run-more::after", CSS)
+        self.assertNotIn("(open)", CSS)
+        motion = CSS[CSS.index("@media (prefers-reduced-motion: no-preference)"):]
+        self.assertIn("transition: transform", motion[:motion.index("}\n}")])
+
+    def test_tile_difference_labels_stay_on_one_line(self):
+        """'Worse vs baseline' and 'Worse · 23% more' never leave a word alone on the next line."""
+        labels = self.rule(".tile-arms .comparison-label,\n.tile-arms .delta")
+        self.assertIn("white-space: nowrap", labels)
+        self.assertIn("display: inline-block", labels)
+        self.assertIn("display: block", self.rule(".tile-arm"))
+
+    def test_phone_puts_the_answer_after_the_question(self):
+        """Below 700 px the answer and its Next line move up; an unfinished-run line stays first."""
+        phone = CSS[CSS.index("@media (max-width: 700px)"):]
+        self.assertIn(".verdict > .run-line:first-child {\n    order: -3;", phone)
+        self.assertIn(".verdict > .verdict-question {\n    order: -2;", phone)
+        self.assertIn(".verdict > .answer {\n    order: -1;", phone)
+        self.assertIn(".demo-more {\n    display: none;", phone)
+        self.assertNotIn(".answer {\n  order", CSS[:CSS.index("@media (max-width: 700px)")])
+        output = render(demo(), "digest")
+        self.assertIn('<span class="demo-more">All cases, revisions, scores and usage below are fictional.', output)
+
+
+if __name__ == "__main__":
+    unittest.main()
