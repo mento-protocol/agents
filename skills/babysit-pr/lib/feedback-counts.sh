@@ -162,7 +162,7 @@ latest_issue_comment_id() {
 new_issue_feedback_count() {
 	local PR=$1
 	local LAST=$2
-	issue_comments_json "$PR" | jq --slurp --arg me "$ME" --argjson last "$LAST" -r "$PASSISH_JQ$CODEX_REVIEW_SUMMARY_JQ$CODEX_LIMIT_NOTICE_JQ$CODEX_REVIEW_ISSUE_NOTICE_JQ$CLAUDE_REVIEW_PASS_JQ"'
+	issue_comments_json "$PR" | jq --slurp --arg me "$ME" --argjson last "$LAST" -r "$PASSISH_JQ$CODEX_REVIEW_SUMMARY_JQ$CODEX_LIMIT_NOTICE_JQ$CODEX_REVIEW_ISSUE_NOTICE_JQ$CLAUDE_REVIEW_PASS_JQ$CLAUDE_REVIEW_ERROR_JQ"'
     # A command echo is the whole body: the trigger, optional surrounding
     # whitespace, and any trailing punctuation. `\A`/`\z` anchor the whole
     # string under every Oniguruma syntax, so a body that merely contains the
@@ -183,11 +183,13 @@ new_issue_feedback_count() {
         and ((.body // "") | startswith("<!-- vercel-preview-journal:v2 -->"))
         and ((.body // "") | test("No reviewer action is required"; "i"))
       );
-    (add // [])
+    (add // []) as $all
+    | $all
     | map(select(
         .id > $last
         and .user.login != $me
         and ((. | non_actionable_automation_comment) | not)
+        and ((. | superseded_claude_error($all)) | not)
         and (((.body // "") | passish) | not)
         and (((.body // "") | command_only) | not)
         and (((.body // "") | codex_task_environment_notice) | not)

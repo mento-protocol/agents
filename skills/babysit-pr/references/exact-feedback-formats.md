@@ -18,6 +18,17 @@ The predicates recognize complete informational bodies, not review outcomes:
   writes the same body in both cases. Any other author keeps it actionable. A
   checklist, a heading, analysis prose or a roll-up keeps it actionable. The repository's review prompt asks for that line on a clean review only;
   a repository whose prompt does not ask for it keeps every summary actionable.
+- A claude-code-action failure notice has a fixed shape too: the header
+  `**Claude encountered an error**` (when the action has timing, the header reads
+  `**Claude encountered an error after <time>**`), one space, then
+  `—— [View job](<run URL>)`, a `---` rule,
+  and the sentence `I'll analyze this and get back to you.` It is informational
+  only when it comes from exactly `github-actions[bot]` or exactly `claude[bot]`,
+  has that whole body, and a clean pass (the bullet above) from the same full run
+  URL, repository and run ID, is posted after it. The action retries inside one run, so a first
+  attempt can fail and a later attempt in the same run can pass. Any other error
+  text, author or run URL stays actionable, and so does a notice that no later
+  clean pass from its run supersedes.
 
 Unknown versions, malformed markers, extra prose and mixed findings remain
 feedback. `tests/exact-feedback-formats_test.py` exercises the captured Codex
