@@ -5,8 +5,8 @@ from report_cases import case_outcomes
 from report_comparison import comparison
 from report_conclusion import answer_box
 from report_cost import cost_tile
-from report_format import (check_note, display_label, format_duration, is_binary_rate, per_trial_text, rate_value,
-                           row_step, value_html)
+from report_format import (check_note, counts_trials, display_label, format_duration, is_binary_rate, per_trial_text,
+                           rate_value, row_step, value_html)
 from report_html import arm_label, display, esc, heading, is_one_arm, list_html, ordered_variants, pill, revision
 
 MAX_TILES = 5
@@ -203,7 +203,7 @@ def tile_sub(metric, row):
         return f"{rate_text(metric, row)} of graded trials"
     if per_trial_text(metric):
         return per_trial_text(metric)
-    if unit_of(metric) != "seconds" and row.get("denominator") is not None:
+    if unit_of(metric) != "seconds" and counts_trials(metric) and row.get("denominator") is not None:
         return f'over {display(row["denominator"])} trials'
     return ""
 

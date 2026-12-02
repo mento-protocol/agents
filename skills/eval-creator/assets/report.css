@@ -1550,10 +1550,12 @@ section > .hint {
 /* Phone: one column, tap cells, tables as cards. */
 @media (max-width: 700px) {
   header {
-    padding: var(--space-5) max(20px, env(safe-area-inset-right)) var(--space-4) max(20px, env(safe-area-inset-left));
+    padding: var(--space-5) max(20px, env(safe-area-inset-right)) var(--space-4)
+      max(20px, env(safe-area-inset-left));
   }
   main {
-    padding: 18px max(16px, env(safe-area-inset-right)) var(--space-5) max(16px, env(safe-area-inset-left));
+    padding: 18px max(16px, env(safe-area-inset-right)) var(--space-5)
+      max(16px, env(safe-area-inset-left));
   }
   section {
     margin-bottom: var(--space-6);

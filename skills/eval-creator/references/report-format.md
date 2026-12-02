@@ -148,9 +148,10 @@ case needs repair`.
 
 The page names each version by one label everywhere: header, tiles, tables,
 outcome strip, case rows and failures. When a label starts with a letter code
-ID, such as `A vanilla` for ID `A` or `B2: tuned` for ID `B2`, the page drops
-that ID. A letter code ID is one uppercase letter and at most one digit. Other
-IDs, such as `o3`, `gpt` or `v2`, stay in the label. When two
+ID, such as `A vanilla` for ID `A`, `B2: tuned` for ID `B2` or `A - vanilla`,
+the page drops that ID. A letter code ID is one uppercase letter and at most one
+digit. A dash joined to the next word, as in `A-Team` or `B-52`, is part of the
+name and stays. Other IDs, such as `o3`, `gpt` or `v2`, stay in the label. When two
 versions would then share a label, every label stays as supplied. The input
 data stays unchanged.
 
@@ -183,8 +184,9 @@ On a page with two or more variants, a candidate's outcome that differs from
 the baseline's shows as `Regressed` (passed in the baseline, failed here) or
 `Fixed` (failed in the baseline, passed here), in the strip, the case rows and
 the failures list. A case defect never shows as a change. A case shows a change only
-when both versions graded the same trial numbers, as the Results table requires; otherwise
-each version keeps its own pass or fail. Each mark has a glyph
+when the Results table can compare the versions on the outcome metric (both complete, every
+trial completed, the same trials) and both graded the same trial numbers for that case;
+otherwise each version keeps its own pass or fail. Each mark has a glyph
 and a word, never colour alone. The weight of a mark follows the action it asks
 for. A case defect (solid amber) and a regression (solid red with a dark edge)
 are filled, because the reader must act on them. A fair failure is a pale red
@@ -348,9 +350,9 @@ difference between versions. A seconds metric drops a trailing `(seconds)`,
 per-trial mean says "mean per trial" in its tile and its stat, and a label
 such as `Total tokens` on a per-trial mean shows as `Tokens per trial`. Time
 rounds before it splits into hours, minutes and seconds, so it never reads
-`60 s`. Every finite value the schema accepts formats, however large. A value of
-at least 10^15 (one million hours for time, one million percent for a percent
-value or a difference) shows as a power of ten, such as `2.8 × 10²⁶ h`, so no
+`60 s`. Every finite value the schema accepts formats, however large. A value
+of at least 10^15 in size (one million hours for time, one million percent for a percent
+value or a difference), positive or negative, shows as a power of ten, such as `2.8 × 10²⁶ h`, so no
 number runs wider than its box; the hover title keeps the exact value. The grader
 agreement table keeps two percent places.
 Measured binary means require both numerator and denominator, even when comparison
@@ -378,8 +380,9 @@ Missing count coverage stays unknown and cannot establish a directional comparis
 A missing or null summary value remains unknown; validation does not invent one. A summary tile
 and the Results table leave a rate unknown when its value is null, even if it carries counts. Only a
 `binary_mean` in the exact unit `percent` or `fraction` shows counts as graded trials and derives its
-rate from them; any other unit or aggregation shows its supplied value and denominator unchanged. For
-other units, the runner owns the aggregation definition.
+rate from them. A count, or a per-trial mean, also names its denominator as trials. Any other unit or
+aggregation shows its supplied value and its numerator and denominator as `n / d` or `Denominator: d`,
+never as a trial count. For other units, the runner owns the aggregation definition.
 
 Optional `best_possible` supplies the ideal score for the full planned dataset
 and repetitions. Supply `best_possible_note` to explain its basis. For example,

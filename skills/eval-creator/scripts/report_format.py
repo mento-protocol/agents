@@ -109,12 +109,12 @@ def huge_text(unit, value):
     """The short text of a value too large to print in full, else empty."""
     key = unit_key(unit)
     if key in SECOND_UNITS:
-        if value < HUGE_SECONDS:
+        if abs(value) < HUGE_SECONDS:
             return ""
         with localcontext() as context:
             context.prec = 28
             return f"{power_text(to_decimal(value) / 3_600)} h"
-    if value < (HUGE_PERCENT if key == "percent" else HUGE):
+    if abs(value) < (HUGE_PERCENT if key == "percent" else HUGE):
         return ""
     text = power_text(value)
     if key == "percent":
@@ -184,9 +184,13 @@ def format_duration(seconds, step=0):
 
 
 def exact_number(value):
-    """Up to 4 places. A nonzero value that would round to 0 shows in 3 significant figures, so it never reads 0."""
+    """Up to 4 places. A nonzero value that would round to 0 shows in 3 significant figures, or as a power of
+    ten when even that rounds to 0, so it never reads 0."""
     text = fixed(value, 4)
-    return significant(value, 3) if text == "0" and value != 0 else text
+    if text != "0" or value == 0:
+        return text
+    small = significant(value, 3)
+    return small if small != "0" else power_text(value)
 
 
 def exact_text(unit, value):
@@ -262,14 +266,24 @@ def rate_value(metric, row):
     return value
 
 
+def counts_trials(metric):
+    """True when the summary denominator is a count of graded trials: a binary rate or a count, which the
+    validator checks against the saved grades, or a per-trial mean. For any other metric the runner defines it."""
+    return is_binary_rate(metric) or metric.get("unit") == "count" or bool(per_trial_text(metric))
+
+
 def coverage_text(metric, row):
-    """How many trials a value covers, in words."""
+    """How many trials a value covers, in words; a denominator that the runner defines is named as one."""
     denominator = row.get("denominator")
+    if not counts_trials(metric):
+        if row.get("numerator") is not None:
+            return f'{display(row["numerator"])} / {display(denominator)}'
+        return f'Denominator: {display(denominator)}'
     if denominator is None:
         return f'Trials: {display(None)}'
     if is_binary_rate(metric) and row.get("numerator") is not None:
         return f'{display(row["numerator"])} of {display(denominator)} graded trials'
-    if unit_key(metric.get("unit")) == "count":
+    if metric.get("unit") == "count":
         return f'Sum over {display(denominator)} graded trials'
     return f'{display(denominator)} trials'
 
@@ -293,7 +307,7 @@ def partial_text(variant, metric, row):
     """
     denominator = row.get("denominator")
     # Only a binary rate or a count has a denominator that counts graded trials; the runner defines any other.
-    if not (is_binary_rate(metric) or unit_key(metric.get("unit")) == "count"):
+    if not (is_binary_rate(metric) or metric.get("unit") == "count"):
         return ""
     completed = [r for r in scoped_results(variant, metric) if r["status"] == "completed"]
     if not isinstance(denominator, int) or isinstance(denominator, bool) or denominator >= len(completed):

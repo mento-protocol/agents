@@ -11,7 +11,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from render_report import render
 from report_cases import case_outcomes, group_of, legend
 from report_cost import percent_text
-from report_format import format_value, row_step
+from report_format import exact_number, format_value, row_step
+from report_html import arm_labels, collapse_home
 from report_schema import validate
 
 
@@ -32,15 +33,31 @@ class ReportUnknownsTests(unittest.TestCase):
         data["conclusion"]["failures"] = [f for f in data["conclusion"]["failures"] if f["variant_id"] == "baseline"]
         return data
 
-    def test_a_case_change_needs_the_same_graded_trials(self):
-        """The Results table calls these `Different trial sets`; the strip must not mark Fixed from them."""
+    def test_versions_with_different_trial_numbers_show_no_case_change(self):
+        """The Results table calls these `Different trial sets`; the strip must not mark Fixed or Regressed."""
         data = copy.deepcopy(self.data)
         data["variants"][1]["results"][0]["trial"] = 2
         data["conclusion"]["status"] = "inconclusive"
         validate(data)
+        shown = {outcome["shown"] for outcome in case_outcomes(data).values()}
+        self.assertFalse(shown & {"regressed", "fixed"})
+
+    def test_a_case_change_needs_the_same_graded_trial_numbers(self):
+        """Same trial keys, but each version leaves a different trial of one case ungraded."""
+        data = copy.deepcopy(self.data)
+        ungraded = {"correct": None, "found": None, "unsupported": None, "missed": None}
+        for variant in data["variants"]:
+            variant.update(planned=5, completed=5)
+            noise = next(r for r in variant["results"] if r["case_id"] == "plausible-noise")
+            spare = dict(noise, trial=2, scores=dict(ungraded))
+            if variant["id"] == "candidate":
+                noise["scores"], spare["scores"] = dict(ungraded), noise["scores"]
+            variant["results"].append(spare)
+        data["conclusion"]["status"] = "inconclusive"
+        validate(data)
         shown = {key: outcome["shown"] for key, outcome in case_outcomes(data).items()}
-        self.assertEqual(shown["candidate", "scope-leak"], "pass")
-        self.assertEqual(shown["candidate", "plausible-noise"], "regressed")
+        self.assertEqual(shown["candidate", "scope-leak"], "fixed")
+        self.assertEqual(shown["candidate", "plausible-noise"], "fair-failure")
 
     def test_a_rate_with_counts_and_no_value_stays_unknown_in_the_tile(self):
         data = self.one_arm()
@@ -114,8 +131,8 @@ class ReportUnknownsTests(unittest.TestCase):
                 self.assertEqual(len({format_value(unit, v, step) for v in values}), 2)
         self.assertEqual(format_value("seconds", 0.00001, 2), "0.00001 s")
 
-    def test_one_scan_of_the_trial_rows_per_version(self):
-        """Each version's rows are grouped by case once, not scanned once per case."""
+    def test_the_trial_rows_are_scanned_a_fixed_number_of_times_however_many_cases_there_are(self):
+        """Rows are grouped by case once per version, not scanned once per case."""
         class Counting(list):
             scans = 0
 
@@ -123,11 +140,78 @@ class ReportUnknownsTests(unittest.TestCase):
                 type(self).scans += 1
                 return super().__iter__()
 
+        def scans(extra_cases):
+            data = copy.deepcopy(self.data)
+            for variant in data["variants"]:
+                template = variant["results"][0]
+                variant["results"] += [dict(template, case_id=f"extra-{n}") for n in range(extra_cases)]
+                variant["results"] = Counting(variant["results"])
+            data["dataset"]["cases"] += [dict(data["dataset"]["cases"][0], id=f"extra-{n}") for n in range(extra_cases)]
+            Counting.scans = 0
+            case_outcomes(data)
+            return Counting.scans
+
+        self.assertEqual(scans(0), scans(40))
+
+    def test_a_denominator_the_validator_does_not_check_is_not_called_a_trial_count(self):
+        for unit in ("items", "Count"):
+            for arms in (1, 2):
+                with self.subTest(unit=unit, arms=arms):
+                    data = self.one_arm() if arms == 1 else copy.deepcopy(self.data)
+                    data["metrics"].append({"id": "items", "label": "Items checked", "definition": "Fictional.",
+                                            "unit": unit, "aggregation": "mean", "direction": "context",
+                                            "comparison_eligible": False})
+                    for variant in data["variants"]:
+                        variant["summary"].append({"metric_id": "items", "value": 0.8, "numerator": 40, "denominator": 50})
+                    data["headline_metric_ids"] = ["items"]
+                    validate(data)
+                    output = render(data, "digest")
+                    self.assertNotIn("50 trials", output)
+                    self.assertNotIn("50 graded trials", output)
+                    self.assertIn("40 / 50", output)
+
+    def test_large_negative_values_use_a_power_of_ten_like_positive_ones(self):
+        for unit, value in (("points", -10 ** 20), ("seconds", -10 ** 13), ("ms", -10 ** 20), ("percent", -10 ** 8)):
+            with self.subTest(unit=unit):
+                text = format_value(unit, value)
+                self.assertIn("\u00d7 10", text)
+                self.assertLess(len(text), 20)
+
+    def test_a_value_below_the_twelve_place_cap_still_does_not_read_zero(self):
+        self.assertEqual(exact_number(1e-13), "1 \u00d7 10\u207b\u00b9\u00b3")
+        step = row_step("points", [1e-13, 2e-13])
+        self.assertEqual(len({format_value("points", v, step) for v in (1e-13, 2e-13)}), 2)
+
+    def test_the_shared_folder_is_not_a_home_folder(self):
+        users = "/" + "Users"
+        text, count = collapse_home(f"Saved to {users}/Shared/data/x.csv and {users}/alex/x.csv, {users}/Shared2/y")
+        self.assertEqual(text, f"Saved to {users}/Shared/data/x.csv and ~/x.csv, ~/y")
+        self.assertEqual(count, 2)
+
+    def test_a_dash_inside_a_name_is_not_a_version_id_separator(self):
+        def labels(ident, label):
+            data = copy.deepcopy(self.data)
+            data["variants"][0].update(id=ident, label=label)
+            data["baseline_id"] = ident
+            return arm_labels(data)[ident]
+        self.assertEqual(labels("A", "A-Team prompt"), "A-Team prompt")
+        self.assertEqual(labels("B", "B-52 tuned"), "B-52 tuned")
+        self.assertEqual(labels("A", "A\u2013Z sort"), "A\u2013Z sort")
+        self.assertEqual(labels("A", "A - vanilla"), "vanilla")
+        self.assertEqual(labels("B", "B: tuned"), "tuned")
+
+    def test_an_incomplete_version_shows_no_case_change(self):
+        """The Results table says Candidate incomplete; the strip must not mark Fixed or Regressed beside it."""
         data = copy.deepcopy(self.data)
-        for variant in data["variants"]:
-            variant["results"] = Counting(variant["results"])
-        case_outcomes(data)
-        self.assertLessEqual(Counting.scans, len(data["variants"]))
+        candidate = data["variants"][1]
+        candidate.update(status="incomplete", completed=3, results=candidate["results"][:3])
+        data["run"]["status"] = "incomplete"
+        data["conclusion"] = {"status": "incomplete", "text": "One trial did not run."}
+        for row in candidate["summary"]:
+            row.update(numerator=None if row["numerator"] is None else 2, value=None, denominator=3)
+        validate(data)
+        shown = {outcome["shown"] for outcome in case_outcomes(data).values()}
+        self.assertFalse(shown & {"regressed", "fixed"})
 
     def test_a_decrease_under_a_percent_reads_under_1_percent(self):
         self.assertEqual(percent_text(1000, 1001), "under 1%")

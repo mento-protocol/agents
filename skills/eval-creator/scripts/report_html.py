@@ -8,8 +8,9 @@ import re
 # inside a longer path or a web address (a letter, digit, dot, tilde, slash or dash just before it) stays.
 # A name may hold `&` (escaped as `&amp;`) and inner dots; a dot, comma or bracket at its end ends the name.
 _NAME_CHAR = r"""(?:[^/\s"'<>&.,;:!?()\[\]{}]|&amp;)"""
-HOME_PATH = re.compile(rf"(?:\bfile://|(?<![\w.~/-]))/(?:Users|home)/{_NAME_CHAR}+(?:[.,;:!?()]+{_NAME_CHAR}+)*"
-                       rf"(?!{_NAME_CHAR})")
+# `/Users/Shared` holds files for every user on macOS; it is no one's home folder, so it stays.
+HOME_PATH = re.compile(rf"(?:\bfile://|(?<![\w.~/-]))/(?:Users|home)/(?!Shared(?!{_NAME_CHAR}))"
+                       rf"{_NAME_CHAR}+(?:[.,;:!?()]+{_NAME_CHAR}+)*(?!{_NAME_CHAR})")
 # Markup splits into tags and text. Only text and these plain-text attributes change; a URL attribute such as
 # href or src never does, so the page links to what the evidence supplies.
 _TAG = re.compile(r"(<[^>]*>)")
@@ -77,13 +78,14 @@ def arm_labels(data):
     """Version id -> the label the page shows, the same in every place.
 
     A label that starts with a letter code id of one uppercase letter and at most one digit ('A vanilla',
-    'B2: tuned') shows without it. A model or version name such as 'o3', 'gpt' or 'v2' stays in the label. When
+    'B2: tuned', 'A - vanilla') shows without it. A dash joined to the next word, as in 'A-Team' or 'B-52', is
+    part of the name and stays. A model or version name such as 'o3', 'gpt' or 'v2' stays in the label. When
     dropping the id would leave two versions with one label, every label stays as supplied.
     """
     supplied = {v["id"]: v["label"] for v in data["variants"]}
     plain = {}
     for ident, label in supplied.items():
-        found = SHORT_ARM_ID.fullmatch(ident) and re.fullmatch(rf"{re.escape(ident)}(?:\s*[:\u2013-]\s*|\s+)(\S.*)",
+        found = SHORT_ARM_ID.fullmatch(ident) and re.fullmatch(rf"{re.escape(ident)}(?:\s*:\s*|\s+[\u2013-]\s+|\s+)(\S.*)",
                                                                   label, re.DOTALL)
         plain[ident] = found.group(1).strip() if found else label
     return plain if len(set(plain.values())) == len(plain) else supplied
