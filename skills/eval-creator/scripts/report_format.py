@@ -132,8 +132,9 @@ def huge_text(unit, value, step=0):
 
 
 def tokens_text(value, step):
+    """Tokens at step 0 or 1. `format_value` handles the exact and full steps before it calls this."""
     if step >= 1:
-        return fixed(value, 0) if step == 1 else exact_text("tokens", value)
+        return fixed(value, 0)
     if value < 1_000:
         return fixed(value, 0)
     if value < 999_500:
