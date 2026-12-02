@@ -59,6 +59,21 @@ class ReportUnknownsTests(unittest.TestCase):
         self.assertEqual(shown["candidate", "scope-leak"], "fixed")
         self.assertEqual(shown["candidate", "plausible-noise"], "fair-failure")
 
+    def test_an_outcome_metric_without_comparison_eligibility_shows_no_case_change(self):
+        """The Results table says Comparison not established; the strip must not announce Fixed or Regressed."""
+        data = copy.deepcopy(self.data)
+        outcome = next(m for m in data["metrics"] if m["id"] == "correct")
+        self.assertIn("regressed", {o["shown"] for o in case_outcomes(data).values()})
+        outcome["comparison_eligible"] = False
+        data["conclusion"]["status"] = "inconclusive"
+        validate(data)
+        shown = {key: o["shown"] for key, o in case_outcomes(data).items()}
+        self.assertFalse(set(shown.values()) & {"regressed", "fixed"})
+        self.assertEqual(shown["candidate", "scope-leak"], "pass")
+        outcome.pop("comparison_eligible")
+        validate(data)
+        self.assertFalse({o["shown"] for o in case_outcomes(data).values()} & {"regressed", "fixed"})
+
     def test_a_rate_with_counts_and_no_value_stays_unknown_in_the_tile(self):
         data = self.one_arm()
         data["headline_metric_ids"] = ["correct"]

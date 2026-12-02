@@ -100,13 +100,16 @@ def change(base, kind):
 def mark_changes(data, found):
     """On a multi-arm page, mark each candidate outcome that differs from the baseline's for the same case.
 
-    A change needs what the Results table needs to compare the versions: both complete with the same trials,
-    and the same graded trial numbers for the case. Otherwise each version keeps its own pass or fail.
+    A change needs what the Results table needs to compare the versions: an outcome metric that is comparison
+    eligible, both versions complete with the same trials, and the same graded trial numbers for the case.
+    Otherwise each version keeps its own pass or fail.
     """
     if is_one_arm(data):
         return
     base, *others = ordered_variants(data)
     metric = next(m for m in data["metrics"] if m["id"] == outcome_metric_id(data))
+    if not metric.get("comparison_eligible", False):
+        return
     for variant in others:
         if trial_set_issue(base, variant, metric):
             continue
