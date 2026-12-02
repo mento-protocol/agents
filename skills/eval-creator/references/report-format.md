@@ -346,7 +346,8 @@ and seconds. Dollars always show two places, so a whole amount reads `$1.00`
 next to `$1.46`. An amount under one cent reads `< $0.01`, and an amount of
 $1,000 or more shows whole dollars. The exact value is in each number's hover
 title. A comparison row and a summary tile add places when rounding would hide a
-difference between versions. A seconds metric drops a trailing `(seconds)`,
+difference between versions, up to every digit of the stored value, so two
+different values never read the same. A seconds metric drops a trailing `(seconds)`,
 `(sec)` or `(s)` from its label, because its value already reads as time. A
 per-trial mean says "mean per trial" in its tile and its stat, and a label
 such as `Total tokens` on a per-trial mean shows as `Tokens per trial`. Time

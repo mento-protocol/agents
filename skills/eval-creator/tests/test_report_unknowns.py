@@ -3,6 +3,7 @@ case changes need matching trials, and the case scan is linear. All data is fict
 import copy
 import json
 from pathlib import Path
+import random
 import sys
 import unittest
 
@@ -145,6 +146,47 @@ class ReportUnknownsTests(unittest.TestCase):
                 step = row_step(unit, values)
                 self.assertEqual(len({format_value(unit, v, step) for v in values}), 2)
         self.assertEqual(format_value("seconds", 0.00001, 2), "0.00001 s")
+
+    def test_a_comparison_row_never_shows_two_different_values_as_one_text(self):
+        """Seeded property: for any unit and any two different finite values, the row's step tells them apart."""
+        rnd = random.Random(7)
+        units = ("seconds", "usd", "ms", "percent", "tokens", "count", "fraction", "points", "requests")
+
+        def value():
+            kind = rnd.choice(("int", "small", "mid", "big", "negative"))
+            if kind == "int":
+                return rnd.randrange(0, 10 ** rnd.randrange(1, 40))
+            if kind == "small":
+                return rnd.uniform(0, 1) * 10 ** -rnd.randrange(0, 25)
+            if kind == "mid":
+                return round(rnd.uniform(0, 5000), rnd.randrange(0, 9))
+            if kind == "big":
+                return rnd.uniform(1, 10) * 10 ** rnd.randrange(10, 60)
+            return -rnd.uniform(0, 10) * 10 ** rnd.randrange(-8, 40)
+
+        checked = 0
+        for _ in range(3000):
+            unit, first, second = rnd.choice(units), value(), value()
+            if rnd.random() < 0.5:
+                second = first * (1 + rnd.uniform(1e-9, 1e-3)) if isinstance(first, float) else first + 1
+            if first == second:
+                continue
+            step = row_step(unit, [first, second])
+            checked += 1
+            self.assertNotEqual(format_value(unit, first, step), format_value(unit, second, step), (unit, first, second))
+        self.assertGreater(checked, 2500)
+
+    def test_a_cost_per_trial_difference_stays_visible_in_the_results_row(self):
+        data = copy.deepcopy(self.data)
+        data["metrics"].append({"id": "cost", "label": "Cost per trial", "definition": "Fictional dollars.",
+                                "unit": "usd", "aggregation": "mean_per_trial", "direction": "lower",
+                                "comparison_eligible": True})
+        for variant, cost in zip(data["variants"], (0.0001, 0.000149)):
+            variant["summary"].append({"metric_id": "cost", "value": cost, "numerator": None, "denominator": 4})
+        validate(data)
+        row = section(render(data, "digest"), "scores")
+        self.assertIn("$0.000149", row)
+        self.assertIn("$0.0001<", row)
 
     def test_the_trial_rows_are_scanned_a_fixed_number_of_times_however_many_cases_there_are(self):
         """Rows are grouped by case once per version, not scanned once per case."""

@@ -13,6 +13,8 @@ COST_UNITS = {"tokens", "token", "usd", "dollars", "seconds", "second", "sec", "
               "milliseconds", "ms", "requests", "calls", "turns"}
 SECOND_UNITS = {"seconds", "second", "sec", "s"}
 EXACT_STEP = 2
+# The last step shows every digit of the stored value, so two different values never share one text.
+FULL_STEP = 3
 MAX_PLACES = 12
 # Matched only at the end of a label with its trailing space removed, so the time stays linear in the label length.
 SECONDS_SUFFIX = re.compile(r"\((?:seconds?|secs?|s)\)\Z", re.IGNORECASE)
@@ -92,31 +94,36 @@ def significant(value, figures):
     return fixed(value, min(MAX_PLACES, max(0, figures - digits)))
 
 
-def power_text(value):
-    """`2.8 × 10³⁰`: one decimal place of the leading digits and the power of ten."""
+def power_text(value, exact=False):
+    """`2.8 × 10³⁰`: one decimal place of the leading digits and the power of ten, or all of them when `exact`."""
     number = to_decimal(value)
     exponent = number.adjusted()
     with localcontext() as context:
-        context.prec = 28
+        # The exact form keeps every digit, so two values that differ in a late digit stay apart.
+        context.prec = max(28, len(number.as_tuple().digits) + 2) if exact else 28
         mantissa = number.scaleb(-exponent)
+        text = format(mantissa.normalize(), "f") if exact else ""
+    if exact:
+        return f"{text} \u00d7 10{str(exponent).translate(SUPERSCRIPT)}"
     text = fixed(mantissa, 1)
     if text == "10":
         text, exponent = "1", exponent + 1
     return f"{text} \u00d7 10{str(exponent).translate(SUPERSCRIPT)}"
 
 
-def huge_text(unit, value):
-    """The short text of a value too large to print in full, else empty."""
+def huge_text(unit, value, step=0):
+    """The short text of a value too large to print in full, else empty. The last step keeps every digit."""
     key = unit_key(unit)
+    exact = step >= FULL_STEP
     if key in SECOND_UNITS:
         if abs(value) < HUGE_SECONDS:
             return ""
         with localcontext() as context:
-            context.prec = 28
-            return f"{power_text(to_decimal(value) / 3_600)} h"
+            context.prec = max(28, len(to_decimal(value).as_tuple().digits) + 12) if exact else 28
+            return f"{power_text(to_decimal(value) / 3_600, exact)} h"
     if abs(value) < (HUGE_PERCENT if key == "percent" else HUGE):
         return ""
-    text = power_text(value)
+    text = power_text(value, exact)
     if key == "percent":
         return f"{text}%"
     if key in ("usd", "dollars"):
@@ -167,8 +174,10 @@ def format_duration(seconds, step=0):
     """
     if seconds is None:
         return display(None)
-    if huge_text("seconds", seconds):
-        return esc(huge_text("seconds", seconds))
+    if huge_text("seconds", seconds, step):
+        return esc(huge_text("seconds", seconds, step))
+    if step >= FULL_STEP:
+        return esc(full_text("seconds", seconds))
     if step >= EXACT_STEP:
         return esc(exact_text("seconds", seconds))
     small = 1 + step if seconds < 10 else step
@@ -193,8 +202,30 @@ def exact_number(value):
     return small if small != "0" else power_text(value)
 
 
+def full_number(value):
+    """Every digit of the stored value. A value too small to print in full shows as a power of ten."""
+    if type(value) is int:
+        return f"{value:,}"
+    number = to_decimal(value)
+    return power_text(value, exact=True) if number != 0 and number.adjusted() < -15 else f"{number:,f}"
+
+
+def full_text(unit, value):
+    """The stored value with every digit and its unit mark: the last tie-break step."""
+    key = unit_key(unit)
+    if key == "percent":
+        return f"{full_number(value)}%"
+    if key in ("usd", "dollars"):
+        return f"${full_number(value)}"
+    if key in SECOND_UNITS:
+        return f"{full_number(value)} s"
+    if key in ("milliseconds", "ms"):
+        return f"{full_number(value)} ms"
+    return full_number(value)
+
+
 def exact_text(unit, value):
-    """The stored value with up to 4 places, for the hover title and the last tie-break step."""
+    """The stored value with up to 4 places, for the hover title and the second tie-break step."""
     key = unit_key(unit)
     if key == "percent":
         return f"{exact_number(value)}%"
@@ -214,8 +245,10 @@ def format_value(unit, value, step=0):
     key = unit_key(unit)
     if key in SECOND_UNITS:
         return format_duration(value, step)
-    if huge_text(unit, value):
-        return esc(huge_text(unit, value))
+    if huge_text(unit, value, step):
+        return esc(huge_text(unit, value, step))
+    if step >= FULL_STEP:
+        return esc(full_text(unit, value))
     if step >= EXACT_STEP:
         return esc(exact_text(unit, value))
     if key == "percent":
@@ -238,7 +271,7 @@ def value_html(unit, value, tag="span", step=0):
     if value is None:
         return display(None)
     rounded = format_value(unit, value, step)
-    exact = esc(exact_text(unit, value))
+    exact = esc(full_text(unit, value) if step >= FULL_STEP else exact_text(unit, value))
     title = "" if exact == rounded else f' title="{exact}"'
     return f'<{tag} class="numeric"{title}>{rounded}</{tag}>'
 
@@ -246,11 +279,11 @@ def value_html(unit, value, tag="span", step=0):
 def row_step(unit, values):
     """The smallest step at which different raw values never share one rounded text."""
     known = [v for v in values if v is not None]
-    for step in range(EXACT_STEP):
+    for step in range(FULL_STEP):
         texts = {}
         if all(texts.setdefault(format_value(unit, v, step), v) == v for v in known):
             return step
-    return EXACT_STEP
+    return FULL_STEP
 
 
 def is_binary_rate(metric):
