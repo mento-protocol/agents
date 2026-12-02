@@ -19,8 +19,9 @@ The predicates recognize complete informational bodies, not review outcomes:
   checklist, a heading, analysis prose or a roll-up keeps it actionable. The repository's review prompt asks for that line on a clean review only;
   a repository whose prompt does not ask for it keeps every summary actionable.
 - A claude-code-action failure notice has a fixed shape too: the header
-  `**Claude encountered an error**` (with ` after <time>` before the closing `**`
-  when the action has timing) followed by ` —— [View job](<run URL>)`, a `---` rule,
+  `**Claude encountered an error**` (when the action has timing, the header reads
+  `**Claude encountered an error after <time>**`), one space, then
+  `—— [View job](<run URL>)`, a `---` rule,
   and the sentence `I'll analyze this and get back to you.` It is informational
   only when it comes from exactly `github-actions[bot]` or exactly `claude[bot]`,
   has that whole body, and a clean pass (the bullet above) from the same full run
