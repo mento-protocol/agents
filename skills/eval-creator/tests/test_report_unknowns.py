@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from render_report import render
 from report_cases import case_outcomes, group_of, legend
+from report_comparison import comparison
 from report_cost import percent_text
 from report_format import exact_number, format_value, row_step
 from report_html import arm_labels, collapse_home
@@ -43,8 +44,8 @@ class ReportUnknownsTests(unittest.TestCase):
         shown = {outcome["shown"] for outcome in case_outcomes(data).values()}
         self.assertFalse(shown & {"regressed", "fixed"})
 
-    def test_a_case_change_needs_the_same_graded_trial_numbers(self):
-        """Same trial keys, but each version leaves a different trial of one case ungraded."""
+    def test_a_missing_grade_anywhere_removes_every_case_change(self):
+        """Same trial keys, but one trial of one case is ungraded in each version: the table says Missing grades."""
         data = copy.deepcopy(self.data)
         ungraded = {"correct": None, "found": None, "unsupported": None, "missed": None}
         for variant in data["variants"]:
@@ -56,9 +57,20 @@ class ReportUnknownsTests(unittest.TestCase):
             variant["results"].append(spare)
         data["conclusion"]["status"] = "inconclusive"
         validate(data)
-        shown = {key: outcome["shown"] for key, outcome in case_outcomes(data).items()}
-        self.assertEqual(shown["candidate", "scope-leak"], "fixed")
-        self.assertEqual(shown["candidate", "plausible-noise"], "fair-failure")
+        metric = next(m for m in data["metrics"] if m["id"] == "correct")
+        self.assertEqual(comparison(data, data["variants"][1], metric), ("neutral", "Missing grades"))
+        self.assertFalse({o["shown"] for o in case_outcomes(data).values()} & {"regressed", "fixed"})
+
+    def test_ungraded_repetitions_in_both_versions_remove_every_case_change(self):
+        """A second, ungraded repetition of every case: matching partial subsets do not show a fix or a regression."""
+        data = copy.deepcopy(self.data)
+        for variant in data["variants"]:
+            variant.update(planned=8, completed=8)
+            variant["results"] += [dict(r, trial=2, scores={k: None for k in r["scores"]}) for r in variant["results"]]
+        data["conclusion"]["status"] = "inconclusive"
+        validate(data)
+        self.assertIn("regressed", {o["shown"] for o in case_outcomes(self.data).values()})
+        self.assertFalse({o["shown"] for o in case_outcomes(data).values()} & {"regressed", "fixed"})
 
     def test_an_outcome_metric_without_comparison_eligibility_shows_no_case_change(self):
         """The Results table says Comparison not established; the strip must not announce Fixed or Regressed."""
@@ -199,6 +211,8 @@ class ReportUnknownsTests(unittest.TestCase):
 
         def scans(extra_cases):
             data = copy.deepcopy(self.data)
+            # An ineligible outcome metric ends the comparison early, so only the grouping scans the rows.
+            next(m for m in data["metrics"] if m["id"] == "correct")["comparison_eligible"] = False
             for variant in data["variants"]:
                 template = variant["results"][0]
                 variant["results"] += [dict(template, case_id=f"extra-{n}") for n in range(extra_cases)]

@@ -4,7 +4,7 @@ Every outcome is built at render time from saved trial scores and the author's
 failure review. The page shows them with scripts off. Glyphs are constant SVG;
 no data reaches them.
 """
-from report_comparison import trial_set_issue
+from report_comparison import comparison
 from report_html import arm_label, esc, heading, is_one_arm, ordered_variants
 from report_schema_extras import outcome_metric_id
 
@@ -80,7 +80,6 @@ def case_outcomes(data):
             else:
                 kind = review["kind"] if review else "fail"
             found[variant["id"], case["id"]] = {"kind": kind, "shown": kind, "review": review, "trials": trials,
-                                                "graded": frozenset(r["trial"] for r in graded),
                                                 "counts": f" · {passed} of {len(graded)}" if len(graded) > 1 else ""}
     mark_changes(data, found)
     for outcome in found.values():
@@ -100,23 +99,21 @@ def change(base, kind):
 def mark_changes(data, found):
     """On a multi-arm page, mark each candidate outcome that differs from the baseline's for the same case.
 
-    A change needs what the Results table needs to compare the versions: an outcome metric that is comparison
-    eligible, both versions complete with the same trials, and the same graded trial numbers for the case.
-    Otherwise each version keeps its own pass or fail.
+    The Results table decides whether the versions can be compared on the outcome metric: eligibility, complete
+    versions, the same trials, every trial graded, a consistent summary. A case shows a change only when that
+    comparison reaches a direction. Otherwise each version keeps its own pass or fail. The gate is the table's
+    own, so the strip cannot drift from it.
     """
     if is_one_arm(data):
         return
     base, *others = ordered_variants(data)
     metric = next(m for m in data["metrics"] if m["id"] == outcome_metric_id(data))
-    if not metric.get("comparison_eligible", False):
-        return
     for variant in others:
-        if trial_set_issue(base, variant, metric):
+        if comparison(data, variant, metric)[0] == "neutral":
             continue
         for case in data["dataset"]["cases"]:
             outcome, before = found[variant["id"], case["id"]], found[base["id"], case["id"]]
-            if outcome["graded"] == before["graded"]:
-                outcome["shown"] = change(before["kind"], outcome["kind"]) or outcome["kind"]
+            outcome["shown"] = change(before["kind"], outcome["kind"]) or outcome["kind"]
 
 
 def shown_kinds(outcomes):

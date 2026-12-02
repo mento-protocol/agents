@@ -184,10 +184,10 @@ On a page with two or more variants, a candidate's outcome that differs from
 the baseline's shows as `Regressed` (passed in the baseline, failed here) or
 `Fixed` (failed in the baseline, passed here), in the strip, the case rows and
 the failures list. A case defect never shows as a change. A case shows a change only
-when the Results table can compare the versions on the outcome metric (the metric is
-`comparison_eligible`, both versions are complete, every trial completed, the same trials) and
-both graded the same trial numbers for that case; otherwise each version keeps its own pass or
-fail. Each mark has a glyph
+when the Results table reaches a direction for the outcome metric: the metric is
+`comparison_eligible`, both versions are complete, every trial completed and graded, the same
+trials, and the summaries agree with the saved grades. Otherwise each version keeps its own pass
+or fail. The strip uses the table's own comparison, so the two cannot disagree. Each mark has a glyph
 and a word, never colour alone. The weight of a mark follows the action it asks
 for. A case defect (solid amber) and a regression (solid red with a dark edge)
 are filled, because the reader must act on them. A fair failure is a pale red
