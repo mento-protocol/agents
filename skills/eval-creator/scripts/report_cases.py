@@ -64,8 +64,11 @@ def case_outcomes(data):
     reviewed = reviews(data)
     found = {}
     for variant in ordered_variants(data):
+        by_case = {}
+        for result in variant["results"]:
+            by_case.setdefault(result["case_id"], []).append(result)
         for case in data["dataset"]["cases"]:
-            trials = sorted((r for r in variant["results"] if r["case_id"] == case["id"]), key=lambda r: r["trial"])
+            trials = sorted(by_case.get(case["id"], []), key=lambda r: r["trial"])
             graded = [r for r in trials if r["status"] == "completed" and (r.get("scores") or {}).get(metric) is not None]
             passed = sum(1 for r in graded if r["scores"][metric] == 1)
             review = reviewed.get((variant["id"], case["id"]))
@@ -76,6 +79,7 @@ def case_outcomes(data):
             else:
                 kind = review["kind"] if review else "fail"
             found[variant["id"], case["id"]] = {"kind": kind, "shown": kind, "review": review, "trials": trials,
+                                                "graded": frozenset(r["trial"] for r in graded),
                                                 "counts": f" · {passed} of {len(graded)}" if len(graded) > 1 else ""}
     mark_changes(data, found)
     for outcome in found.values():
@@ -93,14 +97,19 @@ def change(base, kind):
 
 
 def mark_changes(data, found):
-    """On a multi-arm page, mark each candidate outcome that differs from the baseline's for the same case."""
+    """On a multi-arm page, mark each candidate outcome that differs from the baseline's for the same case.
+
+    Only graded trials with the same numbers can show a change, as the Results table compares them; otherwise
+    each version keeps its own pass or fail.
+    """
     if is_one_arm(data):
         return
     base, *others = ordered_variants(data)
     for variant in others:
         for case in data["dataset"]["cases"]:
-            outcome = found[variant["id"], case["id"]]
-            outcome["shown"] = change(found[base["id"], case["id"]]["kind"], outcome["kind"]) or outcome["kind"]
+            outcome, before = found[variant["id"], case["id"]], found[base["id"], case["id"]]
+            if outcome["graded"] == before["graded"]:
+                outcome["shown"] = change(before["kind"], outcome["kind"]) or outcome["kind"]
 
 
 def shown_kinds(outcomes):
@@ -205,8 +214,7 @@ def trial_line(trial, metric, label):
         word = f"Not graded (no {esc(label)} score)"
     else:
         word = "Pass" if score == 1 else "Fail"
-    extra = "".join(f" · {esc(trial[key])}" for key in ("evidence", "note") if trial.get(key) is not None)
-    return f'<li><strong>Trial {trial["trial"]}</strong> · {word}{extra}</li>'
+    return f'<li><strong>Trial {trial["trial"]}</strong> · {word}</li>'
 
 
 def result_block(outcome, metric, label, heading_text):

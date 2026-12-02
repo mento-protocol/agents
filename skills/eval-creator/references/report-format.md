@@ -104,8 +104,10 @@ value. A count tile adds `over 4 trials each` when every version shares that
 count.
 
 The summary shows a "Cases that
-need repair" tile only when at least one case defect exists. Its sub-line says
-how many cases fit, such as `15 of 16 cases fit`, and links the defects. On a comparison
+need repair" tile only when at least one case defect exists. Its sub-line links the
+defects. It says how many cases fit, such as `15 of 16 cases fit`, only when every case was
+graded and every failure has a review; otherwise it says `of 16 cases` and no fit count, because
+a case with no defect entry is not known to be fit. On a comparison
 whose headline numbers hold no time or token metric, the summary adds one tile
 with each version's summed trial time and input tokens and the candidate's
 difference from the baseline in words. A one-arm run leaves out the
@@ -180,7 +182,9 @@ status line next to it, such as `Showing 2 failed of 16 cases`.
 On a page with two or more variants, a candidate's outcome that differs from
 the baseline's shows as `Regressed` (passed in the baseline, failed here) or
 `Fixed` (failed in the baseline, passed here), in the strip, the case rows and
-the failures list. A case defect never shows as a change. Each mark has a glyph
+the failures list. A case defect never shows as a change. A case shows a change only
+when both versions graded the same trial numbers, as the Results table requires; otherwise
+each version keeps its own pass or fail. Each mark has a glyph
 and a word, never colour alone. The weight of a mark follows the action it asks
 for. A case defect (solid amber) and a regression (solid red with a dark edge)
 are filled, because the reader must act on them. A fair failure is a pale red
@@ -371,8 +375,11 @@ Declaring a subset does not make an incomplete run complete or change its
 planned trial count. State the subset in the metric definition so readers can
 see what the score covers.
 Missing count coverage stays unknown and cannot establish a directional comparison.
-A missing or null summary value remains unknown; validation does not invent one. For other
-units, the runner owns the aggregation definition.
+A missing or null summary value remains unknown; validation does not invent one. A summary tile
+and the Results table leave a rate unknown when its value is null, even if it carries counts. Only a
+`binary_mean` in the exact unit `percent` or `fraction` shows counts as graded trials and derives its
+rate from them; any other unit or aggregation shows its supplied value and denominator unchanged. For
+other units, the runner owns the aggregation definition.
 
 Optional `best_possible` supplies the ideal score for the full planned dataset
 and repetitions. Supply `best_possible_note` to explain its basis. For example,
@@ -420,6 +427,8 @@ Each variant has:
 
 A trial has `case_id`, `trial` (integer starting at 1), `status`, optional `scores`
 (metric ID to finite number or null), optional `evidence`, and optional `note`.
+The page never shows `evidence` or `note`: they can hold a provider's raw response,
+which stays in the framework export. A case row lists each trial's status and grade only.
 Trial status is `pending`, `running`, `completed`, `error`, or `skipped`.
 Case/trial pairs must be unique within a variant. Scores belong to completed
 trials. A scored model failure is a completed trial with an appropriate score;

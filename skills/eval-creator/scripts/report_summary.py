@@ -1,10 +1,12 @@
 """The top of the report: header subtitle, verdict strip with tiles and run line, and the What ran section."""
 import re
 
+from report_cases import case_outcomes
 from report_comparison import comparison
 from report_conclusion import answer_box
 from report_cost import cost_tile
-from report_format import check_note, display_label, format_duration, per_trial_text, rate_value, row_step, value_html
+from report_format import (check_note, display_label, format_duration, is_binary_rate, per_trial_text, rate_value,
+                           row_step, value_html)
 from report_html import arm_label, display, esc, heading, is_one_arm, list_html, ordered_variants, pill, revision
 
 MAX_TILES = 5
@@ -65,11 +67,9 @@ def heading_title(data):
     name = sentence_start(arm_label(data, base))
     metrics = headline_metrics(data)
     row = summary_row(base, metrics[0]) if metrics else {}
-    if has_counts(row):
+    if metrics and counts_known(metrics[0], row):
         label = display_label(metrics[0])
-        counts = f'{row["numerator"]:,} of {row["denominator"]:,}'
-        if is_trial_rate(metrics[0]):
-            counts += " graded trials"
+        counts = f'{row["numerator"]:,} of {row["denominator"]:,} graded trials'
         verb = re.fullmatch(r"[A-Za-z]+ed", label)
         result = f"{name} {label.lower()} {counts}" if verb else f"{name}: {label} in {counts}"
     else:
@@ -103,7 +103,7 @@ def change_size(data, variant, metric):
     base = summary_row(next(v for v in data["variants"] if v["id"] == data["baseline_id"]), metric)
     row = summary_row(variant, metric)
     before, after = base["value"], row["value"]
-    if has_counts(base) and has_counts(row):
+    if is_binary_rate(metric) and has_counts(base) and has_counts(row):
         before, after = base["numerator"] / base["denominator"], row["numerator"] / row["denominator"]
     largest = max(abs(before), abs(after))
     return abs(after - before) / largest if largest else 0
@@ -169,13 +169,21 @@ def has_counts(row):
     return row.get("numerator") is not None and row.get("denominator")
 
 
+def counts_known(metric, row):
+    """True when a binary rate has a known value and counts: the tile then shows `n/d` and the rate.
+
+    A rate with counts but no value stays unknown, as the Results table shows it. Any other metric shows its value.
+    """
+    return is_binary_rate(metric) and bool(has_counts(row)) and row.get("value") is not None
+
+
 def is_known(row):
-    return row.get("value") is not None or bool(has_counts(row))
+    return row.get("value") is not None
 
 
 def rate_text(metric, row):
     rate = row["numerator"] / row["denominator"]
-    if unit_of(metric) == "fraction":
+    if metric["unit"] == "fraction":
         return value_html("fraction", rate)
     return value_html("percent", rate * 100)
 
@@ -183,21 +191,16 @@ def rate_text(metric, row):
 def tile_value(metric, row, step=0):
     if not is_known(row):
         return display(None)
-    if has_counts(row):
+    if counts_known(metric, row):
         return f'{display(row["numerator"])}/{display(row["denominator"])}'
     return value_html(metric["unit"], row["value"], step=step)
-
-
-def is_trial_rate(metric):
-    """True when the counts are graded trials: a binary mean. Other rates count something else, such as defects."""
-    return metric.get("aggregation") == "binary_mean"
 
 
 def tile_sub(metric, row):
     if not is_known(row):
         return ""
-    if has_counts(row):
-        return f"{rate_text(metric, row)}" + (" of graded trials" if is_trial_rate(metric) else "")
+    if counts_known(metric, row):
+        return f"{rate_text(metric, row)} of graded trials"
     if per_trial_text(metric):
         return per_trial_text(metric)
     if unit_of(metric) != "seconds" and row.get("denominator") is not None:
@@ -232,7 +235,7 @@ def metric_tile(data, metric):
 
 def shared_sub(metric, rows):
     """The trial count under a comparison tile, when every version has the same one; a rate stays per version."""
-    if any(not is_known(row) or has_counts(row) for row in rows):
+    if any(not is_known(row) or counts_known(metric, row) for row in rows):
         return ""
     subs = {tile_sub(metric, row) for row in rows}
     sub = subs.pop() if len(subs) == 1 else ""
@@ -243,7 +246,9 @@ def repair_tile(data):
     """Cases the author marked as defects in the case itself; only when there is at least one.
 
     A zero tile would take a headline place to say nothing; the Test cases groups already show the count. The
-    sub-line also names the fit count, so an answer that says "15 of 16 cases fit" matches a number in the strip.
+    sub-line names the fit count, so an answer that says "15 of 16 cases fit" matches a number in the strip, only
+    when every case was graded and every failure was reviewed. Otherwise a case with no defect entry is not known
+    to be fit, so the line gives the case total and no fit count.
     """
     failures = (data.get("conclusion") or {}).get("failures") or []
     defects = {f["case_id"] for f in failures if f["kind"] == "case-defect"}
@@ -254,9 +259,11 @@ def repair_tile(data):
     links = ", ".join(f'<a href="#case-{esc(i)}">{esc(i)}</a>' for i in ids[:MAX_LINKED_IDS])
     if len(ids) > MAX_LINKED_IDS:
         links += f" and {len(ids) - MAX_LINKED_IDS} more"
-    fit = len(cases) - len(ids)
+    kinds = {o["kind"] for o in case_outcomes(data).values()}
+    settled = bool(kinds) and not kinds & {"fail", "not-run"}
+    count = f"{len(cases) - len(ids)} of {len(cases)} cases fit" if settled else f"of {len(cases)} cases"
     return (f'<div class="tile"><dt>Cases that need repair</dt><dd class="tile-value numeric">{len(ids)}</dd>'
-            f'<dd class="tile-sub">{fit} of {len(cases)} cases fit · {links}</dd></div>')
+            f'<dd class="tile-sub">{count} · {links}</dd></div>')
 
 
 TIME_AND_TOKEN_UNITS = {"tokens", "token", "seconds", "second", "sec", "s"}
@@ -265,8 +272,10 @@ TIME_AND_TOKEN_UNITS = {"tokens", "token", "seconds", "second", "sec", "s"}
 def tiles(data):
     """Headline metric tiles, then a cost tile on a comparison without a time or token headline, then repairs."""
     metrics = headline_metrics(data)
-    found = [t for t in (metric_tile(data, m) for m in metrics) if t]
-    has_cost = any(unit_of(m) in TIME_AND_TOKEN_UNITS for m in metrics)
+    shown = [(m, metric_tile(data, m)) for m in metrics]
+    found = [t for _, t in shown if t]
+    # A time or token headline without a value draws no tile, so it does not stand in for the cost tile.
+    has_cost = any(t and unit_of(m) in TIME_AND_TOKEN_UNITS for m, t in shown)
     extra = [t for t in ("" if is_one_arm(data) or has_cost else cost_tile(data), repair_tile(data)) if t]
     found = found[:MAX_TILES - len(extra)] + extra
     return f'<dl class="verdict-tiles">{"".join(found)}</dl>' if found else ""

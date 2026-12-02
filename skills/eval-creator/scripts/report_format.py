@@ -183,18 +183,24 @@ def format_duration(seconds, step=0):
     return time_parts(total, step)
 
 
+def exact_number(value):
+    """Up to 4 places. A nonzero value that would round to 0 shows in 3 significant figures, so it never reads 0."""
+    text = fixed(value, 4)
+    return significant(value, 3) if text == "0" and value != 0 else text
+
+
 def exact_text(unit, value):
     """The stored value with up to 4 places, for the hover title and the last tie-break step."""
     key = unit_key(unit)
     if key == "percent":
-        return f"{fixed(value, 4)}%"
+        return f"{exact_number(value)}%"
     if key in ("usd", "dollars"):
-        return f"${fixed(value, 4)}"
+        return f"${exact_number(value)}"
     if key in SECOND_UNITS:
-        return f"{fixed(value, 4)} s"
+        return f"{exact_number(value)} s"
     if key in ("milliseconds", "ms"):
-        return f"{fixed(value, 4)} ms"
-    return f"{value:,}" if type(value) is int else fixed(value, 4)
+        return f"{exact_number(value)} ms"
+    return f"{value:,}" if type(value) is int else exact_number(value)
 
 
 def format_value(unit, value, step=0):
@@ -244,14 +250,15 @@ def row_step(unit, values):
 
 
 def is_binary_rate(metric):
-    return metric.get("aggregation") == "binary_mean" and unit_key(metric.get("unit")) in ("percent", "fraction")
+    """A binary mean in the exact unit `percent` or `fraction`: the units the validator checks against saved grades."""
+    return metric.get("aggregation") == "binary_mean" and metric.get("unit") in ("percent", "fraction")
 
 
 def rate_value(metric, row):
     """The shown value. A binary-mean rate comes from its validated counts, not the stored value."""
     value = row.get("value")
     if value is not None and is_binary_rate(metric) and row.get("numerator") is not None and row.get("denominator"):
-        return row["numerator"] / row["denominator"] * (100 if unit_key(metric["unit"]) == "percent" else 1)
+        return row["numerator"] / row["denominator"] * (100 if metric["unit"] == "percent" else 1)
     return value
 
 
@@ -285,6 +292,9 @@ def partial_text(variant, metric, row):
     Otherwise they name the metric.
     """
     denominator = row.get("denominator")
+    # Only a binary rate or a count has a denominator that counts graded trials; the runner defines any other.
+    if not (is_binary_rate(metric) or unit_key(metric.get("unit")) == "count"):
+        return ""
     completed = [r for r in scoped_results(variant, metric) if r["status"] == "completed"]
     if not isinstance(denominator, int) or isinstance(denominator, bool) or denominator >= len(completed):
         return ""

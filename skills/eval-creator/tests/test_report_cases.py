@@ -175,10 +175,23 @@ class ReportCasesTests(unittest.TestCase):
         validate(data)
         output = render(data, "digest")
         self.assertEqual(row_ids(group(output, "not-run")), ["missing-check", "plausible-noise"])
-        self.assertIn("· Not graded (no Correct case verdicts score) ·", output)
-        self.assertIn("· Not graded (error)", output)
+        self.assertIn("· Not graded (no Correct case verdicts score)</li>", output)
+        self.assertIn("· Not graded (error)</li>", output)
         self.assertIn("<h3 class=\"case-group-title\">Not graded · 2 cases</h3>", output)
         self.assertIn("Not graded 2</span>", strip(output))
+
+    def test_raw_trial_output_stays_in_the_framework_export(self):
+        """Trial `evidence` and `note` can hold a provider's raw response; the page shows only status and grade."""
+        marker = "RAW-PROVIDER-RESPONSE-7f3a"
+        data = copy.deepcopy(self.data)
+        for variant in data["variants"]:
+            for row in variant["results"]:
+                row["evidence"] = f"{marker} evidence"
+                row["note"] = f"{marker} note"
+        validate(data)
+        output = render(data, "digest")
+        self.assertNotIn(marker, output)
+        self.assertIn("<li><strong>Trial 1</strong> · Pass</li>", section(output, "dataset"))
 
     def test_several_trials_show_the_passed_count(self):
         outcomes = copy.deepcopy(self.one_arm())
@@ -236,8 +249,6 @@ class ReportCasesTests(unittest.TestCase):
         attack = '</script><script>alert(1)</script>"x" onmouseover="y'
         data = copy.deepcopy(self.data)
         data["dataset"]["cases"][0]["title"] = attack
-        data["variants"][0]["results"][0]["evidence"] = attack
-        data["variants"][0]["results"][0]["note"] = attack
         data["variants"][0]["label"] = attack
         output = render(data, "digest")
         self.assertEqual(output.count("<script"), 1)
@@ -245,7 +256,6 @@ class ReportCasesTests(unittest.TestCase):
         self.assertNotIn('onmouseover="y', output)
         escaped = "&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;&quot;x&quot; onmouseover=&quot;y"
         self.assertIn(f'title="scope-leak · Fair failure · {escaped}"', strip(output))
-        self.assertIn(f" · {escaped} · {escaped}</li>", section(output, "dataset"))
         self.assertIn(f'<span class="outcome-arm">{escaped}</span>', section(output, "dataset"))
 
     def test_lower_is_better_rate_never_decides_the_outcome(self):

@@ -122,7 +122,7 @@ class ContractTests(unittest.TestCase):
             failures[0]["variant_id"] = bad
             self.reject(r"failures\[0\].variant_id: unknown variant")
         failures[0]["variant_id"] = "candidate"
-        for bad in ("fair", "defect", "", 3, None):
+        for bad in ("fair", "defect", "fail", "pass", "", 3, None):
             failures[0]["kind"] = bad
             self.reject(r"failures\[0\].kind: expected fair-failure or case-defect")
         failures[0]["kind"] = "case-defect"
