@@ -25,16 +25,19 @@ COMPARISON_NOTE = ("Colours repeat each cell's label. They show measured differe
                    "differently scoped results stay neutral. Unknown means no value was supplied.")
 TOTALS_NOTE = ("Input includes cached input. Summed trial time adds up each trial's own time; when trials run in "
                "parallel, it is more than the elapsed time of the run.")
-DELTA_NOTE = ("Each candidate cell names its difference from the baseline. More time or more tokens in the "
-              "trials counts as worse. Cached input and the setup and grading overhead stay "
+DELTA_NOTE = ("Each candidate cell names its difference from the baseline. More time, more tokens or a higher "
+              "list price in the trials counts as worse. Cached input and the setup and grading overhead stay "
               "neutral. A version that did not complete the same trials as the baseline shows no difference.")
 RESOURCES = (("seconds", "Summed trial time"), ("input_tokens", "Input tokens"),
              ("cached_input_tokens", "Cached input (part of input)"), ("output_tokens", "Output tokens"))
+# The price at API list prices shows only when a version supplies it; time and tokens always show.
+PRICE = ("list_price_usd", "Cost at API list prices")
 SCOPES = (("usage", "Trials"), ("overhead", "Setup and grading overhead"))
 # The overhead row's own names on a one-arm page, so its tiles never borrow the trials' words.
 OVERHEAD_NAMES = {"seconds": "Setup and grading time", "input_tokens": "Setup and grading input tokens",
                   "cached_input_tokens": "Setup and grading cached input",
-                  "output_tokens": "Setup and grading output tokens"}
+                  "output_tokens": "Setup and grading output tokens",
+                  "list_price_usd": "Setup and grading cost at API list prices"}
 # What each run total is, in the info tooltip of its stat, per scope; the same words for every run. The first line
 # says what the total adds up; a second line, when there is one, adds a note.
 TOTAL_TIPS = {
@@ -45,6 +48,7 @@ TOTAL_TIPS = {
         "cached_input_tokens": Tip("The part of the input tokens read from the cache.",
                                    lines=("Input tokens already count it.",)),
         "output_tokens": Tip("Tokens the model wrote, added over every trial."),
+        "list_price_usd": Tip("What all trials would cost at API list prices.", "Lower is better."),
     },
     "overhead": {
         "seconds": Tip("Time spent on setup and grading, added over every trial."),
@@ -52,6 +56,7 @@ TOTAL_TIPS = {
                             lines=("Cached input is part of this number.",)),
         "cached_input_tokens": Tip("The part of the setup and grading input tokens read from the cache."),
         "output_tokens": Tip("Tokens a model wrote during setup and grading, added over every trial."),
+        "list_price_usd": Tip("What setup and grading would cost at API list prices."),
     },
 }
 PARALLEL_TIP = "Trials ran in parallel, so this is more than the elapsed time of the run."
@@ -276,16 +281,26 @@ corrects agreement for chance. Positive and negative agreement are the specific 
 supplies every number; this viewer computes none and sets no pass bar.</p></details></div>'''
 
 
+def resource_unit(key):
+    """The unit a run total formats in: time, dollars or tokens."""
+    return {"seconds": "seconds", PRICE[0]: "usd"}.get(key, "tokens")
+
+
 def total_cell(label, value, key, step, stack, delta=""):
     """One version's total; a candidate cell in a comparison adds its difference from the baseline."""
-    unit = "seconds" if key == "seconds" else "tokens"
     return (f'<td{role("cell", stack)} class="numeric" data-label="{esc(label)}">'
-            f'{value_html(unit, value, "span", step)}{delta}</td>')
+            f'{value_html(resource_unit(key), value, "span", step)}{delta}</td>')
+
+
+def resources(variants, scope):
+    """The totals a scope shows: time and tokens always, and the list price when any version supplies it."""
+    priced = any((v.get(scope) or {}).get(PRICE[0]) is not None for v in variants)
+    return RESOURCES + ((PRICE,) if priced else ())
 
 
 def has_values(variant, scope):
     values = variant.get(scope) or {}
-    return any(values.get(key) is not None for key, _ in RESOURCES)
+    return any(values.get(key) is not None for key, _ in RESOURCES + (PRICE,))
 
 
 def total_tip(data, scope, key):
@@ -305,11 +320,12 @@ def scope_totals(data, scope, label, captioned, lead=""):
     if not has_values(variant, scope):
         return f'<p class="totals-missing" data-scope="{scope}">{label}: not recorded.</p>'
     values = variant[scope]
-    names = [(key, OVERHEAD_NAMES[key] if scope == "overhead" else name) for key, name in RESOURCES]
+    names = [(key, OVERHEAD_NAMES[key] if scope == "overhead" else name)
+             for key, name in resources([variant], scope)]
     stats = "".join(
         f'<div class="stat" data-scope="{scope}" data-resource="{key}">'
         f'{stat_label(name, total_tip(data, scope, key), f"total-{scope}-{key}")}'
-        f'<dd class="stat-value">{value_html("seconds" if key == "seconds" else "tokens", values.get(key))}</dd></div>'
+        f'<dd class="stat-value">{value_html(resource_unit(key), values.get(key))}</dd></div>'
         for key, name in names)
     caption = f'<p class="stat-caption">{label}</p>' if captioned else ""
     return f'{caption}<dl class="stat-grid totals-grid">{lead}{stats}</dl>'
@@ -365,14 +381,13 @@ def run_totals(data):
     for scope, label in SCOPES:
         rows.append(f'<tr class="scope-row"{row}><th colspan="{span}" scope="rowgroup"{role("rowheader", stack)}>'
                     f'{label}</th></tr>')
-        if all((v.get(scope) or {}).get(key) is None for v in variants for key, _ in RESOURCES):
+        if not any(has_values(v, scope) for v in variants):
             rows.append(f'<tr data-scope="{scope}"{row}><td colspan="{span}"{role("cell", stack)} class="unknown">'
                         'Not recorded.</td></tr>')
             continue
-        for key, name in RESOURCES:
-            unit = "seconds" if key == "seconds" else "tokens"
+        for key, name in resources(variants, scope):
             values = [(v.get(scope) or {}).get(key) for v in variants]
-            step = row_step(unit, values)
+            step = row_step(resource_unit(key), values)
             deltas = [""] + [delta_html(values[0], value, is_directed(scope, key), issue=issue)
                              for value, issue in zip(values[1:], issues[1:])]
             cells = "".join(total_cell(arm_label(data, v), value, key, step, stack, delta)

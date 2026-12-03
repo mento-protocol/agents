@@ -259,19 +259,21 @@ data stays unchanged.
 
 All of these are optional. A report without them stays valid.
 
-| Field                   | Meaning                                                                                                                                                                                                              |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `subject`               | 1 to 300 characters: what is under test, in plain words, such as the app or skill and the kind of work it does. Shown first under "About this eval", before `purpose`.                                                       |
-| `questions`             | 1 to 4 questions (200 characters each), one question of the decision per item. Shown under "Question" (or "Questions") instead of `decision`, one per line; `decision` stays required for older readers.             |
-| `headline_metric_ids`   | 1 to 4 unique IDs from `metrics`: the numbers to show first.                                                                                                                                                         |
-| `outcome_metric`        | ID of the metric that decides pass or fail for each test case. It must be a `percent` or `fraction` metric with `aggregation: "binary_mean"` and direction `higher`. Default: the first metric that meets this rule. |
-| `metrics[].group`       | `quality` or `cost`. Default from the unit: tokens, dollars, time, requests, calls and turns are `cost`; every other unit is `quality`.                                                                              |
-| `metrics[].summary`     | 1 to 160 characters: what the number measures, in plain words, shown in the metric's info tooltip. For a time metric, say what is timed and per what. Default: the first sentence of `definition` when it fits.      |
-| `conclusion.learnings`  | 1 to 6 learnings (300 characters each), one point each, shown as a numbered list under "What we learned", after the intro.                                                                                           |
-| `conclusion.failures`   | One entry per failed test case. See below.                                                                                                                                                                           |
-| `conclusion.findings`   | 1 to 6 labelled results, each `label` (40 characters at most, unique) and `text` (480 at most).                                                                                                                      |
-| `conclusion.limits`     | 1 to 5 sentences (240 characters each) on what the run cannot show.                                                                                                                                                  |
-| `conclusion.next_steps` | 1 to 5 actions (200 characters each) that the result supports. Supply at least one for every finished run: without one, the page shows no `Next` line.                                                               |
+| Field                                | Meaning                                                                                                                                                                                                              |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subject`                            | 1 to 300 characters: what is under test, in plain words, such as the app or skill and the kind of work it does. Shown first under "About this eval", before `purpose`.                                               |
+| `questions`                          | 1 to 4 questions (200 characters each), one question of the decision per item. Shown under "Question" (or "Questions") instead of `decision`, one per line; `decision` stays required for older readers.             |
+| `variants[].usage.list_price_usd`    | Nonnegative number or null: what all trials would cost at API list prices, in US dollars. Adds the total "Cost at API list prices". Unknown stays unknown.                                                           |
+| `variants[].overhead.list_price_usd` | Nonnegative number or null: what setup and grading would cost at API list prices. Adds "Setup and grading cost at API list prices".                                                                                  |
+| `headline_metric_ids`                | 1 to 4 unique IDs from `metrics`: the numbers to show first.                                                                                                                                                         |
+| `outcome_metric`                     | ID of the metric that decides pass or fail for each test case. It must be a `percent` or `fraction` metric with `aggregation: "binary_mean"` and direction `higher`. Default: the first metric that meets this rule. |
+| `metrics[].group`                    | `quality` or `cost`. Default from the unit: tokens, dollars, time, requests, calls and turns are `cost`; every other unit is `quality`.                                                                              |
+| `metrics[].summary`                  | 1 to 160 characters: what the number measures, in plain words, shown in the metric's info tooltip. For a time metric, say what is timed and per what. Default: the first sentence of `definition` when it fits.      |
+| `conclusion.learnings`               | 1 to 6 learnings (300 characters each), one point each, shown as a numbered list under "What we learned", after the intro.                                                                                           |
+| `conclusion.failures`                | One entry per failed test case. See below.                                                                                                                                                                           |
+| `conclusion.findings`                | 1 to 6 labelled results, each `label` (40 characters at most, unique) and `text` (480 at most).                                                                                                                      |
+| `conclusion.limits`                  | 1 to 5 sentences (240 characters each) on what the run cannot show.                                                                                                                                                  |
+| `conclusion.next_steps`              | 1 to 5 actions (200 characters each) that the result supports. Supply at least one for every finished run: without one, the page shows no `Next` line.                                                               |
 
 The outcome metric decides each test case outcome: score `1` is a pass and score `0`
 is a fail. The default is the first metric that meets the rule above, so a
@@ -646,8 +648,8 @@ not infer comparable scope or derive confidence intervals.
 ## Resources and unknown values
 
 Both `usage` (evaluated system) and `overhead` (evaluation and grading) accept
-nullable `input_tokens`, `cached_input_tokens`, `output_tokens`, `seconds`, and
-`cost_usd`. Run totals ("Totals for the whole run") in the results section show time (as
+nullable `input_tokens`, `cached_input_tokens`, `output_tokens`, `seconds`,
+`cost_usd` and `list_price_usd`. Run totals ("Totals for the whole run") in the results section show time (as
 "Summed trial time") and tokens; for a run that is not complete, the run line
 shows wall-clock time for the whole run, and a complete run shows it as the
 "Elapsed time" total. On a comparison they form a table, and a scope with no value in any version
@@ -663,9 +665,15 @@ when only the baseline value is unknown the cell says "Difference unknown";
 neither computes a difference. When the candidate or the baseline
 is not complete, a trial did not complete, or the two hold different test case and
 trial keys, the cell says "Not comparable" and why, with no number and no
-Better or Worse. The summary's time and tokens tile follows the same rule. Legacy
-cost fields remain accepted but are not displayed. Use the framework billing artifact when actual
-API charges matter. Input tokens include the cached subset. Never add the subset again.
+Better or Worse. The summary's time and tokens tile follows the same rule.
+`list_price_usd` is what the work would cost at API list prices, in US dollars,
+as a proxy for spend when the runs use a subscription. When a version supplies
+it, the totals add "Cost at API list prices" (or "Setup and grading cost at API
+list prices") in the dollar format, such as `$41.00`, with the tip "What all
+trials would cost at API list prices." and "Lower is better."; on a comparison
+a higher trial price counts as worse, and the overhead price stays neutral.
+The legacy `cost_usd` field remains accepted but is not displayed. Use the
+framework billing artifact when actual API charges matter. Input tokens include the cached subset. Never add the subset again.
 Include retries in the responsible scope. Explain the time basis in the budget
 note or metric notes. Parallel per-test-case durations are not elapsed run time.
 

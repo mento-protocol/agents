@@ -100,6 +100,14 @@ class ReportDocsTest(unittest.TestCase):
             self.assertEqual(format_value("usd", value), text)
             self.assertIn(f"`{html.unescape(text)}`", DOC)
 
+    def test_docs_name_the_list_price_total(self):
+        """SKILL.md asks for the list-price total as a proxy for spend; the format documents both fields."""
+        self.assertNotRegex(SKILL, r"(?i)omit dollar")
+        self.assertIn("`usage.list_price_usd`", SKILL)
+        for field in ("`variants[].usage.list_price_usd`", "`variants[].overhead.list_price_usd`"):
+            self.assertIn(field, DOC)
+        self.assertIn("Cost at API list prices", DOC)
+
     def test_doc_answer_rules_are_present(self):
         rules = DOC[DOC.index("Write the answer so that it agrees"):DOC.index("The answer box uses")]
         for phrase in ("verdict in plain words", "Do not repeat a number", "at most one measure",

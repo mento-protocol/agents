@@ -4,9 +4,9 @@ A difference needs two known values. When either value is unknown, the page says
 A difference also needs comparable trials: both versions complete, every trial completed, and the same case and
 trial keys (the rule comparison() uses for metrics). Otherwise the cell says "Not comparable" and why, with no
 number and no Better or Worse.
-More time and more tokens count as worse for the trials. Cached input is part of input, and eval
-setup and grading are not the version's own cost, so their differences stay neutral. The arrows are constant
-SVG; no data reaches them.
+More time, more tokens and a higher list price count as worse for the trials. Cached input is part of
+input, and eval setup and grading are not the version's own cost, so their differences stay neutral. The
+arrows are constant SVG; no data reaches them.
 """
 from decimal import localcontext
 
@@ -16,7 +16,8 @@ from report_format import fixed, huge_text, row_step, to_decimal, value_html
 from report_html import Tip, arm_label, esc, label_info, ordered_variants
 
 ARROWS = {True: GLYPHS["fixed"], False: GLYPHS["regressed"]}
-DIRECTED = {("usage", "seconds"), ("usage", "input_tokens"), ("usage", "output_tokens")}
+DIRECTED = {("usage", "seconds"), ("usage", "input_tokens"), ("usage", "output_tokens"),
+            ("usage", "list_price_usd")}
 TILE_RESOURCES = (("seconds", ""), ("input_tokens", " input tokens"))
 TILE_NOTE = "Summed over all trials. Each difference is against the baseline; more counts as worse."
 TILE_LABEL = "Time and input tokens"

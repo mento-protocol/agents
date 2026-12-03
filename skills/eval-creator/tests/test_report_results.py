@@ -404,6 +404,50 @@ class ReportResultsTests(unittest.TestCase):
         self.assertIn('<tr data-scope="overhead" role="row"><td colspan="3" role="cell" class="unknown">Not recorded.</td></tr>', totals)
         self.assertNotIn('data-scope="overhead" data-resource=', totals)
 
+    def test_list_price_total_shows_only_when_supplied(self):
+        """`list_price_usd` adds a "Cost at API list prices" total with a constant tip, in dollars; without it
+        the totals show no price, and an unknown price stays Unknown."""
+        data = self.one_arm()
+        self.assertNotIn("API list prices", section(render(data, "digest"), "scores"))
+        data["variants"][0]["usage"]["list_price_usd"] = 41
+        totals = section(render(data, "digest"), "scores")
+        stat = block(totals, 'data-scope="usage" data-resource="list_price_usd"', "</div>")
+        self.assertIn("Cost at API list prices", stat)
+        self.assertIn('<dd class="stat-value"><span class="numeric" title="$41">$41.00</span></dd>', stat)
+        self.assertIn('<span class="tip-line">What all trials would cost at API list prices.</span> '
+                      '<span class="tip-line tip-direction">Lower is better.</span>', stat)
+        self.assertNotIn('data-scope="overhead" data-resource="list_price_usd"', totals)
+        data["variants"][0]["overhead"]["list_price_usd"] = 2.5
+        totals = section(render(data, "digest"), "scores")
+        overhead = block(totals, 'data-scope="overhead" data-resource="list_price_usd"', "</div>")
+        self.assertIn("Setup and grading cost at API list prices", overhead)
+        self.assertIn("What setup and grading would cost at API list prices.", overhead)
+        self.assertIn("$2.50", overhead)
+        # A comparison adds a row; the candidate's higher trial price is worse, and an unknown stays Unknown.
+        self.data["variants"][0]["usage"]["list_price_usd"] = 40
+        self.data["variants"][1]["usage"]["list_price_usd"] = 50
+        totals = block(section(render(self.data, "digest"), "scores"), 'id="usage"', "</table>")
+        row = block(totals, 'data-scope="usage" data-resource="list_price_usd"', "</tr>")
+        self.assertIn(">Cost at API list prices</th>", row)
+        self.assertIn("$40.00", row)
+        self.assertIn('<span class="delta delta-worse">', row)
+        self.data["variants"][1]["usage"]["list_price_usd"] = None
+        row = block(block(section(render(self.data, "digest"), "scores"), 'id="usage"', "</table>"),
+                    'data-scope="usage" data-resource="list_price_usd"', "</tr>")
+        self.assertIn("Unknown", row)
+        self.assertNotIn("delta-worse", row)
+
+    def test_list_price_is_validated_like_the_other_resources(self):
+        for scope in ("usage", "overhead"):
+            for bad in (-1, "41", True, float("inf")):
+                data = self.one_arm()
+                data["variants"][0].setdefault(scope, {})["list_price_usd"] = bad
+                with self.subTest(scope=scope, bad=bad), self.assertRaisesRegex(ValueError, "list_price_usd"):
+                    render(data, "digest")
+            data = self.one_arm()
+            data["variants"][0].setdefault(scope, {})["list_price_usd"] = None
+            render(data, "digest")
+
     def test_scores_section_has_no_conclusion_text_and_keeps_group_order(self):
         data = self.add_tokens_metric(self.data)
         data["grader_validation"] = [{"id": "judge", "grader": "Fictional judge", "reference": "Owner labels",

@@ -158,9 +158,10 @@ Show one shared time allowance for the whole comparison alongside elapsed time;
 do not repeat it as separate overview and budget limits. Format durations in
 minutes and seconds rather than raw second counts. The report page prints
 `3 min 12 s`; the history page prints `3 min 12 sec`.
-For subscription runs, make token use the primary resource measure. Omit dollar
-estimates by default. Show costs when actual API billing or the user's request
-makes them relevant; do not change billing modes to populate a report.
+For subscription runs, make token use the primary resource measure. Show the
+API list-price total when the owner wants a proxy for spend: supply
+`usage.list_price_usd` (and `overhead.list_price_usd`), and the totals show
+"Cost at API list prices". Do not change billing modes to populate a report.
 
 Ask the user to review a representative test case set and the success criteria when
 those judgments have not already been supplied or confirmed. Surface ambiguous

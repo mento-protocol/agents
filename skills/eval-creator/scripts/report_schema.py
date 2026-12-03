@@ -7,7 +7,7 @@ from report_comparison import count_coverage_issue, graded_trials, paired_eviden
 
 VARIANT_STATES = {"planned", "running", "complete", "incomplete", "failed"}
 RESULT_STATES = {"pending", "running", "completed", "error", "skipped"}
-USAGE_FIELDS = ("input_tokens", "cached_input_tokens", "output_tokens", "seconds", "cost_usd")
+USAGE_FIELDS = ("input_tokens", "cached_input_tokens", "output_tokens", "seconds", "cost_usd", "list_price_usd")
 
 
 def require(condition, message):
