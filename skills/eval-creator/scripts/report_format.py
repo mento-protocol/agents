@@ -57,16 +57,34 @@ def display_label(metric):
 
 
 # A sentence ends at `.`, `!` or `?` before a space or the end. A dot between digits, as in `1.5`, is never
-# followed by a space, so it never ends one; an abbreviation's dot is skipped by name.
+# followed by a space, so it never ends one. Abbreviations match case-sensitively: one that leads into more
+# words never ends a sentence; `etc.` or initials such as `U.S.` end one only before a capital; `No.` is an
+# abbreviation only before a number.
 SENTENCE_END = re.compile(r"[.!?](?=\s|\Z)")
-ABBREVIATIONS = {"e.g", "i.e", "vs", "no", "etc", "cf", "approx"}
+NEVER_ENDS = {"e.g", "E.g", "i.e", "I.e", "vs", "cf", "Cf", "approx", "Approx"}
+INITIALS = re.compile(r"(?:[A-Z]\.)+[A-Z]")
+# A word a reader of the page does not use: a backtick, a snake_case name, a file name such as `grade.json`,
+# or a path with a leading slash or two segments.
+CODE_TOKEN = re.compile(r"`|\b[A-Za-z0-9]+_\w+|\b[\w-]+\.[a-z]{2,4}\b|(?:^|[\s(])[~.]*/\w|\w/[\w.-]+/")
+
+
+def abbreviation_continues(word, rest):
+    """True when the dot after `word` is an abbreviation's dot inside the sentence, given the text after it."""
+    following = rest.lstrip()[:1]
+    if word in NEVER_ENDS:
+        return True
+    if word == "No":
+        return following.isdigit()
+    if word == "etc" or INITIALS.fullmatch(word):
+        return not following.isupper()
+    return False
 
 
 def first_sentence(text):
     """The first sentence of `text`, or the whole text when no sentence end is found."""
     for end in SENTENCE_END.finditer(text):
-        word = re.split(r"[\s(\[]", text[:end.start()])[-1].lower()
-        if text[end.start()] == "." and word in ABBREVIATIONS:
+        word = re.split(r"[\s(\[]", text[:end.start()])[-1]
+        if text[end.start()] == "." and abbreviation_continues(word, text[end.end():]):
             continue
         return text[:end.end()]
     return text
@@ -75,11 +93,12 @@ def first_sentence(text):
 def metric_summary(metric):
     """What the metric measures, in a few plain words, for its info tooltip; empty when there is nothing short.
 
-    The author's `summary`, else the first sentence of `definition` when it fits METRIC_SUMMARY_LIMIT."""
+    The author's `summary`, else the first sentence of `definition` when it fits METRIC_SUMMARY_LIMIT and holds
+    no code word, such as a snake_case name or a file path: such a sentence is written for the runner."""
     if metric.get("summary"):
         return metric["summary"]
     sentence = first_sentence(str(metric.get("definition", "")).strip())
-    return sentence if 0 < len(sentence) <= METRIC_SUMMARY_LIMIT else ""
+    return sentence if 0 < len(sentence) <= METRIC_SUMMARY_LIMIT and not CODE_TOKEN.search(sentence) else ""
 
 
 DIRECTION_SENTENCES = {"higher": "Higher is better.", "lower": "Lower is better."}
@@ -87,10 +106,33 @@ DIRECTION_SENTENCES = {"higher": "Higher is better.", "lower": "Lower is better.
 
 def metric_tip(metric, note=""):
     """A tile's or a stat's tooltip: what the metric measures and its direction in one sentence, then a tile's
-    own note. Coverage stays out: the words under the value already show it. Empty when nothing is short."""
+    own note. Coverage stays out: the words under the value already show it. Empty, so no icon, when the metric
+    says nothing short about what it measures: a note alone does not explain the number."""
     summary = metric_summary(metric)
-    direction = DIRECTION_SENTENCES.get(metric.get("direction"), "") if summary else ""
-    return " ".join(part for part in (summary, direction, note) if part)
+    if not summary:
+        return ""
+    return " ".join(part for part in (summary, DIRECTION_SENTENCES.get(metric.get("direction"), ""), note) if part)
+
+
+# A clause that only says how many trials have a value; the words under the value, or the notice of trials
+# without a value, already say it.
+COVERAGE_CLAUSE = re.compile(r"\bha(?:ve|s) an? value\b|\bleft unknown\b|\bunknown values?\b", re.IGNORECASE)
+NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+
+
+def informative_note(note, row):
+    """The clauses of a summary row's note that tell the reader something the tile does not: a clause that only
+    states coverage, or whose numbers are all the tile's own counts (`14 of 16 trials passed` beside 14/16),
+    is left out. Empty when no clause is left."""
+    shown = {str(row.get(key)) for key in ("numerator", "denominator") if row.get(key) is not None}
+    kept = []
+    for clause in re.split(r"(?<=[.;])\s+", str(note or "").strip()):
+        numbers = [n.replace(",", "") for n in NUMBER.findall(clause)]
+        if not clause or COVERAGE_CLAUSE.search(clause) or (numbers and set(numbers) <= shown):
+            continue
+        kept.append(clause)
+    text = " ".join(kept).rstrip(";").strip()
+    return text + ("" if not text or text.endswith((".", "!", "?")) else ".")
 
 
 def per_trial_text(metric):
@@ -378,8 +420,8 @@ def partial_text(variant, metric, row):
     Otherwise they name the metric.
     """
     denominator = row.get("denominator")
-    # Only a binary rate or a count has a denominator that counts graded trials; the runner defines any other.
-    if not (is_binary_rate(metric) or metric.get("unit") == "count"):
+    # A binary rate, a count or a per-trial mean has a denominator that counts trials; the runner defines any other.
+    if not counts_trials(metric):
         return ""
     completed = [r for r in scoped_results(variant, metric) if r["status"] == "completed"]
     if not isinstance(denominator, int) or isinstance(denominator, bool) or denominator >= len(completed):

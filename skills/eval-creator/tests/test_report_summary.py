@@ -2,6 +2,7 @@
 import base64
 import copy
 import hashlib
+import html
 import json
 import re
 from pathlib import Path
@@ -368,18 +369,20 @@ class ReportSummaryTests(unittest.TestCase):
         tiles = tiles[tiles.index('<dl class="verdict-tiles">'):]
         self.assertIn('<dt>Passed<span class="has-info"><button type="button" class="info" aria-label="About Passed" '
                       'aria-describedby="tip-tile-correct">', tiles)
-        # The summary, the direction, then the author's note on this value.
-        note = data["variants"][0]["summary"][0]["note"]
+        # The fixture's note only repeats the tile's 3/4, so the tip is the summary and the direction.
+        self.assertIn('id="tip-tile-correct">Share of trials whose verdict matches the fictional key. '
+                      'Higher is better.</span>', tiles)
+        # A note that says more than the tile follows them.
+        note = "One trial reran after a fictional network fault."
+        data["variants"][0]["summary"][0]["note"] = note
         self.assertIn(f'id="tip-tile-correct">Share of trials whose verdict matches the fictional key. '
-                      f'Higher is better. {note}</span>', tiles)
+                      f'Higher is better. {note}</span>', render(data, "digest"))
         del data["metrics"][0]["summary"]
         data["metrics"][0]["definition"] = "One fictional sentence. A second sentence."
         self.assertIn(f'id="tip-tile-correct">One fictional sentence. Higher is better. {note}</span>',
                       render(data, "digest"))
-        # With no short sentence the note alone is the tip; with no note either there is no icon.
+        # With no short sentence there is no icon: a note alone does not say what the number measures.
         data["metrics"][0]["definition"] = "x" * 161 + "."
-        self.assertIn(f'id="tip-tile-correct">{note}</span>', render(data, "digest"))
-        data["variants"][0]["summary"][0].pop("note")
         self.assertNotIn("tip-tile-correct", render(data, "digest"))
         data["metrics"][0]["summary"] = "x" * 161
         with self.assertRaisesRegex(ValueError, r"^metrics\[correct\]\.summary: expected at most 160 characters"):
@@ -402,6 +405,111 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertEqual(metric_summary({"definition": "x" + fits + " Second sentence."}), "")
         # A first sentence that only an abbreviation would have cut short is too long as a whole: no icon.
         self.assertEqual(metric_summary({"definition": "Share, e.g. " + "y" * 160 + ". More."}), "")
+
+    def test_first_sentence_ends_only_at_a_real_sentence_end(self):
+        from report_format import first_sentence
+        cases = {
+            "Share of passes, cf. the baseline run. More text.": "Share of passes, cf. the baseline run.",
+            "Takes approx. two runs per test case. More text.": "Takes approx. two runs per test case.",
+            "Share of trials (e.g. alpha) that pass. More text.": "Share of trials (e.g. alpha) that pass.",
+            "Share of trials [i.e. all] that pass. More text.": "Share of trials [i.e. all] that pass.",
+            "Did it say no? Then it fails. More.": "Did it say no?",
+            "It passed! Then it ran again.": "It passed!",
+            "The answer is no. Next sentence here.": "The answer is no.",
+            "Files, tests, etc. The count of them.": "Files, tests, etc.",
+            "Files, tests, etc. and the rest. More.": "Files, tests, etc. and the rest.",
+            "U.S. trials only. More.": "U.S. trials only.",
+            "Answer: No. Then stop.": "Answer: No.",
+            "Share of trials that pass": "Share of trials that pass",
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(first_sentence(text), expected)
+
+    def test_definition_fallback_without_final_punctuation_or_with_code_words(self):
+        from report_format import metric_summary
+        # No sentence end: the whole definition, when it fits.
+        self.assertEqual(metric_summary({"definition": "Share of trials that pass"}), "Share of trials that pass")
+        self.assertEqual(metric_summary({"definition": "y" * 160}), "y" * 160)
+        self.assertEqual(metric_summary({"definition": "y" * 161}), "")
+        # A sentence written for the runner gives no tooltip: a snake_case word, a file name, a path, a backtick.
+        for definition in ("Share of trials whose status is timed_out. More.",
+                           "Requests counted by tally.py in one trial. More.",
+                           "Priced from pricing/fictional.json per trial. More.",
+                           "Read from /opt/fictional/log per trial. More.",
+                           "Read from fictional/logs/ per trial. More.",
+                           "The `turns` field per trial. More."):
+            with self.subTest(definition=definition):
+                self.assertEqual(metric_summary({"definition": definition}), "")
+        # Plain words with a slash or a number stay.
+        self.assertEqual(metric_summary({"definition": "Pass/fail share over 1.5 runs. More."}),
+                         "Pass/fail share over 1.5 runs.")
+        # The author's summary is used as written.
+        self.assertEqual(metric_summary({"summary": "Uses tally.py.", "definition": "x"}), "Uses tally.py.")
+
+    def test_one_arm_tile_tip_leaves_out_notes_that_only_repeat_coverage_or_the_tile(self):
+        """Old inputs carry a note that only states coverage; a fixture note repeats the tile's counts. Neither
+        reaches the tip, and with no summary either there is no icon."""
+        data = self.with_cost_metrics(self.one_arm())
+        data["headline_metric_ids"] = ["correct", "tokens"]
+        data["metrics"][-2]["summary"] = "Fictional tokens one trial used."
+        correct, tokens = (next(r for r in data["variants"][0]["summary"] if r["metric_id"] == ident)
+                           for ident in ("correct", "tokens"))
+        passed = "Test cases where the review reaches the expected conclusion. Higher is better."
+
+        def tips(correct_note, tokens_note):
+            for row, note in ((correct, correct_note), (tokens, tokens_note)):
+                row.pop("note", None)
+                row.update({"note": note} if note else {})
+            tiles = section(render(data, "digest"), "summary")
+            return dict(re.findall(r'id="tip-tile-([^"]+)">([^<]*)</span>', tiles))
+
+        # Coverage only, in the words of an old input; and the tile's own 3/4 said again.
+        self.assertEqual(tips("4 of 4 trials that are completed have a value; left unknown: 1 unknown value.",
+                              "4 of 4 trials that ran (finished or timed out) have a value."),
+                         {"correct": passed, "tokens": "Fictional tokens one trial used."})
+        self.assertEqual(tips("3 of 4 trials passed.", "4 of 4 trials have a value."),
+                         {"correct": passed, "tokens": "Fictional tokens one trial used."})
+        # A clause that says more than the tile stays; the coverage clause beside it goes.
+        self.assertEqual(tips("3 of 4 trials passed; 1 reran after a fictional fault.",
+                              "4 of 4 trials have a value. Output is a fictional lower bound."),
+                         {"correct": passed + " 1 reran after a fictional fault.",
+                          "tokens": "Fictional tokens one trial used. Output is a fictional lower bound."})
+        # No summary and no clean definition sentence: no icon, whatever the note says.
+        data["metrics"][-2].pop("summary")
+        data["metrics"][-2]["definition"] = "Mean of total_tokens per trial."
+        self.assertNotIn("tokens", tips(None, "Output is a fictional lower bound."))
+
+    def test_comparison_tile_tips_are_the_summary_and_direction_only(self):
+        """The shipped demo: a comparison tile never gains the baseline's note; its table shows the notes."""
+        from report_format import metric_tip
+        demo = json.loads((ROOT / "examples/review-demo.json").read_text())
+        tiles = section(render(demo, "digest"), "summary")
+        tips = dict(re.findall(r'id="tip-tile-([^"]+)">([^<]*)</span>', tiles))
+        metrics = {m["id"]: m for m in demo["metrics"] if m["id"] in tips}
+        self.assertEqual(sorted(metrics), sorted(demo["headline_metric_ids"]))
+        for ident, metric in metrics.items():
+            with self.subTest(tile=ident):
+                self.assertEqual(tips[ident], html.escape(metric_tip(metric)))
+                self.assertNotIn("across 4", tips[ident])
+
+    def test_mean_metric_with_trials_without_a_value_shows_the_notice(self):
+        """A per-trial mean over fewer trials than completed names the trials without a value, as a rate does."""
+        data = self.one_arm()
+        data["metrics"].append({"id": "share", "label": "Hidden checks passed", "definition": "Fictional share.",
+                                "unit": "percent", "aggregation": "mean_per_completed_trial",
+                                "direction": "higher", "comparison_eligible": False})
+        variant = data["variants"][0]
+        completed = [r for r in variant["results"] if r["status"] == "completed"]
+        for index, result in enumerate(completed):
+            result.setdefault("scores", {})["share"] = None if index == 0 else 90.0
+        variant["summary"].append({"metric_id": "share", "value": 90.0, "numerator": None,
+                                   "denominator": len(completed) - 1})
+        results = section(render(data, "digest"), "scores")
+        stat = results[results.index('data-metric="share"'):]
+        stat = stat[:stat.index("</div>")]
+        self.assertIn(f'<span class="partial">1 trial without a value · test case '
+                      f'<a href="#case-{completed[0]["case_id"]}">{completed[0]["case_id"]}</a></span>', stat)
 
     def test_last_metric_tile_opens_its_tip_toward_the_left(self):
         tiles = section(render(self.with_cost_metrics(self.one_arm()), "digest"), "summary")

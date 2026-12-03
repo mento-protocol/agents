@@ -5,8 +5,8 @@ from report_cases import case_outcomes
 from report_comparison import comparison, scoped_results
 from report_conclusion import answer_box, terms
 from report_cost import cost_tile
-from report_format import (check_note, counts_trials, display_label, format_duration, is_binary_rate, metric_tip,
-                           partial_text, per_trial_text, rate_value, row_step, value_html)
+from report_format import (check_note, counts_trials, display_label, format_duration, informative_note,
+                           is_binary_rate, metric_tip, partial_text, per_trial_text, rate_value, row_step, value_html)
 from report_html import (arm_label, cases_text, display, esc, heading, info, is_one_arm, list_html, ordered_variants, pill,
                          prose, revision)
 from report_schema_extras import outcome_metric_id
@@ -237,8 +237,9 @@ def metric_tile(data, metric, last=False):
     rows = [summary_row(v, metric) for v in variants]
     if not any(is_known(row) for row in rows):
         return ""
-    # A one-arm tile carries the author's note on its value in the tip; a comparison table shows the notes.
-    tip = metric_tip(metric, (rows[0].get("note") or "") if is_one_arm(data) else "")
+    # A one-arm tile's tip adds the author's note on its value when the note says more than the tile; a
+    # comparison table shows the notes, so a comparison tile's tip never carries the baseline's note.
+    tip = metric_tip(metric, informative_note(rows[0].get("note"), rows[0]) if is_one_arm(data) else "")
     name = tile_label(data, metric)
     icon = info(tip, f'tile-{metric["id"]}', name, end=last) if tip else ""
     label = f'<dt>{esc(name)}{icon}</dt>'
