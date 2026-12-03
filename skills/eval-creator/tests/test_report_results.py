@@ -441,6 +441,21 @@ class ReportResultsTests(unittest.TestCase):
         self.assertIn("Unknown", row)
         self.assertNotIn("delta-worse", row)
 
+    def test_usage_with_only_a_list_price_still_shows_the_price(self):
+        """Usage whose only known value is `list_price_usd` still counts as recorded: the totals show the price,
+        and every other resource is Unknown."""
+        data = self.one_arm()
+        usage = data["variants"][0]["usage"]
+        for key in list(usage):
+            usage[key] = None
+        usage["list_price_usd"] = 12
+        scores = section(render(data, "digest"), "scores")
+        stat = block(scores, 'data-scope="usage" data-resource="list_price_usd"', "</div>")
+        self.assertIn("Cost at API list prices", stat)
+        self.assertIn("$12.00", stat)
+        usage["list_price_usd"] = None
+        self.assertNotIn('data-resource="list_price_usd"', section(render(data, "digest"), "scores"))
+
     def test_list_price_is_validated_like_the_other_resources(self):
         for scope in ("usage", "overhead"):
             for bad in (-1, "41", True, float("inf")):

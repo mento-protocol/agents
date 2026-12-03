@@ -318,6 +318,20 @@ class ReportCasesTests(unittest.TestCase):
         found = case_outcomes(data)["baseline", "missing-check"]
         self.assertEqual((found["kind"], found["label"]), ("not-run", "Partly graded · 1 of 2"))
 
+    def test_a_running_even_plan_keeps_its_share_when_a_test_case_has_all_its_trials(self):
+        """A test case that already has its full even share does not make the plan uneven: scope-leak has both of
+        its 2 trials, so missing-check, with 1 of 2, is still only partly graded."""
+        data = self.one_arm()
+        variant = data["variants"][0]
+        first = next(r for r in variant["results"] if r["case_id"] == "scope-leak")
+        variant["results"].append(dict(copy.deepcopy(first), trial=2))
+        variant.update(status="running", planned=8, completed=sum(1 for r in variant["results"]
+                                                                  if r["status"] == "completed"))
+        data["run"]["status"] = "running"
+        data["conclusion"]["status"] = "incomplete"
+        found = case_outcomes(data)["baseline", "missing-check"]
+        self.assertEqual((found["kind"], found["label"]), ("not-run", "Partly graded · 1 of 2"))
+
     def test_a_fail_with_an_ungraded_repeat_stays_a_failure(self):
         data = self.repeat_of_missing_check()
         first = next(r for r in data["variants"][0]["results"] if r["case_id"] == "missing-check")
