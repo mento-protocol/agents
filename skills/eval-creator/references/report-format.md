@@ -74,10 +74,15 @@ One template renders every run. The page has these parts, in order:
    measures (`summary`, or a short first sentence of `definition`) carries an
    info icon with that text, the direction in words ("Higher is better." or
    "Lower is better.") and, on a one-arm page, the clauses of the version's
-   `summary[].note` that say more than the tile. A one-arm tile also names the
+   `summary[].note` that say more than the tile. Every tip shows its parts on
+   lines of their own: what the number measures, then the direction in a
+   small muted line, then a note only when one adds information. A one-arm tile also names the
    trials without a value, such
-   as `1 trial without a value · test case scope-leak`. The repair tile and the
-   comparison's time and tokens tile carry a constant tip. The info icon is a
+   as `1 trial without a value · test case scope-leak`. The repair tile's tip
+   says in one sentence why the test cases need repair, then names each case
+   defect on a line of its own as `ID: cause`, cut at a word near 120
+   characters; after six lines one more line counts the rest. The
+   comparison's time and tokens tile carries a constant tip. The info icon is a
    button named "About <label>"; its tip shows on hover and on keyboard
    focus. Escape hides it while focus stays on the button, or, for a tip that
    the pointer opened, until the pointer leaves the icon. The label's
@@ -138,7 +143,8 @@ metric's `summary` (or a short first sentence of `definition`), the
 direction in words ("Higher is better." or "Lower is better.") and, as on a
 one-arm tile, the clauses of `summary[].note` that say more than the coverage
 line, such as why trials were left out; a clause that only states coverage
-stays out. A tip holds three sentences at most. The fallback
+stays out. A whole tip holds three sentences at most: the summary keeps room
+for the direction, and the note gets the sentences that are left. The fallback
 skips a sentence that holds a code word, such as a snake_case name, a file
 name or a path. With no summary and no such short sentence there is no icon,
 so write a `summary` for every metric. Words that every stat in a group shares, such as

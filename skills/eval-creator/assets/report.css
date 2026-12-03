@@ -243,6 +243,18 @@ header :focus-visible {
 .has-info:is(:hover, :focus-within) > .tip {
   display: block;
 }
+/* A tip reads in lines: what the number measures, then the direction, small and muted, then a note. */
+.tip-line {
+  display: block;
+}
+.tip-line + .tip-line {
+  margin-top: var(--space-1);
+}
+.tip-direction {
+  color: #bccdc8;
+  font-size: var(--fs-1);
+  font-weight: 600;
+}
 /* The last word of a label and its icon stay on one line, so the icon never sits alone. */
 .label-end {
   white-space: nowrap;

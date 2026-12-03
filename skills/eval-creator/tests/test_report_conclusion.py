@@ -256,14 +256,16 @@ class ConclusionTests(unittest.TestCase):
         output = render(data, "digest")
         self.assertIn(f'<dd class="tile-note">{note}</dd>', section(output, "summary"))
         self.assertNotIn(note, section(output, "scores"))
-        # As a stat, it keeps a short flag under the value, so the row stays even; its tip stays two sentences.
+        # As a stat, it keeps a short flag under the value, so the row stays even; its tip stays two lines.
         data["headline_metric_ids"] = ["correct"]
         output = render(data, "digest")
         stat = section(output, "scores").split('data-metric="unsupported"', 1)[1].split("</dd></div>", 1)[0]
         meta = stat[stat.index('<dd class="stat-meta">'):]
         self.assertIn("required checks only", meta)
         self.assertNotIn(note, meta)
-        self.assertRegex(stat[stat.index('role="tooltip"'):], r'^role="tooltip" id="[^"]+">[^<.]+\. Lower is better\.</span>')
+        self.assertRegex(stat[stat.index('role="tooltip"'):],
+                         r'^role="tooltip" id="[^"]+"><span class="tip-line">[^<.]+\.</span> '
+                         r'<span class="tip-line tip-direction">Lower is better\.</span></span>')
         self.assertNotIn("stat-note", output)
         self.assertNotIn(note, section(output, "scores"))
         multi = self.required_and_reported(copy.deepcopy(self.data))

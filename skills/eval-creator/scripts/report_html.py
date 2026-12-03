@@ -2,6 +2,7 @@
 import functools
 import html
 import re
+from typing import NamedTuple
 
 
 # A macOS or Linux home folder in escaped text: the user's folder under `Users` or `home` at the root, at the end
@@ -27,28 +28,51 @@ def cases_text(count):
     return f'{count} test case{"" if count == 1 else "s"}'
 
 
-def info(text, ident, label, end=False):
-    """A small `i` button whose tooltip shows `text` on hover and on keyboard focus, through CSS only; Escape
+class Tip(NamedTuple):
+    """A tooltip in lines: what the number measures, the direction in words, then notes that add information.
+    Each part shows on a line of its own, so a tip never runs on as one paragraph."""
+    summary: str
+    direction: str = ""
+    lines: tuple = ()
+
+
+def as_tip(value):
+    """A Tip from a Tip or from plain text, which is then the summary alone."""
+    return value if isinstance(value, Tip) else Tip(str(value or ""))
+
+
+def tip_body(tip):
+    """The lines of a tip as safe HTML. A space separates the lines, so a screen reader reads them as sentences."""
+    parts = [f'<span class="tip-line">{esc(tip.summary)}</span>']
+    if tip.direction:
+        parts.append(f'<span class="tip-line tip-direction">{esc(tip.direction)}</span>')
+    parts += [f'<span class="tip-line">{esc(line)}</span>' for line in tip.lines if line]
+    return " ".join(parts)
+
+
+def info(tip, ident, label, end=False):
+    """A small `i` button whose tooltip shows `tip` on hover and on keyboard focus, through CSS only; Escape
     hides it and keeps focus on the button (the page script marks the wrapper until the button loses focus).
 
-    `ident` must be unique on the page: it names the tooltip that the button's aria-describedby points to.
-    `label` names what the tooltip is about, so a screen reader says "About <label>". `end` anchors the tooltip
-    to the button's right edge, for a host at the right of its row."""
+    `tip` is a Tip or plain text. `ident` must be unique on the page: it names the tooltip that the button's
+    aria-describedby points to. `label` names what the tooltip is about, so a screen reader says "About <label>".
+    `end` anchors the tooltip to the button's right edge, for a host at the right of its row."""
     tip_id = esc(f"tip-{ident}")
     edge = " tip-end" if end else ""
     return (f'<span class="has-info"><button type="button" class="info" aria-label="About {esc(label)}" '
             f'aria-describedby="{tip_id}"><span aria-hidden="true">i</span></button>'
-            f'<span class="tip{edge}" role="tooltip" id="{tip_id}">{esc(text)}</span></span>')
+            f'<span class="tip{edge}" role="tooltip" id="{tip_id}">{tip_body(as_tip(tip))}</span></span>')
 
 
-def label_info(label, text, ident, end=False):
-    """`label` as safe HTML with its info icon, or alone when `text` is empty. The last word and the icon share
-    one span that does not wrap, so the icon never sits alone on a line."""
-    if not text:
+def label_info(label, tip, ident, end=False):
+    """`label` as safe HTML with its info icon, or alone when the tip has no summary. The last word and the icon
+    share one span that does not wrap, so the icon never sits alone on a line."""
+    tip = as_tip(tip)
+    if not tip.summary:
         return esc(label)
     head, _, last = str(label).rpartition(" ")
     lead = esc(head + " ") if head else ""
-    return f'{lead}<span class="label-end">{esc(last)}{info(text, ident, label, end)}</span>'
+    return f'{lead}<span class="label-end">{esc(last)}{info(tip, ident, label, end)}</span>'
 
 
 @functools.lru_cache(maxsize=8)

@@ -13,7 +13,7 @@ from decimal import localcontext
 from report_cases import GLYPHS
 from report_comparison import trial_set_issue
 from report_format import fixed, huge_text, row_step, to_decimal, value_html
-from report_html import arm_label, esc, label_info, ordered_variants
+from report_html import Tip, arm_label, esc, label_info, ordered_variants
 
 ARROWS = {True: GLYPHS["fixed"], False: GLYPHS["regressed"]}
 DIRECTED = {("usage", "seconds"), ("usage", "input_tokens"), ("usage", "output_tokens")}
@@ -23,8 +23,8 @@ TILE_LABEL = "Time and input tokens"
 # Generated tiles name their tips with `gen-`, metric tiles with `tile-`, so a metric called `cost` never
 # shares an ID with this tile.
 GENERATED_TIP_ID = "gen-cost"
-TILE_TIP = ("Each version's trial times and input tokens, added over all its trials. Setup and grading are not "
-            "counted.")
+TILE_TIP = Tip("Each version's trial times and input tokens, added over all its trials.",
+               lines=("Setup and grading are not counted.",))
 
 
 def unit(key):

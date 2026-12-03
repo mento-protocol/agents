@@ -28,6 +28,15 @@ def dt_labels(markup):
     """The text of each stat label, with the span that keeps its last word beside its info icon left out."""
     return re.findall(r"<dt>([^<]+)<", markup.replace('<span class="label-end">', ""))
 
+
+TIP = re.compile(r'role="tooltip" id="tip-([^"]+)">((?:<span class="tip-line[^"]*">[^<]*</span> ?)+)</span>')
+
+
+def tips_in(markup):
+    """Tooltip ID (without `tip-`) -> its lines, as escaped text, in order."""
+    return {ident: re.findall(r'<span class="tip-line[^"]*">([^<]*)</span>', body) for ident, body in TIP.findall(markup)}
+
+
 class ReportResultsTests(unittest.TestCase):
     def setUp(self):
         self.data = json.loads((ROOT / "examples/review-demo.json").read_text())
@@ -59,8 +68,8 @@ class ReportResultsTests(unittest.TestCase):
         self.assertNotRegex(scores, r"(?i)\bbest\b")
         self.assertNotIn("What these numbers mean", scores)
         self.assertNotIn("metric-definitions", scores)
-        self.assertIn('id="tip-stat-correct">Test cases where the review reaches the expected conclusion. '
-                      'Higher is better.</span>', scores)
+        self.assertEqual(tips_in(scores)["stat-correct"],
+                         ["Test cases where the review reaches the expected conclusion.", "Higher is better."])
 
     def test_one_arm_results_leave_out_the_headline_tiles(self):
         """The demo's tiles show missed and unsupported, so Results lists only the other two metrics."""
@@ -94,9 +103,9 @@ class ReportResultsTests(unittest.TestCase):
                       '<button type="button" class="info" '
                       'aria-label="About Known defects found" aria-describedby="tip-stat-found">', scores)
         # The demo's note names the labeled defects, which the words under the value do not, so it stays.
-        self.assertIn('id="tip-stat-found">Known defects the review reported, over all trials. '
-                      'Higher is better. Known defects found among 2 labeled defects across 4 graded trials.</span>',
-                      scores)
+        self.assertEqual(tips_in(scores)["stat-found"],
+                         ["Known defects the review reported, over all trials.", "Higher is better.",
+                          "Known defects found among 2 labeled defects across 4 graded trials."])
         # A context-only metric with no short summary and no note says nothing, so it has no icon.
         found.update(direction="context", definition="x" * 200)
         found.pop("summary")
@@ -114,17 +123,23 @@ class ReportResultsTests(unittest.TestCase):
         found["summary"] = "Known defects the review reported."
         row = next(r for r in data["variants"][0]["summary"] if r["metric_id"] == "found")
         row["note"] = "Two fictional trials were excluded because their grader timed out."
-        tip = block(section(render(data, "digest"), "scores"), 'id="tip-stat-found">', "</span>")
-        self.assertEqual(tip, 'id="tip-stat-found">Known defects the review reported. Higher is better. '
-                              'Two fictional trials were excluded because their grader timed out.')
+        def tip():
+            return tips_in(section(render(data, "digest"), "scores"))["stat-found"]
+        self.assertEqual(tip(), ["Known defects the review reported.", "Higher is better.",
+                                 "Two fictional trials were excluded because their grader timed out."])
         row["note"] = "One trial has no value."
-        tip = block(section(render(data, "digest"), "scores"), 'id="tip-stat-found">', "</span>")
-        self.assertEqual(tip, 'id="tip-stat-found">Known defects the review reported. Higher is better.')
+        self.assertEqual(tip(), ["Known defects the review reported.", "Higher is better."])
         # Three sentences at most: the summary, the direction and the first sentence of the note.
         row["note"] = "Fictional grader A scored this. Fictional grader B checked it. A third sentence."
-        tip = block(section(render(data, "digest"), "scores"), 'id="tip-stat-found">', "</span>")
-        self.assertEqual(tip, 'id="tip-stat-found">Known defects the review reported. Higher is better. '
-                              'Fictional grader A scored this.')
+        self.assertEqual(tip(), ["Known defects the review reported.", "Higher is better.",
+                                 "Fictional grader A scored this."])
+        # The cap holds for the whole tip: a summary of three sentences keeps two, so the direction still
+        # fits, and the note has no room left.
+        found["summary"] = "Fictional one. Fictional two. Fictional three."
+        self.assertEqual(tip(), ["Fictional one. Fictional two.", "Higher is better."])
+        # Without a direction the summary keeps all three sentences.
+        found["direction"] = "context"
+        self.assertEqual(tip(), ["Fictional one. Fictional two. Fictional three."])
 
     def test_only_per_trial_aggregations_read_as_per_trial(self):
         """`mean_per_request` is a mean over the runner's own unit: its label stays and no words say "trial"."""
@@ -335,8 +350,8 @@ class ReportResultsTests(unittest.TestCase):
         output = render(self.one_arm(), "digest")
         note = self.data["variants"][0]["summary"][0]["note"]
         self.assertNotIn(note, output)
-        self.assertIn('id="tip-stat-correct">Test cases where the review reaches the expected conclusion. '
-                      'Higher is better.</span>', section(output, "scores"))
+        self.assertEqual(tips_in(section(output, "scores"))["stat-correct"],
+                         ["Test cases where the review reaches the expected conclusion.", "Higher is better."])
 
     def test_methods_disclosure_counts_rules_and_omits_an_empty_list(self):
         output = render(self.data, "digest")
@@ -595,8 +610,9 @@ class ReportResultsTests(unittest.TestCase):
                          ["Elapsed time", "Summed trial time", "Input tokens", "Cached input (part of input)",
                           "Output tokens"])
         self.assertIn('<dd class="stat-value"><span class="numeric" title="202 s">3 min 22 s</span></dd>', totals)
-        self.assertIn('id="tip-total-elapsed">Time on the clock from the start to the end of the run, including '
-                      'setup and grading. The run&#x27;s time limit shows under it.</span>', totals)
+        self.assertEqual(tips_in(totals)["total-elapsed"],
+                         ["Time on the clock from the start to the end of the run, including setup and grading.",
+                          "The run&#x27;s time limit shows under it."])
         # The time limit stays beside the elapsed time after a complete run.
         self.assertIn('<dd class="stat-value"><span class="numeric" title="202 s">3 min 22 s</span></dd>'
                       '<dd class="stat-meta">of a 20 min limit</dd></div>', totals)
@@ -605,14 +621,14 @@ class ReportResultsTests(unittest.TestCase):
         self.assertEqual(totals.count("not recorded"), 1)
         # Each total says what it adds up in its tooltip; no note sits under the totals. Summed trial time names
         # parallel trials only when it is more than the elapsed time on the page.
-        self.assertIn('id="tip-total-usage-seconds">Each trial&#x27;s own time added together.</span>', totals)
+        self.assertEqual(tips_in(totals)["total-usage-seconds"], ["Each trial&#x27;s own time added together."])
         for summed, elapsed, parallel in ((84, 202, False), (202, 202, False), (500, 202, True), (500, None, False)):
             data["variants"][0]["usage"]["seconds"] = summed
             data["run"]["elapsed_seconds"] = elapsed
             with self.subTest(summed=summed, elapsed=elapsed):
-                tip = re.search(r'id="tip-total-usage-seconds">([^<]+)<', render(data, "digest")).group(1)
-                self.assertEqual(tip, "Each trial&#x27;s own time added together." + (
-                    " Trials ran in parallel, so this is more than the elapsed time of the run." if parallel else ""))
+                tip = tips_in(render(data, "digest"))["total-usage-seconds"]
+                self.assertEqual(tip, ["Each trial&#x27;s own time added together."] + (
+                    ["Trials ran in parallel, so this is more than the elapsed time of the run."] if parallel else []))
         data["variants"][0]["usage"]["seconds"], data["run"]["elapsed_seconds"] = 84, 202
         self.assertEqual(totals.count('role="tooltip"'), 5)
         self.assertNotIn('class="note"', totals)
@@ -631,10 +647,10 @@ class ReportResultsTests(unittest.TestCase):
                          ["Setup and grading time", "Setup and grading input tokens", "Setup and grading cached input",
                           "Setup and grading output tokens"])
         self.assertNotIn("Summed trial time", overhead)
-        tips = dict(re.findall(r'id="tip-total-(\w+-\w+?)">([^<]+)</span>', totals))
+        tips = {k[len("total-"):]: v for k, v in tips_in(totals).items() if k.startswith("total-")}
         for key in ("seconds", "input_tokens", "cached_input_tokens", "output_tokens"):
             self.assertNotEqual(tips[f"overhead-{key}"], tips[f"usage-{key}"], key)
-            self.assertIn("setup and grading", tips[f"overhead-{key}"].lower(), key)
+            self.assertIn("setup and grading", tips[f"overhead-{key}"][0].lower(), key)
         # The elapsed time spans both scopes, so it gets a row of its own before the captioned rows.
         self.assertIn('<h3>Totals for the whole run</h3><dl class="stat-grid totals-grid totals-elapsed">'
                       '<div class="stat" data-resource="elapsed">', totals)

@@ -109,7 +109,8 @@ class LabelTests(unittest.TestCase):
         self.assertIn('data-resource="seconds"><dt>Summed trial <span class="label-end">time<span class="has-info">',
                       output)
         # The demo's 84 s of trials took 202 s on the clock, so the tip says only what the number is.
-        self.assertIn('id="tip-total-usage-seconds">Each trial&#x27;s own time added together.</span>', output)
+        self.assertIn('id="tip-total-usage-seconds"><span class="tip-line">Each trial&#x27;s own time added '
+                      'together.</span></span>', output)
         self.assertNotIn("parallel", output[output.index('id="usage"'):])
         self.assertNotIn("Recorded time", output)
 
@@ -287,15 +288,28 @@ class InfoTipTests(unittest.TestCase):
         markup = info("Counts each fictional trial.", "solved", "Passed")
         self.assertEqual(markup, '<span class="has-info"><button type="button" class="info" aria-label="About Passed" '
                                  'aria-describedby="tip-solved"><span aria-hidden="true">i</span></button>'
-                                 '<span class="tip" role="tooltip" id="tip-solved">Counts each fictional trial.'
-                                 '</span></span>')
+                                 '<span class="tip" role="tooltip" id="tip-solved"><span class="tip-line">Counts each '
+                                 'fictional trial.</span></span></span>')
+
+    def test_tip_shows_summary_direction_and_notes_on_lines_of_their_own(self):
+        """A tip never runs on as one paragraph: the summary, the direction (small and muted), then each note."""
+        from report_html import Tip, info
+        markup = info(Tip("Counts each fictional trial.", "Higher is better.", ("One fictional note.", "")), "s", "S")
+        self.assertIn('id="tip-s"><span class="tip-line">Counts each fictional trial.</span> '
+                      '<span class="tip-line tip-direction">Higher is better.</span> '
+                      '<span class="tip-line">One fictional note.</span></span>', markup)
+        self.assertNotIn('<span class="tip-line"></span>', markup)
+        self.assertIn("display: block", rule(CSS, ".tip-line"))
+        direction = rule(CSS, ".tip-direction")
+        self.assertIn("font-size: var(--fs-1)", direction)
+        self.assertIn("color: #bccdc8", direction)
 
     def test_text_and_ident_are_escaped_and_end_flips_the_edge(self):
         from report_html import info
         markup = info('<b>"x"</b> & y', 'a"b', '<i>"L"</i>', end=True)
         self.assertIn('aria-label="About &lt;i&gt;&quot;L&quot;&lt;/i&gt;" aria-describedby="tip-a&quot;b"', markup)
-        self.assertIn('<span class="tip tip-end" role="tooltip" id="tip-a&quot;b">'
-                      '&lt;b&gt;&quot;x&quot;&lt;/b&gt; &amp; y</span>', markup)
+        self.assertIn('<span class="tip tip-end" role="tooltip" id="tip-a&quot;b"><span class="tip-line">'
+                      '&lt;b&gt;&quot;x&quot;&lt;/b&gt; &amp; y</span></span>', markup)
         self.assertNotIn("<b>", markup)
 
     def test_tip_shows_on_hover_and_focus_with_css_only(self):

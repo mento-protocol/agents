@@ -30,6 +30,14 @@ def tile_names(summary):
     return re.findall(r"<dt>([^<]+)", tiles.replace('<span class="label-end">', ""))
 
 
+TIP = re.compile(r'role="tooltip" id="tip-([^"]+)">((?:<span class="tip-line[^"]*">[^<]*</span> ?)+)</span>')
+
+
+def tips_in(markup):
+    """Tooltip ID (without `tip-`) -> its lines, as escaped text, in order."""
+    return {ident: re.findall(r'<span class="tip-line[^"]*">([^<]*)</span>', body) for ident, body in TIP.findall(markup)}
+
+
 class ReportSummaryTests(unittest.TestCase):
     def setUp(self):
         self.data = json.loads((ROOT / "examples/review-demo.json").read_text())
@@ -371,18 +379,21 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertIn('<dt><span class="label-end">Passed<span class="has-info"><button type="button" class="info" '
                       'aria-label="About Passed" '
                       'aria-describedby="tip-tile-correct">', tiles)
-        # The fixture's note only repeats the tile's 3/4, so the tip is the summary and the direction.
-        self.assertIn('id="tip-tile-correct">Share of trials whose verdict matches the fictional key. '
-                      'Higher is better.</span>', tiles)
-        # A note that says more than the tile follows them.
+        # The fixture's note only repeats the tile's 3/4, so the tip is the summary and the direction, each on a
+        # line of its own; the direction line is the small muted one.
+        self.assertEqual(tips_in(tiles)["tile-correct"],
+                         ["Share of trials whose verdict matches the fictional key.", "Higher is better."])
+        self.assertIn('id="tip-tile-correct"><span class="tip-line">Share of trials whose verdict matches the '
+                      'fictional key.</span> <span class="tip-line tip-direction">Higher is better.</span></span>', tiles)
+        # A note that says more than the tile follows them on a third line.
         note = "One trial reran after a fictional network fault."
         data["variants"][0]["summary"][0]["note"] = note
-        self.assertIn(f'id="tip-tile-correct">Share of trials whose verdict matches the fictional key. '
-                      f'Higher is better. {note}</span>', render(data, "digest"))
+        self.assertEqual(tips_in(render(data, "digest"))["tile-correct"],
+                         ["Share of trials whose verdict matches the fictional key.", "Higher is better.", note])
         del data["metrics"][0]["summary"]
         data["metrics"][0]["definition"] = "One fictional sentence. A second sentence."
-        self.assertIn(f'id="tip-tile-correct">One fictional sentence. Higher is better. {note}</span>',
-                      render(data, "digest"))
+        self.assertEqual(tips_in(render(data, "digest"))["tile-correct"],
+                         ["One fictional sentence.", "Higher is better.", note])
         # With no short sentence there is no icon: a note alone does not say what the number measures.
         data["metrics"][0]["definition"] = "x" * 161 + "."
         self.assertNotIn("tip-tile-correct", render(data, "digest"))
@@ -457,26 +468,26 @@ class ReportSummaryTests(unittest.TestCase):
         data["metrics"][-2]["summary"] = "Fictional tokens one trial used."
         correct, tokens = (next(r for r in data["variants"][0]["summary"] if r["metric_id"] == ident)
                            for ident in ("correct", "tokens"))
-        passed = "Test cases where the review reaches the expected conclusion. Higher is better."
+        passed = ["Test cases where the review reaches the expected conclusion.", "Higher is better."]
 
         def tips(correct_note, tokens_note):
             for row, note in ((correct, correct_note), (tokens, tokens_note)):
                 row.pop("note", None)
                 row.update({"note": note} if note else {})
             tiles = section(render(data, "digest"), "summary")
-            return dict(re.findall(r'id="tip-tile-([^"]+)">([^<]*)</span>', tiles))
+            return {k[len("tile-"):]: v for k, v in tips_in(tiles).items()}
 
         # Coverage only, in the words of an old input; and the tile's own 3/4 said again.
         self.assertEqual(tips("4 of 4 trials that are completed have a value; left unknown: 1 unknown value.",
                               "4 of 4 trials that ran (finished or timed out) have a value."),
-                         {"correct": passed, "tokens": "Fictional tokens one trial used."})
+                         {"correct": passed, "tokens": ["Fictional tokens one trial used."]})
         self.assertEqual(tips("3 of 4 trials passed.", "4 of 4 trials have a value."),
-                         {"correct": passed, "tokens": "Fictional tokens one trial used."})
+                         {"correct": passed, "tokens": ["Fictional tokens one trial used."]})
         # A clause that says more than the tile stays; the coverage clause beside it goes.
         self.assertEqual(tips("3 of 4 trials passed; 1 reran after a fictional fault.",
                               "4 of 4 trials have a value. Output is a fictional lower bound."),
-                         {"correct": passed + " 1 reran after a fictional fault.",
-                          "tokens": "Fictional tokens one trial used. Output is a fictional lower bound."})
+                         {"correct": passed + ["1 reran after a fictional fault."],
+                          "tokens": ["Fictional tokens one trial used.", "Output is a fictional lower bound."]})
         # No summary and no clean definition sentence: no icon, whatever the note says.
         data["metrics"][-2].pop("summary")
         data["metrics"][-2]["definition"] = "Mean of total_tokens per trial."
@@ -487,13 +498,15 @@ class ReportSummaryTests(unittest.TestCase):
         from report_format import metric_tip
         demo = json.loads((ROOT / "examples/review-demo.json").read_text())
         tiles = section(render(demo, "digest"), "summary")
-        tips = dict(re.findall(r'id="tip-tile-([^"]+)">([^<]*)</span>', tiles))
+        tips = {k[len("tile-"):]: v for k, v in tips_in(tiles).items()}
         metrics = {m["id"]: m for m in demo["metrics"] if m["id"] in tips}
         self.assertEqual(sorted(metrics), sorted(demo["headline_metric_ids"]))
         for ident, metric in metrics.items():
             with self.subTest(tile=ident):
-                self.assertEqual(tips[ident], html.escape(metric_tip(metric)))
-                self.assertNotIn("across 4", tips[ident])
+                tip = metric_tip(metric)
+                self.assertEqual(tip.lines, ())
+                self.assertEqual(tips[ident], [html.escape(part) for part in (tip.summary, tip.direction) if part])
+                self.assertNotIn("across 4", " ".join(tips[ident]))
 
     def test_mean_metric_with_trials_without_a_value_shows_the_notice(self):
         """A per-trial mean over fewer trials than completed names the trials without a value, as a rate does."""
@@ -598,8 +611,9 @@ class ReportSummaryTests(unittest.TestCase):
         tile = tile[:tile.index("</div>")]
         self.assertIn('<button type="button" class="info" aria-label="About Time and input tokens" '
                       'aria-describedby="tip-gen-cost">', tile)
-        self.assertIn('<span class="tip tip-end" role="tooltip" id="tip-gen-cost">Each version&#x27;s trial times '
-                      'and input tokens, added over all its trials. Setup and grading are not counted.</span>', tile)
+        self.assertEqual(tips_in(tile)["gen-cost"], ["Each version&#x27;s trial times and input tokens, added over "
+                                                     "all its trials.", "Setup and grading are not counted."])
+        self.assertIn('<span class="tip tip-end" role="tooltip" id="tip-gen-cost"><span class="tip-line">', tile)
         self.assertIn('<strong class="numeric" title="110 s">1 min 50 s</strong> <span class="delta delta-worse">', tile)
         self.assertIn("Worse · 31% more</span>", tile)
         self.assertIn("10.3K</strong> input tokens <span class=\"delta delta-worse\">", tile)
@@ -655,12 +669,12 @@ class ReportSummaryTests(unittest.TestCase):
         body = output[output.index("<body>"):output.index("<script>")]
         ids = re.findall(r'\sid="([^"]+)"', body)
         self.assertEqual(len(ids), len(set(ids)))
-        tips = dict(re.findall(r'role="tooltip" id="([^"]+)">(.*?)</span>', body))
+        tips = tips_in(body)
         for name, ident in (("Time and input tokens", "tip-gen-cost"),
                             ("Test cases that need repair", "tip-gen-repair")):
             self.assertIn(f'aria-label="About {name}" aria-describedby="{ident}"', body)
-        self.assertTrue(tips["tip-gen-cost"].startswith("Each version&#x27;s trial times"))
-        self.assertTrue(tips["tip-gen-repair"].startswith("Test cases whose own pass rule is wrong"))
+        self.assertTrue(tips["gen-cost"][0].startswith("Each version&#x27;s trial times"))
+        self.assertTrue(tips["gen-repair"][0].startswith("These test cases are broken"))
         self.assertIn('aria-describedby="tip-tile-cost"', body)
         self.assertIn('aria-describedby="tip-tile-repair"', body)
         for ident in re.findall(r'aria-describedby="([^"]+)"', body):
@@ -674,9 +688,12 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertIn('<dt>Test cases that need <span class="label-end">repair<span class="has-info">'
                       '<button type="button" class="info" '
                       'aria-label="About Test cases that need repair" aria-describedby="tip-gen-repair">', summary)
-        self.assertIn('<span class="tip tip-end" role="tooltip" id="tip-gen-repair">Test cases whose own pass rule is '
-                      'wrong, so a failure says nothing about the version. Repair them before you compare versions.'
-                      '</span></span></span></dt><dd class="tile-value numeric">1</dd>'
+        # The tip says why in one sentence, then names each case defect and its cause on a line of its own.
+        cause = data["conclusion"]["failures"][0]["cause"]
+        self.assertEqual(tips_in(summary)["gen-repair"],
+                         ["These test cases are broken, so their failures say nothing about the version. Repair them "
+                          "before you compare versions.", f"scope-leak: {cause}"])
+        self.assertIn('</span></span></span></dt><dd class="tile-value numeric">1</dd>'
                       '<dd class="tile-sub">3 of 4 test cases fit · <a href="#case-scope-leak">scope-leak</a></dd>', summary)
         self.assertIn('id="case-scope-leak"', output)
         del data["conclusion"]["failures"]

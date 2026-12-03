@@ -7,7 +7,7 @@ import math
 import re
 
 from report_comparison import scoped_results
-from report_html import cases_text, display, esc
+from report_html import Tip, cases_text, display, esc
 from report_schema_extras import METRIC_SUMMARY_LIMIT
 
 COST_UNITS = {"tokens", "token", "usd", "dollars", "seconds", "second", "sec", "s",
@@ -118,16 +118,19 @@ def sentences(text):
 
 
 def metric_tip(metric, note=""):
-    """A tile's or a stat's tooltip: what the metric measures and its direction, then the informative clauses of
-    the value's own note, up to TIP_SENTENCES sentences in all. Coverage stays out: the words under the value
-    already show it. Empty, so no icon, when the metric says nothing short about what it measures: a note alone
-    does not explain the number."""
+    """A tile's or a stat's tooltip as a Tip: what the metric measures, its direction, then the informative
+    clauses of the value's own note. The whole tip holds TIP_SENTENCES sentences at most: the summary keeps room
+    for the direction, and the note fills what is left. Coverage stays out: the words under the value already
+    show it. Empty, so no icon, when the metric says nothing short about what it measures: a note alone does not
+    explain the number."""
     summary = metric_summary(metric)
     if not summary:
-        return ""
-    head = [part for part in (summary, DIRECTION_SENTENCES.get(metric.get("direction"), "")) if part]
-    room = max(0, TIP_SENTENCES - sum(len(sentences(part)) for part in head))
-    return " ".join(head + sentences(note)[:room])
+        return Tip("")
+    direction = DIRECTION_SENTENCES.get(metric.get("direction"), "")
+    kept = sentences(summary)[:TIP_SENTENCES - (1 if direction else 0)]
+    room = TIP_SENTENCES - len(kept) - (1 if direction else 0)
+    extra = " ".join(sentences(note)[:room])
+    return Tip(" ".join(kept), direction, (extra,) if extra else ())
 
 
 # A clause that only says how many trials have a value; the words under the value, or the notice of trials

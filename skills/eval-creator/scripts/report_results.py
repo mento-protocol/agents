@@ -9,7 +9,8 @@ from report_cost import cost_issue, delta_html, is_directed
 from report_format import (DIRECTION_WORDS, check_note, counts_trials, coverage_text, display_label,
                            format_duration, informative_note, is_binary_rate, metric_group, metric_tip, partial_text,
                            per_trial_text, rate_value, row_step, scope_text, unit_label, value_html)
-from report_html import arm_label, display, esc, heading, is_one_arm, label_info, list_html, ordered_variants, prose
+from report_html import (Tip, arm_label, display, esc, heading, is_one_arm, label_info, list_html, ordered_variants,
+                         prose)
 from report_summary import tile_metrics, time_limit_text, trials_text
 
 GROUPS = (("quality", "Quality of the solutions"), ("cost", "Cost per trial"))
@@ -33,26 +34,29 @@ SCOPES = (("usage", "Trials"), ("overhead", "Setup and grading overhead"))
 OVERHEAD_NAMES = {"seconds": "Setup and grading time", "input_tokens": "Setup and grading input tokens",
                   "cached_input_tokens": "Setup and grading cached input",
                   "output_tokens": "Setup and grading output tokens"}
-# What each run total is, in the info tooltip of its stat, per scope; the same words for every run.
+# What each run total is, in the info tooltip of its stat, per scope; the same words for every run. The first line
+# says what the total adds up; a second line, when there is one, adds a note.
 TOTAL_TIPS = {
     "usage": {
-        "seconds": "Each trial's own time added together.",
-        "input_tokens": "Tokens sent to the model, added over every trial. Cached input is part of this number.",
-        "cached_input_tokens": "The part of the input tokens read from the cache. Input tokens already count it.",
-        "output_tokens": "Tokens the model wrote, added over every trial.",
+        "seconds": Tip("Each trial's own time added together."),
+        "input_tokens": Tip("Tokens sent to the model, added over every trial.",
+                            lines=("Cached input is part of this number.",)),
+        "cached_input_tokens": Tip("The part of the input tokens read from the cache.",
+                                   lines=("Input tokens already count it.",)),
+        "output_tokens": Tip("Tokens the model wrote, added over every trial."),
     },
     "overhead": {
-        "seconds": "Time spent on setup and grading, added over every trial.",
-        "input_tokens": ("Tokens that setup and grading sent to a model, added over every trial. Cached input is "
-                         "part of this number."),
-        "cached_input_tokens": "The part of the setup and grading input tokens read from the cache.",
-        "output_tokens": "Tokens a model wrote during setup and grading, added over every trial.",
+        "seconds": Tip("Time spent on setup and grading, added over every trial."),
+        "input_tokens": Tip("Tokens that setup and grading sent to a model, added over every trial.",
+                            lines=("Cached input is part of this number.",)),
+        "cached_input_tokens": Tip("The part of the setup and grading input tokens read from the cache."),
+        "output_tokens": Tip("Tokens a model wrote during setup and grading, added over every trial."),
     },
 }
-PARALLEL_TIP = " Trials ran in parallel, so this is more than the elapsed time of the run."
+PARALLEL_TIP = "Trials ran in parallel, so this is more than the elapsed time of the run."
 ELAPSED_LABEL = "Elapsed time"
 ELAPSED_TIP = "Time on the clock from the start to the end of the run, including setup and grading."
-LIMIT_TIP = " The run's time limit shows under it."
+LIMIT_TIP = "The run's time limit shows under it."
 
 
 def role(name, on=True):
@@ -289,7 +293,7 @@ def total_tip(data, scope, key):
     tip = TOTAL_TIPS[scope][key]
     summed, elapsed = (data["variants"][0].get(scope) or {}).get(key), run_elapsed(data)
     if scope == "usage" and key == "seconds" and None not in (summed, elapsed) and summed > elapsed:
-        tip += PARALLEL_TIP
+        return tip._replace(lines=tip.lines + (PARALLEL_TIP,))
     return tip
 
 
@@ -322,7 +326,7 @@ def elapsed_stat(data):
     if seconds is None:
         return ""
     limit = time_limit_text(data["budget"]).strip()
-    tip = ELAPSED_TIP + (LIMIT_TIP if limit else "")
+    tip = Tip(ELAPSED_TIP, lines=(LIMIT_TIP,) if limit else ())
     meta = f'<dd class="stat-meta">{esc(limit)}</dd>' if limit else ""
     return (f'<div class="stat" data-resource="elapsed">{stat_label(ELAPSED_LABEL, tip, "total-elapsed")}'
             f'<dd class="stat-value">{value_html("seconds", seconds)}</dd>{meta}</div>')

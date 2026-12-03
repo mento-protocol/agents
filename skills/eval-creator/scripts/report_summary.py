@@ -1,13 +1,14 @@
-"""The top of the report: header subtitle, verdict strip with tiles and run line, and the setup section."""
+"""The top of the report: a comparison's header subtitle, verdict strip with tiles and run line, and the setup
+section."""
 import re
 
-from report_cases import case_outcomes
+from report_cases import case_outcomes, cut
 from report_comparison import comparison, scoped_results
 from report_conclusion import answer_box, terms
 from report_cost import cost_tile
 from report_format import (check_note, counts_trials, display_label, format_duration, informative_note,
                            is_binary_rate, metric_tip, partial_text, per_trial_text, rate_value, row_step, value_html)
-from report_html import (arm_label, cases_text, display, esc, heading, is_one_arm, label_info, list_html,
+from report_html import (Tip, arm_label, cases_text, display, esc, heading, is_one_arm, label_info, list_html,
                          ordered_variants, pill, prose, revision)
 from report_schema_extras import outcome_metric_id
 
@@ -17,8 +18,10 @@ MAX_AUTO_TILES = 3
 MAX_LINKED_IDS = 6
 MAX_ARM_ID = 3
 REPAIR_LABEL = "Test cases that need repair"
-REPAIR_TIP = ("Test cases whose own pass rule is wrong, so a failure says nothing about the version. Repair them "
-              "before you compare versions.")
+REPAIR_TIP = ("These test cases are broken, so their failures say nothing about the version. Repair them before "
+              "you compare versions.")
+# Each case defect's line in the repair tile's tip: `ID: cause`, cut at a word near this many characters.
+REPAIR_LINE_LIMIT = 120
 # The outcome metric's tile and the run title use this word: a trial passes or fails, whatever the author's label.
 PASSED = "Passed"
 ALERTS = {
@@ -294,8 +297,22 @@ def repair_tile(data):
     settled = bool(kinds) and not kinds & {"fail", "not-run"}
     count = f"{len(cases) - len(ids)} of {cases_text(len(cases))} fit" if settled else f"of {cases_text(len(cases))}"
     # The repair tile follows every metric tile, so its tip opens toward the left.
-    return (f'<div class="tile"><dt>{label_info(REPAIR_LABEL, REPAIR_TIP, "gen-repair", end=True)}</dt>'
+    tip = Tip(REPAIR_TIP, lines=repair_lines(data, ids))
+    return (f'<div class="tile"><dt>{label_info(REPAIR_LABEL, tip, "gen-repair", end=True)}</dt>'
             f'<dd class="tile-value numeric">{len(ids)}</dd><dd class="tile-sub">{count} · {links}</dd></div>')
+
+
+def repair_lines(data, ids):
+    """One plain line per case defect for the repair tile's tip, `ID: cause`, in dataset order; the same cap as
+    the tile's links, with the rest counted on a last line."""
+    sole = data["variants"][0]["id"]
+    found = [f for f in data["conclusion"]["failures"] if f["kind"] == "case-defect"]
+    order = {ident: index for index, ident in enumerate(ids)}
+    found.sort(key=lambda f: (order[f["case_id"]], f.get("variant_id", sole)))
+    lines = [cut(f'{f["case_id"]}: {f["cause"]}', REPAIR_LINE_LIMIT) for f in found]
+    if len(lines) > MAX_LINKED_IDS:
+        lines = lines[:MAX_LINKED_IDS] + [f"And {len(lines) - MAX_LINKED_IDS} more."]
+    return tuple(lines)
 
 
 TIME_AND_TOKEN_UNITS = {"tokens", "token", "seconds", "second", "sec", "s"}
