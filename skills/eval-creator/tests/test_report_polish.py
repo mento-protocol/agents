@@ -115,12 +115,52 @@ class LabelTests(unittest.TestCase):
         self.assertIsNone(re.search(r">0[1-9] / ", output))
 
 
+FONT_DECLARATIONS = re.findall(r"\bfont(?:-size)?:\s*([^;]+);", CSS)
+SCALE = ("--fs-1", "--fs-2", "--fs-3", "--fs-4", "--fs-5", "--fs-6", "--fs-7")
+
+
+def tokens(block):
+    """The type-scale tokens a CSS block defines, in rem."""
+    return {name: float(value) for name, value in re.findall(r"(--fs-\d):\s*([\d.]+)rem;", block)}
+
+
 class CssFloorTests(unittest.TestCase):
-    def test_no_text_under_12_px(self):
-        sizes = [int(v) for v in re.findall(r"font-size:\s*(\d+)px", CSS)]
-        sizes += [int(v) for v in re.findall(r"font:\s*(?:\d+\s+)?(\d+)px/", CSS)]
+    def test_type_scale_tokens_resolve_and_stay_ordered(self):
+        root = tokens(CSS[:CSS.index("}")])
+        self.assertEqual(tuple(root), SCALE)
+        phone_block = CSS[CSS.index("@media (max-width: 700px)"):]
+        phone = {**root, **tokens(phone_block[:phone_block.index("}")])}
+        for scale in (root, phone):
+            values = [scale[name] for name in SCALE]
+            self.assertEqual(values, sorted(values))
+            self.assertGreaterEqual(min(values) * 16, 12)
+        self.assertEqual(root["--fs-3"], 1.0)
+        self.assertLess(phone["--fs-7"], root["--fs-7"])
+
+    def test_every_font_size_uses_a_scale_token(self):
+        sizes = re.findall(r"font-size:\s*([^;]+);", CSS)
         self.assertTrue(sizes)
-        self.assertGreaterEqual(min(sizes), 12)
+        for value in sizes:
+            self.assertRegex(value, r"^var\(--fs-[1-7]\)$")
+        used = set(re.findall(r"var\((--fs-\d)\)", CSS))
+        self.assertTrue(used <= set(SCALE))
+
+    def test_no_fixed_or_fluid_unit_in_a_font_declaration(self):
+        self.assertTrue(FONT_DECLARATIONS)
+        for value in FONT_DECLARATIONS:
+            self.assertNotRegex(value, r"\d(?:px|vw|%|em)\b|%|clamp\(", value)
+        shorthands = re.findall(r"\bfont:\s*([^;]+);", CSS)
+        for value in shorthands:
+            self.assertTrue(value == "inherit" or "var(--fs-" in value, value)
+            self.assertNotRegex(value, r"/\s*[\d.]+[a-z%]", value)
+
+    def test_title_is_not_capped_below_the_container(self):
+        h1 = CSS[CSS.index("\nh1 {"):]
+        h1 = h1[:h1.index("}")]
+        self.assertIn("font-size: var(--fs-7)", h1)
+        self.assertIn("max-width: 60ch", h1)
+        self.assertIn("text-wrap: balance", h1)
+        self.assertNotIn("32ch", h1)
 
     def test_skip_link_reduced_motion_and_one_print_block(self):
         self.assertIn(".skip-link:focus", CSS)

@@ -485,7 +485,10 @@ class ReportResultsTests(unittest.TestCase):
         for rule in (".stack-table td[data-label]::before", "@media (pointer: coarse)",
                      ".table-wrap > .stack-table", "env(safe-area-inset-left)"):
             self.assertIn(rule, css)
-        self.assertNotRegex(css, r"font-size:\s*(?:[0-9]|1[01])px")
+        # Phone sizes come from the redefined type-scale tokens, never from a per-rule size.
+        phone = css[css.index("@media (max-width: 700px)"):]
+        self.assertNotIn("clamp(", css)
+        self.assertNotRegex(phone, r"font-size:\s*[\d.]")
 
 
     def test_partial_coverage_names_the_metric_when_trials_do_not_show_the_gap(self):

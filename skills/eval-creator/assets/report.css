@@ -28,6 +28,13 @@
   --radius: 12px;
   --radius-sm: 8px;
   --measure: 68ch;
+  --fs-1: 0.75rem;
+  --fs-2: 0.875rem;
+  --fs-3: 1rem;
+  --fs-4: 1.125rem;
+  --fs-5: 1.375rem;
+  --fs-6: 1.75rem;
+  --fs-7: 2.25rem;
 }
 * {
   box-sizing: border-box;
@@ -37,7 +44,7 @@ body {
   background: var(--paper);
   color: var(--ink);
   font:
-    15px/1.55 -apple-system,
+    var(--fs-3)/1.55 -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
@@ -103,11 +110,11 @@ header {
   padding: var(--space-6) max(24px, calc((100vw - 1180px) / 2)) var(--space-4);
 }
 h1 {
-  font-size: clamp(26px, 2.6vw, 34px);
+  font-size: var(--fs-7);
   letter-spacing: -0.025em;
   line-height: 1.2;
   margin: 0;
-  max-width: 32ch;
+  max-width: 60ch;
   text-wrap: balance;
 }
 .subtitle {
@@ -116,12 +123,12 @@ h1 {
   margin: var(--space-2) 0 0;
 }
 h2 {
-  font-size: 22px;
+  font-size: var(--fs-5);
   letter-spacing: -0.02em;
   margin: 0;
 }
 h3 {
-  font-size: 17px;
+  font-size: var(--fs-4);
   margin: 0 0 var(--space-3);
 }
 p {
@@ -138,7 +145,7 @@ header nav a {
   min-height: 24px;
   padding: var(--space-1) 0;
   color: #e7f5ef;
-  font-size: 14px;
+  font-size: var(--fs-2);
   text-decoration: underline;
   text-decoration-color: #789795;
   text-underline-offset: 4px;
@@ -185,7 +192,7 @@ main {
 }
 .demo strong {
   display: block;
-  font-size: 13px;
+  font-size: var(--fs-2);
   letter-spacing: 0.05em;
 }
 section {
@@ -204,7 +211,7 @@ section {
 }
 .hint {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-2);
 }
 .panel {
   background: var(--white);
@@ -219,7 +226,7 @@ section {
 .label {
   display: block;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-1);
   font-weight: 750;
   text-transform: uppercase;
   letter-spacing: 0.07em;
@@ -228,7 +235,7 @@ section {
 .revision {
   overflow-wrap: anywhere;
   font:
-    13px/1.6 ui-monospace,
+    var(--fs-2)/1.6 ui-monospace,
     SFMono-Regular,
     Consolas,
     monospace;
@@ -239,7 +246,7 @@ section {
   border-radius: 4px;
   background: #edf0ee;
   color: #40595d;
-  font-size: 12px;
+  font-size: var(--fs-1);
   font-weight: 750;
   text-transform: uppercase;
   letter-spacing: 0.035em;
@@ -268,7 +275,7 @@ section {
 .changes {
   padding-left: 19px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--fs-2);
   margin: var(--space-3) 0 0;
 }
 .bar {
@@ -286,7 +293,7 @@ section {
 .progress-label {
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: var(--fs-1);
   color: var(--muted);
 }
 /* The frame of a table. The table's own cells carry 12 px by 16 px of padding, so no text touches it. */
@@ -304,7 +311,7 @@ table {
 th {
   background: #edf1ed;
   color: #435b5c;
-  font-size: 12px;
+  font-size: var(--fs-1);
   text-transform: uppercase;
   letter-spacing: 0.055em;
   font-weight: 750;
@@ -320,24 +327,24 @@ tbody tr:last-child th {
   border-bottom: 0;
 }
 td {
-  font-size: 14px;
+  font-size: var(--fs-2);
 }
 td strong {
-  font-size: 15px;
+  font-size: var(--fs-3);
 }
 .numeric {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .small {
-  font-size: 14px;
+  font-size: var(--fs-2);
 }
 .unknown {
   color: #657875;
   font-style: italic;
 }
 .metric-note {
-  font-size: 13px;
+  font-size: var(--fs-2);
   color: var(--muted);
   margin-top: var(--space-1);
 }
@@ -366,7 +373,7 @@ td strong {
   gap: 6px var(--space-3);
   min-height: 44px;
   padding: var(--space-3) var(--space-4);
-  font-size: 14px;
+  font-size: var(--fs-2);
 }
 .case-content {
   padding: 0 var(--space-5) var(--space-5);
@@ -385,7 +392,7 @@ td strong {
   display: none;
 }
 .tag {
-  font-size: 12px;
+  font-size: var(--fs-1);
   color: var(--muted);
   background: #f0f3ef;
   padding: 2px 6px;
@@ -399,7 +406,7 @@ pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font:
-    13px/1.6 ui-monospace,
+    var(--fs-2)/1.6 ui-monospace,
     SFMono-Regular,
     Consolas,
     monospace;
@@ -410,13 +417,13 @@ pre {
 .note {
   padding: var(--space-3) 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-2);
 }
 footer {
   border-top: 1px solid var(--line);
   padding: var(--space-5) 0 var(--space-6);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-1);
 }
 [hidden] {
   display: none !important;
@@ -494,14 +501,14 @@ footer {
   text-align: left;
   padding: var(--space-3) var(--space-4);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-1);
   background: var(--white);
 }
 .comparison-table tbody th,
 .grader-validation tbody th {
   text-transform: none;
   letter-spacing: normal;
-  font-size: 14px;
+  font-size: var(--fs-2);
   background: var(--white);
   font-weight: 500;
 }
@@ -510,7 +517,7 @@ footer {
   font-weight: 700;
 }
 .comparison-label {
-  font-size: 12px;
+  font-size: var(--fs-1);
   font-weight: 650;
   margin-top: 4px;
 }
@@ -544,7 +551,7 @@ footer {
   width: 10rem;
 }
 .comparison-table td strong.numeric {
-  font-size: 16px;
+  font-size: var(--fs-3);
 }
 
 /* Results: numbers first, how they were counted one step down. */
@@ -552,7 +559,7 @@ footer {
   margin-top: var(--space-6);
 }
 .results-group h3 {
-  font-size: 17px;
+  font-size: var(--fs-4);
   margin: 0 0 var(--space-3);
 }
 .group-heading {
@@ -577,7 +584,7 @@ footer {
 }
 .stat-caption {
   margin: 0 0 var(--space-2);
-  font-size: 13px;
+  font-size: var(--fs-2);
   color: var(--muted);
 }
 .stat {
@@ -591,7 +598,7 @@ footer {
   min-width: 0;
 }
 .stat dt {
-  font-size: 13px;
+  font-size: var(--fs-2);
   font-weight: 650;
   color: var(--muted);
   line-height: 1.35;
@@ -603,18 +610,18 @@ footer {
 .stat-value {
   align-self: end;
   padding-top: 6px;
-  font-size: 24px;
+  font-size: var(--fs-6);
   font-weight: 650;
   letter-spacing: -0.02em;
   line-height: 1.2;
 }
 .stat-value .unknown {
-  font-size: 17px;
+  font-size: var(--fs-4);
   font-weight: 400;
 }
 .stat-meta {
   padding-top: var(--space-1);
-  font-size: 13px;
+  font-size: var(--fs-2);
   color: var(--muted);
 }
 .stat-meta .numeric,
@@ -632,7 +639,7 @@ footer {
 .tile-note,
 .finding-note {
   margin: var(--space-1) 0 0;
-  font-size: 13px;
+  font-size: var(--fs-2);
   color: var(--muted);
 }
 .metric-definitions,
@@ -668,7 +675,7 @@ footer {
   padding-top: var(--space-3);
 }
 .methods-body h4 {
-  font-size: 15px;
+  font-size: var(--fs-3);
   margin: 18px 0 var(--space-2);
 }
 /* The totals table keeps its content width; the note fills the rest of the row and drops below when narrow. */
@@ -690,7 +697,7 @@ footer {
 }
 /* A difference from the baseline: arrow and words; colour repeats them. */
 .delta {
-  font-size: 12px;
+  font-size: var(--fs-1);
   font-weight: 650;
   color: var(--muted);
   white-space: normal;
@@ -727,7 +734,7 @@ footer {
 .totals-table th[scope="row"] {
   text-transform: none;
   letter-spacing: normal;
-  font-size: 14px;
+  font-size: var(--fs-2);
   font-weight: 500;
   background: var(--white);
 }
@@ -742,7 +749,7 @@ footer {
 }
 .totals-missing {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-2);
   color: var(--muted);
 }
 .totals-grid ~ .note,
@@ -764,7 +771,7 @@ footer {
 }
 .verdict-question {
   margin: 0;
-  font-size: 17px;
+  font-size: var(--fs-4);
   line-height: 1.45;
   font-weight: 600;
   max-width: var(--measure);
@@ -773,7 +780,7 @@ footer {
   font-weight: 700;
   margin-right: var(--space-2);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-1);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -793,7 +800,7 @@ footer {
   border-left: 0;
 }
 .tile dt {
-  font-size: 13px;
+  font-size: var(--fs-2);
   color: var(--muted);
   font-weight: 600;
 }
@@ -802,7 +809,7 @@ footer {
 }
 .tile-value {
   margin-top: var(--space-1);
-  font-size: 30px;
+  font-size: var(--fs-6);
   font-weight: 650;
   letter-spacing: -0.02em;
   line-height: 1.15;
@@ -812,7 +819,7 @@ footer {
 }
 .tile-sub {
   margin-top: var(--space-1);
-  font-size: 13px;
+  font-size: var(--fs-2);
   color: var(--muted);
 }
 .tile-arms {
@@ -821,10 +828,10 @@ footer {
   padding: 0;
   display: grid;
   gap: var(--space-1);
-  font-size: 14px;
+  font-size: var(--fs-2);
 }
 .tile-arms strong {
-  font-size: 18px;
+  font-size: var(--fs-4);
 }
 /* Every comparison tile puts the version name above its value, as the time and tokens tile does. */
 .tile-arm {
@@ -894,7 +901,7 @@ footer {
   margin: 0;
 }
 .answer-status {
-  font-size: 13px;
+  font-size: var(--fs-1);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -903,25 +910,25 @@ footer {
 .answer-text {
   max-width: var(--measure);
   margin: 0;
-  font-size: 17px;
+  font-size: var(--fs-4);
   line-height: 1.5;
   font-weight: 600;
 }
 .verdict-next {
   max-width: var(--measure);
   margin: var(--space-3) 0 0;
-  font-size: 16px;
+  font-size: var(--fs-3);
 }
 .answer-note {
   margin: var(--space-3) 0 0;
-  font-size: 13px;
+  font-size: var(--fs-2);
   color: var(--ink);
 }
 
 /* What we learned: the explanation, then labelled rows split by hairlines. */
 .conclusion-lead {
   max-width: var(--measure);
-  font-size: 17px;
+  font-size: var(--fs-4);
   line-height: 1.5;
   margin: 0 0 var(--space-4);
 }
@@ -973,7 +980,7 @@ footer {
   gap: var(--space-1) var(--space-3);
 }
 .failure-variant {
-  font-size: 13px;
+  font-size: var(--fs-2);
   color: var(--muted);
 }
 .case-ref {
@@ -981,7 +988,7 @@ footer {
   min-height: 24px;
   padding: 2px 0;
   font:
-    650 14px/1.5 ui-monospace,
+    650 var(--fs-2)/1.5 ui-monospace,
     SFMono-Regular,
     Consolas,
     monospace;
@@ -1010,7 +1017,7 @@ footer {
 }
 .terms {
   margin-top: var(--space-3);
-  font-size: 14px;
+  font-size: var(--fs-2);
 }
 .terms summary {
   color: var(--teal);
@@ -1031,7 +1038,7 @@ footer {
 
 /* Run line: one quiet line when complete, an alert at the top otherwise. */
 .run-line {
-  font-size: 14px;
+  font-size: var(--fs-2);
   color: var(--muted);
 }
 .verdict > .run-line:last-child {
@@ -1094,7 +1101,7 @@ footer {
 /* What ran: purpose, versions and dataset, each stated once. */
 .setup-purpose {
   max-width: var(--measure);
-  font-size: 16px;
+  font-size: var(--fs-3);
   margin-bottom: var(--space-4);
 }
 .setup-grid {
@@ -1113,7 +1120,7 @@ footer {
 }
 .role {
   margin-left: var(--space-2);
-  font-size: 12px;
+  font-size: var(--fs-1);
   font-weight: 600;
   color: var(--muted);
 }
@@ -1184,7 +1191,7 @@ footer {
   border-radius: 6px;
   /* One border width for every outcome, so the cells of two version rows line up. */
   border: 2px solid transparent;
-  font-size: 12px;
+  font-size: var(--fs-1);
   font-weight: 650;
   line-height: 1;
   text-decoration: none;
@@ -1250,7 +1257,7 @@ footer {
 }
 .outcome-row-label {
   margin: 0 0 6px;
-  font-size: 14px;
+  font-size: var(--fs-2);
   font-weight: 650;
 }
 .outcome-row-count {
@@ -1262,7 +1269,7 @@ footer {
   flex-wrap: wrap;
   gap: 6px 18px;
   margin: var(--space-1) 0 0;
-  font-size: 13px;
+  font-size: var(--fs-2);
   font-weight: 600;
 }
 .legend-item {
@@ -1326,7 +1333,7 @@ footer {
 }
 .outcome-source {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-2);
   color: var(--muted);
   max-width: var(--measure);
 }
@@ -1339,7 +1346,7 @@ footer {
   flex: none;
   padding: 3px 9px;
   border-radius: 4px;
-  font-size: 12px;
+  font-size: var(--fs-1);
   font-weight: 700;
   line-height: 1.4;
   white-space: nowrap;
@@ -1415,7 +1422,7 @@ footer {
   margin-top: var(--space-5);
 }
 .case-group-title {
-  font-size: 15px;
+  font-size: var(--fs-3);
   margin: 0 0 var(--space-2);
 }
 .case-result {
@@ -1424,19 +1431,19 @@ footer {
 .case-result-title {
   margin: 0 0 6px;
   font-weight: 650;
-  font-size: 14px;
+  font-size: var(--fs-2);
 }
 .trial-list {
   margin: 0 0 var(--space-3);
   padding-left: 20px;
-  font-size: 14px;
+  font-size: var(--fs-2);
   max-width: var(--measure);
 }
 .trial-list li + li {
   margin-top: var(--space-1);
 }
 .case-review {
-  font-size: 14px;
+  font-size: var(--fs-2);
   max-width: var(--measure);
 }
 .case-review a {
@@ -1464,7 +1471,7 @@ footer {
   border-radius: 6px;
   background: var(--white);
   color: var(--ink);
-  font-size: 14px;
+  font-size: var(--fs-2);
 }
 button.case-control:hover {
   border-color: var(--teal);
@@ -1485,7 +1492,7 @@ button.case-control:hover {
 }
 .case-filter-status {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-2);
   color: var(--muted);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1549,6 +1556,11 @@ section > .hint {
 
 /* Phone: one column, tap cells, tables as cards. */
 @media (max-width: 700px) {
+  :root {
+    --fs-5: 1.25rem;
+    --fs-6: 1.375rem;
+    --fs-7: 1.75rem;
+  }
   header {
     padding: var(--space-5) max(20px, env(safe-area-inset-right)) var(--space-4)
       max(20px, env(safe-area-inset-left));
@@ -1648,14 +1660,11 @@ section > .hint {
     padding-top: var(--space-3);
     border-top: 1px solid var(--line);
   }
-  .tile-value {
-    font-size: clamp(22px, 6.5vw, 28px);
-  }
   .answer {
     padding: 14px var(--space-4);
   }
   .answer-text {
-    font-size: 16px;
+    font-size: var(--fs-3);
   }
   .run-more {
     margin-left: 0;
@@ -1687,9 +1696,6 @@ section > .hint {
   }
   .totals-body > .table-wrap {
     flex-basis: 100%;
-  }
-  .stat-value {
-    font-size: clamp(20px, 6vw, 26px);
   }
   /* A one-arm totals table has two columns and stays a table; it needs no width floor here. */
   .totals-table {
@@ -1750,7 +1756,7 @@ section > .hint {
     position: static;
     padding: var(--space-3) var(--space-4);
     background: var(--white);
-    font-size: 15px;
+    font-size: var(--fs-3);
   }
   .stack-table td {
     padding: 10px var(--space-4);
@@ -1767,13 +1773,13 @@ section > .hint {
     white-space: normal;
     margin-bottom: 2px;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--fs-1);
     font-weight: 750;
     letter-spacing: 0.05em;
     text-transform: uppercase;
   }
   .stack-table td strong.numeric {
-    font-size: 17px;
+    font-size: var(--fs-4);
   }
   /* A phone card names best possible on its header line, so the separate cell would repeat it. */
   .stack-table td.best-possible {
@@ -1802,7 +1808,7 @@ section > .hint {
   .stack-table tbody > tr.scope-row > th {
     padding: var(--space-2) 0 0;
     background: none;
-    font-size: 12px;
+    font-size: var(--fs-1);
   }
 
   /* What ran: one column. */
