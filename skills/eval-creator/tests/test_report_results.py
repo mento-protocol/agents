@@ -295,7 +295,7 @@ class ReportResultsTests(unittest.TestCase):
         self.assertIn("How these results were measured · 3 rules</summary>", methods)
         self.assertIn("Colours repeat each cell's label.", methods)
         self.assertIn("Parallel trial times cannot be added to get elapsed time.", methods)
-        # A one-arm page has no methods disclosure and no results note: each stat's tip carries its counting rule.
+        # A one-arm page has no methods disclosure and no results note: the counting rule belongs in a metric summary.
         one_arm = self.one_arm()
         one_arm["results_note"] = "A fictional counting rule for scope-leak."
         output = render(one_arm, "digest")

@@ -116,7 +116,9 @@ def metric_tip(metric, note=""):
 
 # A clause that only says how many trials have a value; the words under the value, or the notice of trials
 # without a value, already say it.
-COVERAGE_CLAUSE = re.compile(r"\bha(?:ve|s) an? value\b|\bleft unknown\b|\bunknown values?\b", re.IGNORECASE)
+COVERAGE_CLAUSE = re.compile(
+    r"\b(?:ha(?:ve|s)\s+(?:an?|no)|without\s+an?|lacks?\s+an?)\s+value\b|\bleft unknown\b|\bunknown values?\b|\bmissing\b",
+    re.IGNORECASE)
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 

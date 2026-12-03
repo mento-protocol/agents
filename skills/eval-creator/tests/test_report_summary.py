@@ -867,6 +867,25 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertIn("&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;", section(output, "summary"))
         self.assertIn("compared with &lt;/script&gt;", output)
 
+    def test_informative_note_drops_every_coverage_wording_and_the_tiles_own_counts(self):
+        from report_format import informative_note
+        row = {"numerator": 14, "denominator": 16}
+        for coverage in ("1 trial has no value.", "2 trials without a value.", "3 trials lack a value.",
+                         "Missing for 2 trials.", "1 trial left unknown.", "14 of 16 trials passed."):
+            with self.subTest(coverage=coverage):
+                self.assertEqual(informative_note(coverage, row), "")
+        self.assertEqual(informative_note("Counts only the 12 retried trials.", row),
+                         "Counts only the 12 retried trials.")
+        # Thousands separators do not hide the tile's own counts; a kept clause always ends in a period.
+        self.assertEqual(informative_note("1,400 of 1,600 trials passed", {"numerator": 1400, "denominator": 1600}), "")
+        self.assertEqual(informative_note("Graded by a second reviewer", row), "Graded by a second reviewer.")
+
+    def test_overhead_time_tip_never_names_parallel_trials(self):
+        from report_results import total_tip
+        data = {"variants": [{"usage": {"seconds": 100}, "overhead": {"seconds": 900}}],
+                "run": {"status": "complete", "elapsed_seconds": 200}}
+        self.assertNotIn("parallel", total_tip(data, "overhead", "seconds"))
+
 
 if __name__ == "__main__":
     unittest.main()
