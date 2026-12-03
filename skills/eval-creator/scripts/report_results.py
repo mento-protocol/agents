@@ -6,7 +6,7 @@ metrics that the summary tiles already show. A multi-arm run shows a comparison 
 """
 from report_comparison import comparison
 from report_cost import cost_issue, delta_html, is_directed
-from report_format import (DIRECTION_WORDS, check_note, counts_trials, coverage_text, display_label,
+from report_format import (BAND_CAPTION, DIRECTION_WORDS, band, band_html, check_note, counts_trials, coverage_text, display_label,
                            format_duration, informative_note, is_binary_rate, metric_group, metric_tip, partial_text,
                            per_trial_text, rate_value, row_step, scope_text, unit_label, value_html)
 from report_html import (Tip, arm_label, display, esc, heading, is_one_arm, label_info, list_html, ordered_variants,
@@ -128,7 +128,8 @@ def stat(data, metric, lifted=()):
     sid = "stat-" + metric["id"]
     return (f'<div class="stat" data-metric="{esc(metric["id"])}">'
             f'{stat_label(display_label(metric), metric_tip(metric, informative_note(row.get("note"), row)), sid)}'
-            f'<dd class="stat-value">{value_html(metric["unit"], rate_value(metric, row))}</dd>'
+            f'<dd class="stat-value">{value_html(metric["unit"], rate_value(metric, row))}'
+            f'{band_html(metric, rate_value(metric, row))}</dd>'
             f'<dd class="stat-meta">{meta}</dd></div>')
 
 
@@ -236,12 +237,22 @@ def group_title(metrics, ident, title):
     return title
 
 
+def band_caption(data, metrics):
+    """One line under a one-arm group heading that says what the colour of the bars means; only when a stat in
+    the group has a bar."""
+    variant = data["variants"][0]
+    if not any(band(m, rate_value(m, summary_row(variant, m))) for m in metrics):
+        return ""
+    return f'<p class="band-caption">{BAND_CAPTION}</p>'
+
+
 def group_block(data, metrics, ident, title):
     if not metrics:
         return ""
     title = group_title(metrics, ident, title)
     if is_one_arm(data):
-        return f'<div class="results-group" id="{ident}"><h3>{title}</h3>{stat_grid(data, metrics)}</div>'
+        return (f'<div class="results-group" id="{ident}"><h3>{title}</h3>{band_caption(data, metrics)}'
+                f'{stat_grid(data, metrics)}</div>')
     return (f'<div class="results-group" id="{ident}"><div class="group-heading"><h3>{title}</h3>'
             '<p class="hint">Each cell names its difference from the baseline.</p></div>'
             f'{comparison_table(data, metrics, title)}</div>')

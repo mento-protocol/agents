@@ -6,8 +6,9 @@ from report_cases import case_outcomes, cut
 from report_comparison import comparison, scoped_results
 from report_conclusion import answer_box, terms
 from report_cost import cost_tile
-from report_format import (check_note, counts_trials, display_label, format_duration, informative_note,
-                           is_binary_rate, metric_tip, partial_text, per_trial_text, rate_value, row_step, value_html)
+from report_format import (band_html, check_note, counts_trials, display_label, format_duration,
+                           informative_note, is_binary_rate, metric_tip, partial_text, per_trial_text, rate_value,
+                           row_step, value_html)
 from report_html import (Tip, arm_label, cases_text, display, esc, heading, is_one_arm, label_info, list_html,
                          ordered_variants, pill, prose, revision)
 from report_schema_extras import outcome_metric_id
@@ -254,7 +255,9 @@ def metric_tile(data, metric, last=False):
         # Trials that carry no value are named on the tile, as in the stats, since the tile is not repeated there.
         partial = partial_text(variants[0], metric, rows[0])
         partial_html = f'<dd class="tile-note">{partial}</dd>' if partial else ""
-        return (f'<div class="tile">{label}<dd class="tile-value numeric">{tile_value(metric, rows[0])}</dd>'
+        # A rate's bar shows how close it is to the best possible, as in the Results stats.
+        bar = band_html(metric, rate_value(metric, rows[0])) if is_known(rows[0]) else ""
+        return (f'<div class="tile">{label}<dd class="tile-value numeric">{tile_value(metric, rows[0])}{bar}</dd>'
                 f'{sub_html}{partial_html}{note}</div>')
     # The same tie-break as the Results table: rounding never shows two different values as one text.
     step = row_step(metric["unit"], [rate_value(metric, r) for r in rows])

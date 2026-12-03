@@ -383,6 +383,55 @@ def value_html(unit, value, tag="span", step=0):
     return f'<{tag} class="numeric"{title}>{rounded}</{tag}>'
 
 
+# Five bands of closeness to the best possible value, closest first: the lowest closeness of the band, its
+# number for the CSS, and the words a screen reader says, so colour is never the only signal.
+BANDS = ((0.95, 1, "Close to the best possible."), (0.80, 2, "Fairly close to the best possible."),
+         (0.60, 3, "Midway to the best possible."), (0.40, 4, "Far from the best possible."),
+         (0.0, 5, "Very far from the best possible."))
+BAND_CAPTION = "Colour shows how close each value is to the best possible: green is close, red is far."
+RATE_SCALE = {"percent": 1, "fraction": 100}
+
+
+def closeness(metric, value):
+    """How close a rate is to the best possible value, from 0 (far) to 1 (at it), else None.
+
+    Only a `percent` or `fraction` metric whose direction is higher or lower has one. On the 0 to 100 scale the
+    best possible is `best_possible` when supplied, else 100 when higher is better and 0 when lower is better.
+    Higher: value / best. Lower: (100 - value) / (100 - best). The result is clamped to 0..1. An unknown value,
+    or a best possible that leaves no room (0 when higher is better, 100 when lower is better), gives None."""
+    scale = RATE_SCALE.get(metric.get("unit"))
+    direction = metric.get("direction")
+    if value is None or scale is None or direction not in ("higher", "lower"):
+        return None
+    value = value * scale
+    best = metric.get("best_possible")
+    best = (100 if direction == "higher" else 0) if best is None else best * scale
+    room = best if direction == "higher" else 100 - best
+    if room <= 0:
+        return None
+    share = value / room if direction == "higher" else (100 - value) / room
+    return min(1.0, max(0.0, share))
+
+
+def band(metric, value):
+    """(band number, words) for a rate's closeness to the best possible, else None."""
+    found = closeness(metric, value)
+    if found is None:
+        return None
+    return next((number, words) for lowest, number, words in BANDS if found >= lowest)
+
+
+def band_html(metric, value):
+    """A short bar under a rate: its fill shows the closeness and its colour the band, and visually hidden words
+    name the band. Empty for a metric or value without a band. Only numbers reach the style attribute."""
+    found = band(metric, value)
+    if found is None:
+        return ""
+    number, words = found
+    return (f'<span class="band band-{number}" style="--closeness:{closeness(metric, value):.3f}">'
+            f'<span class="visually-hidden">{words}</span></span>')
+
+
 def row_step(unit, values):
     """The smallest step at which different raw values never share one rounded text."""
     known = [v for v in values if v is not None]

@@ -10,7 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from render_report import render
-from report_format import format_duration, format_value, metric_group, row_step, value_html
+from report_format import BAND_CAPTION, format_duration, format_value, metric_group, row_step, value_html
 from report_schema import validate
 
 
@@ -64,8 +64,12 @@ class ReportResultsTests(unittest.TestCase):
         self.assertIn('<dd class="stat-meta">3 of 4 trials</dd>', scores)
         self.assertIn('<dd class="stat-meta">Sum over 4 trials</dd>', scores)
         self.assertNotIn("Each cell names its difference", scores)
-        # No target text: the reader meets the direction in the tooltip, not "best 100%".
-        self.assertNotRegex(scores, r"(?i)\bbest\b")
+        # No target text: the reader meets the direction in the tooltip, not "best 100%". The only words about
+        # the best possible are the colour caption and the bars' hidden band words.
+        self.assertIn(f'<p class="band-caption">{BAND_CAPTION}</p>', scores)
+        plain = re.sub(r'<span class="visually-hidden">[^<]*the best possible\.</span>', "",
+                       scores.replace(BAND_CAPTION, ""))
+        self.assertNotRegex(plain, r"(?i)\bbest\b")
         self.assertNotIn("What these numbers mean", scores)
         self.assertNotIn("metric-definitions", scores)
         self.assertEqual(tips_in(scores)["stat-correct"],

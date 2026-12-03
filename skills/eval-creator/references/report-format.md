@@ -164,7 +164,23 @@ for the direction, and the note gets the sentences that are left. The fallback
 skips a sentence that holds a code word, such as a snake_case name, a file
 name or a path. With no summary and no such short sentence there is no icon,
 so write a `summary` for every metric. Words that every stat in a group shares, such as
-"mean per trial · 16 trials", show once above the grid. On a one-arm page the
+"mean per trial · 16 trials", show once above the grid.
+
+A one-arm page shows a colour scale for each rate: a `percent` or `fraction`
+metric whose direction is `higher` or `lower`. A short bar under the value of
+each such stat, and of each such summary tile (such as "Passed"), shows how
+close the value is to the best possible. The best possible is `best_possible`
+when supplied; otherwise it is 100% when higher is better and 0% when lower
+is better. On the 0 to 100 scale the closeness is value / best when higher is
+better and (100 - value) / (100 - best) when lower is better, clamped to 0..1.
+The bar's fill shows the closeness, and its colour names one of five bands:
+green from 0.95, light green from 0.80, amber from 0.60, orange from 0.40, and
+red below 0.40. Colour is never the only signal. Visually hidden words name
+the band, such as "Fairly close to the best possible.", and a group with a bar
+has one caption under its heading: "Colour shows how close each value is to
+the best possible: green is close, red is far." Counts, tokens, time, money,
+context metrics and unknown values have no bar. Comparison tables and their
+difference colours do not change. On a one-arm page the
 only disclosure in Results is the grader agreement table's "How to read this
 table", when `grader_validation` is supplied. Each run total has a constant
 info tooltip that says what it adds up. The "Summed trial time" tip says that
@@ -573,8 +589,9 @@ Do not derive it from the highest observed score or treat it as a passing
 threshold. Define it with the rubric before execution. Missing or null values
 display as unknown. Numbers must be finite; count targets must be nonnegative
 integers, and rate targets must fit their unit. The renderer does not attest
-the target against the dataset or use it to grade, color, or select a winner.
-A one-arm report does not show the target; a comparison table
+the target against the dataset or use it to grade or select a winner. A
+one-arm page uses it only as the end of its colour scale and does not show
+the number; a comparison table
 shows a Best possible column only when a metric in that table supplies one. Run
 totals have no Best possible column.
 
