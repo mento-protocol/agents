@@ -87,7 +87,7 @@ class ReportDocsTest(unittest.TestCase):
         """SKILL.md, the field table and the validator all allow at most five next steps."""
         self.assertIn("at most five", SKILL)
         self.assertNotRegex(SKILL, r"(?i)one to three")
-        self.assertRegex(DOC, r"`conclusion.next_steps` \| 1 to 5 actions")
+        self.assertRegex(DOC, r"`conclusion.next_steps` +\| 1 to 5 actions")
         data = json.loads((ROOT / "examples/review-demo.json").read_text())
         data["conclusion"]["next_steps"] = [f"Fictional step {n}." for n in range(1, 6)]
         validate(data)
