@@ -53,13 +53,24 @@ class ReportDocsTest(unittest.TestCase):
                  ("summary", "conclusion", "scores", "dataset", "setup", "evidence")]
         self.assertEqual(order, sorted(order))
         layout = DOC[DOC.index("## Page layout"):DOC.index("## Required fields")]
-        for name in ("What we learned", "Results", "Test cases", "Versions compared", "What ran",
+        for name in ("What we learned", "Results", "Test cases", "Versions compared",
                      "What will run", "Rules this eval follows", "How to read this",
-                     "How these results were measured"):
+                     "How these results were measured", "Quality of the solutions",
+                     "Totals for the whole run", "Raw results"):
             self.assertIn(name, layout)
         for name in ("What we learned", "Versions compared", "How to read this",
-                     "How these results were measured"):
+                     "How these results were measured", "Quality of the solutions",
+                     "Totals for the whole run", "Raw results", "Failed · 2<"):
             self.assertIn(name, output)
+        # A one-arm run that has started prints no What ran section, as the layout says.
+        self.assertIn('no "What ran"', " ".join(layout.split()))
+        one = copy.deepcopy(data)
+        one["variants"] = one["variants"][:1]
+        one["conclusion"].update(status="baseline-only")
+        one["conclusion"]["failures"] = [f for f in one["conclusion"]["failures"] if f["variant_id"] == "baseline"]
+        one_output = render(one, "digest")
+        self.assertNotIn("What ran", one_output[one_output.index("<body>"):])
+        self.assertNotIn('<section id="setup"', one_output)
         self.assertRegex(layout, r"(?s)planned run.*directly after the summary")
         planned = copy.deepcopy(data)
         planned.pop("conclusion")
@@ -91,8 +102,9 @@ class ReportDocsTest(unittest.TestCase):
 
     def test_doc_answer_rules_are_present(self):
         rules = DOC[DOC.index("Write the answer so that it agrees"):DOC.index("The answer box uses")]
-        for phrase in ("at most one measure", "same unit and", "a manual review accepted 1 more",
-                       "at most five", "Bad:", "Good:"):
+        for phrase in ("verdict in plain words", "Do not repeat a number", "at most one measure",
+                       "same unit and", "a manual review accepted 1 more", "at most five", "Bad answer:",
+                       "Good answer:"):
             self.assertIn(phrase, rules)
 
     def test_demo_answer_quotes_the_numbers_the_tiles_show(self):

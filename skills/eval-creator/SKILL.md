@@ -252,17 +252,29 @@ python3 <skill-dir>/scripts/render_report.py \
 Lead the results title with the one or two main findings. The renderer
 writes the subtitle from the run's shape; do not put findings there. Keep the
 original question visible and put a visually highlighted answer directly below
-it. Supply `conclusion.answer` for a short direct answer and use `text` for any
-additional explanation. Existing reports can use `text` alone. In `answer`
-and `text`, give each sentence at most one measure, and use a number that a
-tile shows, in the same unit and rounding, such as `1.73M tokens` and
+it. Use the terms test case, trial, trials per test case, eval run and
+version; never call a test case a task, sample or candidate. Supply `subject`
+(what is under test) and `purpose` (why this run exists and which decision it
+feeds) so a reader who knows nothing sees both in the first screen.
+Supply `conclusion.answer` as the verdict in plain words: do not repeat a
+number that a tile already shows, and do not contradict the tiles. Use `text`
+for a one-paragraph intro and `learnings` for what the run taught, one point
+per item. Existing reports can use `text` alone. In `text`, `learnings` and
+findings, give each sentence at most one measure; when you cite a number that
+a tile shows, use the same unit and rounding, such as `1.73M tokens` and
 `3 min 7 s`. Say what each count counts. Say in plain words who accepted
 what, such as "a manual review accepted 1 more solution", not "an audit
-accepts". The report format lists these rules under `conclusion`. Supply `next_steps`
-for every finished run: a few actions the result supports, at most five. Put
-each failed test case in `failures` with its kind and cause. Use
-`findings` for other labelled results and `limits` for what the run cannot
-show. Define a harness word where it first appears. Write `title` as the run
+accepts". The report format lists these rules under `conclusion`. Always supply
+`next_steps` for a finished run: at least one concrete action the result
+supports, at most five. The page shows nothing in its place when you do not.
+Write each metric `label` in plain words that say what is counted (no bare
+"Quality" or "Timed out"), and a `summary` of at most 160 characters for its
+info tooltip; for a time metric, say what is timed and per what. Put each
+failed test case in `failures` with its kind and cause. Repair a defective test
+case and rerun it before you render the final report: a final report lists no
+test case that needs repair, so a `case-defect` failure belongs only in an
+interim report. Use `findings` for other labelled results and `limits` for what
+the run cannot show. Define a harness word where it first appears. Write `title` as the run
 and its main result in about 80 characters; do not start with `Results:` or use
 arm IDs such as `A`. Color the answer by its conclusion: green for improvement, red for regression,
 amber for inconclusive, blue for baseline-only, and gray for incomplete. Each
@@ -295,12 +307,13 @@ cannot settle it. Apply corrections consistently across candidates and retain
 their source evidence. Preserve failures, original grades, and
 frozen aggregation rules when correcting a report. Avoid a single combined score
 that hides a failed guardrail. Put shared counting rules and table-wide notes
-once in `results_note`; the page shows it in the Results methods disclosure.
+once in `results_note`, in one or two sentences; a comparison shows it in the
+Results methods disclosure, and a one-arm page ends its Results with it.
 Reserve cell notes for facts specific to that metric and version. Report:
 
 - Counts, denominators, coverage, and per-test-case evidence for each metric.
-- The best possible score beside each metric, based on the planned dataset and
-  repetitions. Show the known bug count for bugs found and zero for false
+- The best possible score for each metric in the evidence, based on the planned
+  dataset and repetitions; a comparison table shows it beside the metric. Show the known bug count for bugs found and zero for false
   findings. Keep this separate from graded-trial coverage and pass thresholds.
 - Baseline and candidate results on comparable test cases, with relevant uncertainty.
 - Model failures separately from execution errors, grader errors, and unknowns.
