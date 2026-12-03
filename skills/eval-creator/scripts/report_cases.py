@@ -7,7 +7,8 @@ no data reaches them.
 import re
 
 from report_comparison import comparison
-from report_html import arm_label, cases_text, esc, heading, is_one_arm, ordered_variants
+from report_html import (LONG_HEX, arm_label, cases_text, esc, heading, is_one_arm, ordered_variants,
+                         short_revision_text)
 from report_schema_extras import outcome_metric_id
 
 # The outcome kinds: `kind` decides the group and the filter; `shown` is what the page marks. A candidate's
@@ -394,15 +395,12 @@ def cut(text, room):
     return f"{head}\u2026" if head else ""
 
 
-LONG_HASH = re.compile(r"[0-9a-fA-F]{12,}")
-
-
 def short_revision(variant):
-    """The revision for the run line: a long hash as its first 8 characters; a path or a hash inside other text
-    is for the machine and is left out (empty)."""
+    """The revision for the run line, shortened as everywhere on the page (`short_revision_text`); a path or a
+    hash inside other text is for the machine and is left out (empty)."""
     value = str(variant.get("revision") or "").strip()
-    if LONG_HASH.fullmatch(value):
-        return value[:8]
+    if LONG_HEX.fullmatch(value):
+        return short_revision_text(value)
     kept = clean_parts([value])
     return kept[0] if kept else ""
 

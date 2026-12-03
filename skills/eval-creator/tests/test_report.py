@@ -167,7 +167,7 @@ class ReportTests(unittest.TestCase):
         variant["revision"] = "a" * 40
         variant["revision_url"] = "https://example.com/repo/commit/" + variant["revision"]
         output = render(self.data, "digest")
-        self.assertIn(f'href="{variant["revision_url"]}" title="{variant["revision"]}">aaaaaaa</a>', output)
+        self.assertIn(f'href="{variant["revision_url"]}" title="{variant["revision"]}">aaaaaaaa</a>', output)
         for link in ("javascript:alert(1)", "data:text/html,test", "//example.com/x", "../patch.txt",
                      "https://user:password@example.com/commit/a", "https://example.com\\@evil.test/x",
                      "https://example.com/\nx", "https://example.com:bad/x"):

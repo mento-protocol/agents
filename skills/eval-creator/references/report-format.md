@@ -562,9 +562,10 @@ Each variant has:
 - Optional `revision_url`: an HTTPS source link or a plain sibling artifact
   filename, with the same extensions as `artifacts`. Always supply a verified
   link for a real Git commit. For a local-only commit, link a saved source or
-  patch artifact. Never invent repository URLs for fictional revisions. Full
-  40- or 64-character Git hashes display as seven characters; the full value
-  remains in the JSON and link title. The renderer permits HTTPS links without
+  patch artifact. Never invent repository URLs for fictional revisions. A
+  revision of 12 or more hex digits with at least one letter, such as a Git
+  hash, displays as its first 8 characters on the report and the history page;
+  the full value remains in the JSON and link title. The renderer permits HTTPS links without
   credentials on the default HTTPS port. It does not fetch or attest targets.
 - Optional `runtime`: model, effort and relevant runner identity as text.
   Keep it concise, for example `Runner 1.2.0 · model-b-1.4 high · fast`.

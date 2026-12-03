@@ -162,9 +162,21 @@ def is_one_arm(data):
     return len(data["variants"]) == 1
 
 
+# A long hex revision, such as a commit hash: 12 or more hex digits with at least one letter. A label of digits
+# only, such as the date stamp `202612031200`, is a name, not a hash, and shows in full.
+LONG_HEX = re.compile(r"(?=[0-9a-fA-F]*[a-fA-F])[0-9a-fA-F]{12,}")
+SHORT_HEX = 8
+
+
+def short_revision_text(value):
+    """The revision as the page shows it: a long hex revision as its first SHORT_HEX characters, else unchanged."""
+    value = str(value)
+    return value[:SHORT_HEX] if LONG_HEX.fullmatch(value) else value
+
+
 def revision(variant):
     value = variant["revision"]
-    label = value[:7] if re.fullmatch(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", value) else value
+    label = short_revision_text(value)
     if variant.get("revision_url"):
         return f'<a href="{esc(variant["revision_url"])}" title="{esc(value)}">{esc(label)}</a>'
     return esc(label)

@@ -843,6 +843,22 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertLessEqual(len(text), 160)
         self.assertTrue(text.endswith("revision…"))
 
+    def test_run_line_and_raw_results_shorten_a_revision_the_same_way(self):
+        """One rule: a long hex revision shows its first 8 characters in both places; a label of digits only, such
+        as a date stamp, and a short hex label show in full."""
+        cases = {"0123456789abcdef" * 2 + "01234567": "01234567", "abcdef012345": "abcdef01",
+                 "202612031200": "202612031200", "abcdef01234": "abcdef01234"}
+        for value, shown in cases.items():
+            with self.subTest(revision=value):
+                one_arm = self.one_arm()
+                one_arm["variants"][0]["revision"] = value
+                one_arm["variants"][0].pop("revision_url", None)
+                _, facts = self.run_facts(one_arm)
+                self.assertTrue(re.sub(r"<[^>]+>", "", facts).endswith(f"Revision {shown}"), facts)
+                one_arm["artifacts"] = [{"label": "Fictional results", "path": "results.json"}]
+                raw = section(render(one_arm, "digest"), "evidence")
+                self.assertIn(f"<dt>Revision</dt><dd>{shown}</dd>", raw)
+
     def test_one_arm_raw_results_keep_the_dataset_provenance_and_revision(self):
         one_arm = self.one_arm()
         one_arm["artifacts"] = [{"label": "Fictional results", "path": "results.json"}]
