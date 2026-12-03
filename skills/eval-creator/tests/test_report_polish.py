@@ -255,5 +255,46 @@ class VocabularyTests(unittest.TestCase):
         self.assertIn("passes or fails", dict(TERMS)["Trial"])
 
 
+def rule(css, selector):
+    """The declarations of the first rule whose selector list is exactly `selector`."""
+    match = re.search(r"(?:^|\n)\s*" + re.escape(selector) + r"\s*\{([^}]*)\}", css)
+    return match.group(1) if match else None
+
+
+class InfoTipTests(unittest.TestCase):
+    def test_markup_links_the_control_to_its_tooltip(self):
+        from report_html import info
+        markup = info("Counts each fictional trial.", "solved")
+        self.assertEqual(markup, '<span class="has-info"><span class="info" tabindex="0" '
+                                 'aria-describedby="tip-solved"><span aria-hidden="true">i</span></span>'
+                                 '<span class="tip" role="tooltip" id="tip-solved">Counts each fictional trial.'
+                                 '</span></span>')
+
+    def test_text_and_ident_are_escaped_and_end_flips_the_edge(self):
+        from report_html import info
+        markup = info('<b>"x"</b> & y', 'a"b', end=True)
+        self.assertIn('aria-describedby="tip-a&quot;b"', markup)
+        self.assertIn('<span class="tip tip-end" role="tooltip" id="tip-a&quot;b">'
+                      '&lt;b&gt;&quot;x&quot;&lt;/b&gt; &amp; y</span>', markup)
+        self.assertNotIn("<b>", markup)
+
+    def test_tip_shows_on_hover_and_focus_with_css_only(self):
+        self.assertIn("display: none", rule(CSS, ".tip"))
+        self.assertIn("display: block", rule(CSS, ".has-info:is(:hover, :focus-within) > .tip"))
+        self.assertIn("font-size: var(--fs-2)", rule(CSS, ".tip"))
+        self.assertIn("max-width: min(18rem, calc(100vw - 2rem))", rule(CSS, ".tip"))
+        self.assertIn("right: 0", rule(CSS, ".tip-end"))
+        self.assertNotIn("tip", REPORT_SCRIPT)
+        self.assertNotIn("info", REPORT_SCRIPT)
+
+    def test_phone_opens_the_tip_in_flow_and_print_hides_it(self):
+        phone = CSS[CSS.index("@media (max-width: 700px)"):CSS.index("@media (pointer: coarse)")]
+        shown = rule(phone, ".has-info:is(:hover, :focus-within) > .tip")
+        self.assertIn("position: static", shown)
+        self.assertIn("max-width: none", shown)
+        printed = CSS[CSS.index("@media print"):]
+        self.assertIn("display: none !important", rule(printed, ".info,\n  .tip"))
+
+
 if __name__ == "__main__":
     unittest.main()
