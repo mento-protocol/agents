@@ -5,7 +5,7 @@ failure review. The page shows them with scripts off. Glyphs are constant SVG;
 no data reaches them.
 """
 from report_comparison import comparison
-from report_html import arm_label, cases_text, esc, heading, is_one_arm, ordered_variants
+from report_html import arm_label, cases_text, esc, heading, is_one_arm, ordered_variants, revision
 from report_schema_extras import outcome_metric_id
 
 # The fixed set of outcome kinds. `kind` decides the group and the filter; `shown` is what the page marks.
@@ -26,7 +26,7 @@ GLYPHS = {
     "not-run": '<path d="M3 6h6"/>',
 }
 FAILED = ("fail", "fair-failure", "case-defect")
-GROUPS = (("failed", "Failed or need repair"), ("not-run", "Not graded"), ("passed", "Passed"))
+GROUPS = (("failed", "Failed"), ("not-run", "Not graded"), ("passed", "Passed"))
 CONTROLS = ('<div class="case-controls" data-case-controls hidden>'
             '<button type="button" class="case-control" data-case-action="expand">Expand all</button>'
             '<button type="button" class="case-control" data-case-action="collapse">Collapse all</button>'
@@ -258,26 +258,38 @@ def marks(data, outcomes, case_id):
     return f'<span class="case-marks">{"".join(found)}</span>'
 
 
+def causes(data, outcomes, case_id):
+    """The one-line cause of each reviewed failure, shown in the collapsed row under the title; on a comparison
+    each line names its version. Plain text: a link inside a row's summary would compete with opening the row."""
+    lines = []
+    for v in ordered_variants(data):
+        outcome = outcomes[v["id"], case_id]
+        if outcome["kind"] in FAILED and outcome["review"]:
+            who = "" if is_one_arm(data) else f'<span class="outcome-arm">{esc(arm_label(data, v))}</span>: '
+            lines.append(f'<span class="case-cause">{who}{esc(outcome["review"]["cause"])}</span>')
+    return "".join(lines)
+
+
 def case_row(data, outcomes, case):
+    """A row: the outcome, the ID, the title and, for a reviewed failure, its cause. The tags are internal
+    labels, so they show only in the opened row."""
     ident = esc(case["id"])
-    case_tags = case.get("tags", [])
-    # A phone shows only the first tag in the row; the body lists every tag, so none is lost when the row opens.
-    tags = "".join(f'<span class="tag{" tag-more" if i else ""}">{esc(tag)}</span>' for i, tag in enumerate(case_tags))
     all_tags = ""
-    if len(case_tags) > 1:
-        listed = "".join(f'<span class="tag">{esc(tag)}</span>' for tag in case_tags)
+    if case.get("tags"):
+        listed = "".join(f'<span class="tag">{esc(tag)}</span>' for tag in case["tags"])
         all_tags = f'<div class="case-tags"><p class="label">Tags</p><p class="tags">{listed}</p></div>'
-    mark, result = "", ""
+    mark, result, cause = "", "", ""
     if outcomes:
         metric = outcome_metric_id(data)
         label = next(m["label"] for m in data["metrics"] if m["id"] == metric)
         mark = marks(data, outcomes, case["id"])
+        cause = causes(data, outcomes, case["id"])
         variants = ordered_variants(data)
         blocks = "".join(result_block(outcomes[v["id"], case["id"]], metric, label,
                                       "Result" if is_one_arm(data) else arm_label(data, v)) for v in variants)
         result = f'<div class="case-result">{blocks}</div>'
     return (f'<details class="case" id="case-{ident}"><summary>{mark}<strong class="case-id">{ident}</strong>'
-            f'<span class="case-title">{esc(case["title"])}</span><span class="tags">{tags}</span></summary>'
+            f'<span class="case-title">{esc(case["title"])}</span>{cause}</summary>'
             f'<div class="case-content">{result}{all_tags}<p class="label">Input</p><pre>{esc(case["input"])}</pre>'
             f'<p class="label">Expected behavior / grading criteria</p><pre>{esc(case["expected"])}</pre></div></details>')
 
@@ -302,13 +314,26 @@ def case_list(data):
         controls = CONTROLS.format(filter=FILTER if has_filter else "")
     groups = "".join(
         f'<div class="case-group" data-case-group="{key}"><h3 class="case-group-title">{title} · '
-        f'{cases_text(len(members[key]))}</h3><div class="case-list">'
+        f'{len(members[key])}</h3><div class="case-list">'
         + "".join(case_row(data, outcomes, c) for c in members[key]) + '</div></div>'
         for key, title in GROUPS if members[key])
     return controls + groups
 
 
+def run_facts(data):
+    """A one-arm run that has started has no setup section, so the facts only that section held end the Test
+    cases heading in one quiet line: the dataset and its source, the revision and the runtime. The test case
+    count and the version label are already in the subtitle."""
+    dataset, variant = data["dataset"], data["variants"][0]
+    runtime = f' · Runtime: {esc(variant["runtime"])}' if variant.get("runtime") else ""
+    return (f'<p class="hint run-facts">Dataset: {esc(dataset["name"])}, version {esc(dataset["version"])} · '
+            f'Revision: {revision(variant)}{runtime}<br>{esc(dataset["provenance"])}</p>')
+
+
 def dataset_section(data):
     dataset = data["dataset"]
-    hint = f'{cases_text(len(dataset["cases"]))} · version {dataset["version"]}'
-    return f'<section id="dataset">{heading("Test cases", hint)}{case_list(data)}</section>'
+    if is_one_arm(data) and data["run"]["status"] != "planned":
+        title = heading("Test cases") + run_facts(data)
+    else:
+        title = heading("Test cases", f'{cases_text(len(dataset["cases"]))} · version {dataset["version"]}')
+    return f'<section id="dataset">{title}{case_list(data)}</section>'

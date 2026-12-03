@@ -112,8 +112,10 @@ class ConclusionTests(unittest.TestCase):
     def test_failure_shows_cause_action_and_title_once(self):
         output = render(self.data, "digest")
         failure = self.data["conclusion"]["failures"][0]
-        # The strip cell's tip repeats the cause on hover; the page text states it once.
-        self.assertEqual(re.sub(r'<span class="tip cell-tip".*?</span></span>', "", output).count(failure["cause"]), 1)
+        # The strip cell's tip repeats the cause on hover, and the test case row states it as its one-line reason;
+        # What we learned states it once.
+        self.assertEqual(section(output, "conclusion").count(failure["cause"]), 1)
+        self.assertEqual(section(output, "dataset").count(f'{failure["cause"]}</span>'), 1)
         self.assertEqual(output.count(failure["action"]), 1)
         self.assertIn(f'<span class="failure-action-label">Action:</span> {failure["action"]}', output)
         no_action = section(output, "conclusion").split('href="#case-scope-leak"', 1)[1].split("</li>", 1)[0]

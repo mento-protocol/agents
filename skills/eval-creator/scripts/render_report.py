@@ -12,7 +12,8 @@ from report_conclusion import conclusion_section, has_conclusion_section
 from report_html import collapse_home, display, duration, esc, heading, is_one_arm, list_html, revision
 from report_results import results_section
 from report_script import REPORT_SCRIPT, content_security_policy
-from report_summary import heading_title, is_briefing, setup_section, setup_title, subtitle, summary_section
+from report_summary import (has_setup_section, heading_title, is_briefing, setup_section, setup_title, subtitle,
+                            summary_section)
 
 # render_history.py imports these helpers from this module.
 __all__ = ["display", "duration", "esc", "list_html", "revision", "reject_constant", "unique_keys", "render"]
@@ -21,24 +22,26 @@ ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
 
 def evidence_section(data):
-    links = "".join(f'<li><a href="{esc(a["path"])}">{esc(a["label"])}</a></li>'
-                    for a in data.get("artifacts", []))
-    content = f'<ul>{links}</ul>' if links else '<p class="unknown">No framework export linked. This page is a briefing and summary only.</p>'
+    """Raw results: the linked framework files, and the import provenance with them. Only when files are linked."""
+    if not data.get("artifacts"):
+        return ""
+    links = "".join(f'<li><a href="{esc(a["path"])}">{esc(a["label"])}</a></li>' for a in data["artifacts"])
     source = data.get("source")
     provenance = f'<details><summary>Import provenance</summary><pre>{esc(json.dumps(source, indent=2))}</pre></details>' if source else ''
-    return f'''<section id="evidence">{heading("Supporting evidence")}
-<div class="panel"><p>Use the framework's saved results for each test case's output, grading reasons, errors, and traces.</p>
-{content}{provenance}</div></section>'''
+    return f'''<section id="evidence">{heading("Raw results")}
+<div class="panel"><p>The framework's saved results: each test case's output, grading reasons, errors and traces.</p>
+<ul>{links}</ul>{provenance}</div></section>'''
 
 
 def nav(data):
     """Links to the sections that render, in page order."""
     learned = (("conclusion", "What we learned"),) if has_conclusion_section(data) else ()
-    setup = (("setup", "Versions" if not is_one_arm(data) else setup_title(data)),)
+    setup = (("setup", "Versions" if not is_one_arm(data) else setup_title(data)),) if has_setup_section(data) else ()
+    raw = (("evidence", "Raw results"),) if data.get("artifacts") else ()
     if is_briefing(data):
-        links = setup + learned + (("scores", "Results"), ("dataset", "Test cases"), ("evidence", "Evidence"))
+        links = setup + learned + (("scores", "Results"), ("dataset", "Test cases")) + raw
     else:
-        links = learned + (("scores", "Results"), ("dataset", "Test cases")) + setup + (("evidence", "Evidence"),)
+        links = learned + (("scores", "Results"), ("dataset", "Test cases")) + setup + raw
     return ('<nav aria-label="Report sections">'
             + "".join(f'<a href="#{ident}">{label}</a>' for ident, label in links) + '</nav>')
 

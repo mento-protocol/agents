@@ -40,6 +40,8 @@ class HomePathTests(unittest.TestCase):
         data = demo()
         data["variants"][0]["revision"] = f"Fictional build at {MAC_HOME}/bin/agent"
         data["source"] = {"plan_file": f"{LINUX_HOME}/plans/plan.json"}
+        # Import provenance shows inside Raw results, which renders only when a framework file is linked.
+        data["artifacts"] = [{"label": "Fictional results", "path": "results.json"}]
         output = render(data, "digest")
         self.assertNotIn(MAC_HOME, output)
         self.assertNotIn(LINUX_HOME, output)
@@ -83,7 +85,9 @@ class HomePathTests(unittest.TestCase):
 
 class PageEndTests(unittest.TestCase):
     def test_page_ends_with_a_way_back(self):
-        output = render(demo(), "digest")
+        data = demo()
+        data["artifacts"] = [{"label": "Fictional results", "path": "results.json"}]
+        output = render(data, "digest")
         end = output[output.index('<nav class="page-end"'):output.index("<footer>")]
         self.assertIn('<a href="#summary">Back to the summary</a>', end)
         self.assertLess(output.index('<section id="evidence">'), output.index('<nav class="page-end"'))

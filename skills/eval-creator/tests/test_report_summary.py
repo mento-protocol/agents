@@ -201,7 +201,7 @@ class ReportSummaryTests(unittest.TestCase):
 
     def test_section_order_and_removed_sections(self):
         output = render(self.data, "digest")
-        order = [output.index(f'id="{ident}"') for ident in ("summary", "conclusion", "scores", "dataset", "setup", "evidence")]
+        order = [output.index(f'id="{ident}"') for ident in ("summary", "conclusion", "scores", "dataset", "setup")]
         self.assertEqual(order, sorted(order))
         for gone in ('id="brief"', 'id="variants"', "Execution status", "Execution plan", "Current baseline ·"):
             self.assertNotIn(gone, output)
@@ -215,7 +215,25 @@ class ReportSummaryTests(unittest.TestCase):
                 self.assertIn(f'id="{target}"', output)
             self.assertIn('<a class="skip-link" href="#summary">', output)
         self.assertIn('<a href="#setup">Versions</a>', render(self.data, "digest"))
-        self.assertIn('<a href="#setup">What ran</a>', render(self.one_arm(), "digest"))
+        one = render(self.one_arm(), "digest")
+        self.assertNotIn('href="#setup"', one)
+        self.assertNotIn('id="setup"', one)
+
+    def test_raw_results_render_only_when_files_are_linked(self):
+        """Without linked files there is no Raw results section, nav link or import provenance."""
+        self.data["source"] = {"importer": "fictional"}
+        output = render(self.data, "digest")
+        for gone in ('id="evidence"', 'href="#evidence"', "Raw results", "Supporting evidence", "Import provenance",
+                     "briefing and summary only"):
+            self.assertNotIn(gone, output)
+        self.data["artifacts"] = [{"label": "Fictional results", "path": "results.json"}]
+        output = render(self.data, "digest")
+        raw = section(output, "evidence")
+        self.assertIn("<h2>Raw results</h2>", raw)
+        self.assertIn('<li><a href="results.json">Fictional results</a></li>', raw)
+        self.assertIn("<summary>Import provenance</summary>", raw)
+        self.assertIn('<a href="#evidence">Raw results</a>', output)
+        self.assertLess(output.index('id="setup"'), output.index('id="evidence"'))
 
     def test_default_headline_metrics(self):
         tiles = section(render(self.data, "digest"), "summary")
@@ -537,17 +555,26 @@ class ReportSummaryTests(unittest.TestCase):
     def test_setup_states_each_fact_once(self):
         for data in (self.data, self.one_arm()):
             output = render(data, "digest")
-            setup = section(output, "setup")
+            # A one-arm run has no setup section: its facts end the Test cases heading.
+            setup = section(output, "setup" if len(data["variants"]) > 1 else "dataset")
             self.assertEqual(output.count(data["dataset"]["provenance"]), 1)
             self.assertIn(data["dataset"]["provenance"], setup)
             # The purpose is in the summary's About block only.
             self.assertEqual(output.count(data["purpose"]), 1)
             self.assertIn(data["purpose"], section(output, "summary"))
             self.assertEqual(output.count(data["variants"][0]["revision"]), 1)
-        one = section(render(self.one_arm(), "digest"), "setup")
-        self.assertIn("<h2>What ran</h2>", one)
-        self.assertNotIn('class="bar"', one)
-        self.assertNotIn("Baseline and candidates", one)
+        one_arm = self.one_arm()
+        one_arm["variants"][0]["runtime"] = "Fictional runner 1.0 · model-x high"
+        output = render(one_arm, "digest")
+        self.assertNotIn("What ran", output[output.index("<body>"):])
+        facts = section(output, "dataset")
+        facts = facts[facts.index('<p class="hint run-facts">'):facts.index("</p>", facts.index("run-facts"))]
+        self.assertIn("Dataset: Review defects and clean changes, version fictional-seed-v1 · Revision: ", facts)
+        self.assertIn("Runtime: Fictional runner 1.0 · model-x high", facts)
+        for fact in ("fictional-seed-v1", "Fictional runner 1.0"):
+            self.assertEqual(output.count(fact), 1, fact)
+        # The subtitle already counts the test cases, so the facts line does not.
+        self.assertNotIn("4 test cases", facts)
         many = section(render(self.data, "digest"), "setup")
         self.assertIn("<h2>Versions compared</h2>", many)
         self.assertIn('Current /review <span class="role">Baseline</span>', many)
@@ -590,17 +617,20 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertIn('<a href="#setup">What will run</a>', one)
 
     def test_started_run_keeps_setup_after_test_cases_and_rules_in_methods(self):
-        for data in (self.data, self.one_arm()):
-            output = render(data, "digest")
-            order = [output.index(f'<section id="{ident}"') for ident in
-                     ("summary", "conclusion", "scores", "dataset", "setup", "evidence")]
-            self.assertEqual(order, sorted(order))
-            self.assertNotIn("Rules this eval follows", section(output, "setup"))
-            # A comparison keeps the rules in its methods disclosure; a one-arm page leaves them to the JSON.
-            self.assertEqual("Rules this eval follows" in section(output, "scores"), len(data["variants"]) > 1)
-            nav = output[output.index('<nav aria-label="Report sections">'):]
-            nav = nav[:nav.index("</nav>")]
-            self.assertLess(nav.index('href="#dataset"'), nav.index('href="#setup"'))
+        """A started comparison keeps its setup after the test cases and its rules in the methods disclosure. A
+        started one-arm run has no setup section; its rules stay in the JSON."""
+        output = render(self.data, "digest")
+        order = [output.index(f'<section id="{ident}"') for ident in ("summary", "conclusion", "scores", "dataset",
+                                                                       "setup")]
+        self.assertEqual(order, sorted(order))
+        self.assertNotIn("Rules this eval follows", section(output, "setup"))
+        self.assertIn("Rules this eval follows", section(output, "scores"))
+        nav = output[output.index('<nav aria-label="Report sections">'):]
+        nav = nav[:nav.index("</nav>")]
+        self.assertLess(nav.index('href="#dataset"'), nav.index('href="#setup"'))
+        one = render(self.one_arm(), "digest")
+        self.assertNotIn('<section id="setup"', one)
+        self.assertNotIn("Rules this eval follows", one)
 
     def test_csp_hashes_the_constant_script(self):
         output = render(self.data, "digest")

@@ -47,6 +47,8 @@ class ReportDocsTest(unittest.TestCase):
         """Each heading the Page layout section names is one the renderer prints, in the stated order."""
         data = json.loads((ROOT / "examples/review-demo.json").read_text())
         output = render(data, "digest")
+        data["artifacts"] = [{"label": "Fictional results", "path": "results.json"}]
+        output = render(data, "digest")
         order = [output.index(f'<section id="{ident}"') for ident in
                  ("summary", "conclusion", "scores", "dataset", "setup", "evidence")]
         self.assertEqual(order, sorted(order))

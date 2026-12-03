@@ -450,10 +450,6 @@ td strong {
   gap: 5px;
   flex-wrap: wrap;
 }
-/* The body tag list repeats the row's tags for a phone, which shows only the first tag in the row. */
-.case-tags {
-  display: none;
-}
 .tag {
   font-size: var(--fs-1);
   color: var(--muted);
@@ -1211,7 +1207,7 @@ footer {
   font-weight: 600;
 }
 
-/* What ran: versions and dataset, each stated once. */
+/* Versions compared, or What will run: versions and dataset, each stated once. */
 .setup-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1537,6 +1533,18 @@ footer {
   flex: 1 1 20rem;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* A reviewed failure's cause, on its own line under the ID and title, so the row says why without opening.
+   The indent is the marker, the outcome pill and two gaps; a comparison's wider marks need none. */
+.case-cause {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding-left: calc(7px + 8.5rem + 2 * var(--space-3));
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.case > summary:has(.case-marks) > .case-cause {
+  padding-left: 0;
 }
 .case:target {
   outline: 2px solid var(--teal);
@@ -1966,24 +1974,13 @@ section > .hint {
   .case > summary > .outcome {
     min-width: 0;
   }
-  /* Line one: mark, ID and the first tag. Line two: the title across the full width, so it rarely wraps. */
-  .case > summary .tags {
-    order: 1;
-  }
+  /* Line one: mark and ID. Line two: the title across the full width, so it rarely wraps; then the cause. */
   .case-title {
-    order: 2;
     flex: 1 1 100%;
     min-width: 0;
   }
-  .case > summary .tag-more {
-    display: none;
-  }
-  .case > summary .tag {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .case-tags {
-    display: block;
+  .case-cause {
+    padding-left: 0;
   }
   .case-content {
     padding: 0 14px 14px;

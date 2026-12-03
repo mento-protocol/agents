@@ -60,15 +60,16 @@ class ReportCasesTests(unittest.TestCase):
         output = render(self.one_arm(), "digest")
         self.assertEqual(row_ids(group(output, "failed")), ["scope-leak"])
         self.assertEqual(row_ids(group(output, "passed")), ["missing-check", "plausible-noise", "clean-change"])
-        self.assertIn('<h3 class="case-group-title">Failed or need repair · 1 test case</h3>', output)
-        self.assertIn('<h3 class="case-group-title">Passed · 3 test cases</h3>', output)
+        self.assertIn('<h3 class="case-group-title">Failed · 1</h3>', output)
+        self.assertIn('<h3 class="case-group-title">Passed · 3</h3>', output)
+        self.assertNotIn("need repair", section(output, "dataset"))
         failed = group(output, "failed")
         self.assertRegex(failed, r'<summary><span class="outcome outcome-fail"><svg [^>]*>.*?</svg>Fail</span>'
                                  r'<strong class="case-id">scope-leak</strong>')
         self.assertNotIn('data-case-group="not-run"', output)
 
-    def test_row_marks_extra_tags_and_body_lists_every_tag(self):
-        """A phone hides `.tag-more` in the row; the body keeps the full list, so no tag is lost."""
+    def test_tags_leave_the_row_and_the_body_lists_every_tag(self):
+        """Tags such as `group:` are internal labels: the collapsed row shows none; the opened row lists all."""
         data = self.one_arm()
         data["dataset"]["cases"][0]["tags"] = ["group: hard", "pattern: fictional/long-pattern-name", "time limit: 40 min"]
         data["dataset"]["cases"][1]["tags"] = ["only"]
@@ -76,19 +77,17 @@ class ReportCasesTests(unittest.TestCase):
         first = output[output.index('id="case-scope-leak"'):]
         first = first[:first.index("</details>")]
         summary = first[:first.index("</summary>")]
-        self.assertIn('<span class="tag">group: hard</span><span class="tag tag-more">pattern: fictional/long-pattern-name'
-                      '</span><span class="tag tag-more">time limit: 40 min</span>', summary)
+        self.assertNotIn("tag", summary)
+        self.assertNotIn("group: hard", summary)
         body = first[first.index('<div class="case-content">'):]
         self.assertIn('<div class="case-tags"><p class="label">Tags</p><p class="tags"><span class="tag">group: hard</span>'
                       '<span class="tag">pattern: fictional/long-pattern-name</span>'
                       '<span class="tag">time limit: 40 min</span></p></div>', body)
         single = output[output.index(f'id="case-{data["dataset"]["cases"][1]["id"]}"'):]
         single = single[:single.index("</details>")]
-        self.assertNotIn("tag-more", single)
-        self.assertNotIn("case-tags", single)
-        css = (ROOT / "assets/report.css").read_text()
-        phone = css[css.index("@media (max-width: 700px)"):]
-        self.assertIn(".case > summary .tag-more {\n    display: none;", phone)
+        self.assertIn('<div class="case-tags"><p class="label">Tags</p><p class="tags"><span class="tag">only</span>'
+                      '</p></div>', single)
+        self.assertNotIn("tag-more", output)
 
     def test_strip_has_one_linked_cell_per_case_in_dataset_order(self):
         output = render(self.one_arm(), "digest")
@@ -135,7 +134,8 @@ class ReportCasesTests(unittest.TestCase):
         self.assertIn('Require a failure path <span class="outcome-row-count">3 of 4 pass</span>', strip(output))
         self.assertEqual(row_ids(group(output, "failed")), ["scope-leak", "plausible-noise"])
         self.assertEqual(row_ids(group(output, "passed")), ["missing-check", "clean-change"])
-        summary = re.search(r'id="case-scope-leak"><summary>(.*?)</summary>', output).group(1)
+        summary = re.search(r'id="case-scope-leak"><summary><span class="case-marks">(.*?)</span><strong',
+                            output).group(1)
         arms = re.findall(r'<span class="outcome-arm">([^<]+)</span>: ([^<]+)</span>', summary)
         # The candidate passes the case the baseline failed: that reads as Fixed, not as a plain Pass.
         self.assertEqual(arms, [("Current /review", "Fair failure"), ("Require a failure path", "Fixed")])
@@ -174,7 +174,11 @@ class ReportCasesTests(unittest.TestCase):
         self.assertIn('class="outcome-cell outcome-fair-failure" href="#case-scope-leak"', output)
         body = section(output, "dataset")
         self.assertIn('<p class="case-review">Reviewed as fair failure. <a href="#failures">Cause and action</a></p>', body)
-        self.assertNotIn(data["conclusion"]["failures"][0]["cause"], body)
+        # The cause shows once in the collapsed row, under the title, so the reader sees why without opening it.
+        cause = data["conclusion"]["failures"][0]["cause"]
+        self.assertEqual(body.count(cause), 1)
+        self.assertIn(f'<span class="case-title">A valid defect outside the changed code</span>'
+                      f'<span class="case-cause">{cause}</span></summary>', body)
         data["conclusion"]["failures"][0]["kind"] = "case-defect"
         output = render(data, "digest")
         self.assertIn('class="outcome-cell outcome-case-defect" href="#case-scope-leak"', output)
@@ -202,7 +206,7 @@ class ReportCasesTests(unittest.TestCase):
         self.assertEqual(row_ids(group(output, "not-run")), ["missing-check", "plausible-noise"])
         self.assertIn("· Not graded (no Correct case verdicts score)</li>", output)
         self.assertIn("· Not graded (error)</li>", output)
-        self.assertIn("<h3 class=\"case-group-title\">Not graded · 2 test cases</h3>", output)
+        self.assertIn("<h3 class=\"case-group-title\">Not graded · 2</h3>", output)
         self.assertIn("Not graded 2</span>", strip(output))
 
     def test_raw_trial_output_stays_in_the_framework_export(self):

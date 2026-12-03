@@ -1,4 +1,4 @@
-"""The top of the report: header subtitle, verdict strip with tiles and run line, and the What ran section."""
+"""The top of the report: header subtitle, verdict strip with tiles and run line, and the setup section."""
 import re
 
 from report_cases import case_outcomes
@@ -400,11 +400,15 @@ def is_briefing(data):
     return data["run"]["status"] == "planned"
 
 
+def has_setup_section(data):
+    """A comparison and a briefing show the setup section. A one-arm run that has started does not: the subtitle
+    names its version and test case count, and the Test cases heading carries the rest."""
+    return not is_one_arm(data) or is_briefing(data)
+
+
 def setup_title(data):
-    """'Versions compared' for a comparison; 'What ran' for one arm, or 'What will run' before any trial."""
-    if not is_one_arm(data):
-        return "Versions compared"
-    return "What will run" if is_briefing(data) else "What ran"
+    """'Versions compared' for a comparison; 'What will run' for a one-arm briefing."""
+    return "What will run" if is_one_arm(data) else "Versions compared"
 
 
 def guardrails_block(data):
@@ -417,8 +421,10 @@ def guardrails_block(data):
 
 
 def setup_section(data):
-    """What ran: each version and the dataset, each stated once; a briefing adds the rules. The purpose is in
-    the summary's About block."""
+    """Each version and the dataset, each stated once; a briefing adds the rules. The purpose is in the
+    summary's About block. Empty for a one-arm run that has started."""
+    if not has_setup_section(data):
+        return ""
     title, rules = setup_title(data), guardrails_block(data)
     if is_one_arm(data):
         variant = data["variants"][0]

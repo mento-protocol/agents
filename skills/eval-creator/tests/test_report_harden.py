@@ -153,20 +153,20 @@ class EdgeCaseTests(unittest.TestCase):
         self.assertEqual(groups(output), ["passed"])
         self.assertIn("data-case-controls hidden", output)
         self.assertNotIn("data-case-filter", body(output))
-        self.assertIn("Passed · 5 test cases", output)
+        self.assertIn("Passed · 5<", output)
         self.assertEqual(len(re.findall(r'class="outcome-cell outcome-pass"', output)), 5)
 
     def test_all_failures_has_only_the_failed_group_and_no_filter(self):
         output = self.render(one_arm(4, failed={0, 1, 2, 3}))
         self.assertEqual(groups(output), ["failed"])
         self.assertNotIn("data-case-filter", body(output))
-        self.assertIn("Failed or need repair · 4 test cases", output)
+        self.assertIn("Failed · 4<", output)
         self.assertEqual(len(re.findall(r'class="outcome-cell outcome-fail"', output)), 4)
 
     def test_one_case_has_no_controls(self):
         output = self.render(one_arm(1, failed={0}))
         self.assertNotIn("data-case-controls", body(output))
-        self.assertIn("Failed or need repair · 1 test case<", output)
+        self.assertIn("Failed · 1<", output)
 
     def test_planned_run_shows_every_case_as_not_graded(self):
         output = self.render(one_arm(3, status="planned", graded=0))
@@ -215,8 +215,8 @@ class EdgeCaseTests(unittest.TestCase):
         self.assertEqual(len(ids), 200)
         self.assertEqual(len(set(ids)), 200)
         self.assertEqual(len(re.findall(r'class="outcome-cell outcome-', output)), 200)
-        self.assertIn("Failed or need repair · 29 test cases", output)
-        self.assertIn("Passed · 171 test cases", output)
+        self.assertIn("Failed · 29<", output)
+        self.assertIn("Passed · 171<", output)
 
     def test_a_large_strip_turns_compact_then_collapses(self):
         """Up to 60 cases the cells show ids; above, 24 px glyph squares; above 240 cells, behind Show all."""
