@@ -2,7 +2,7 @@
 import re
 
 from report_cases import WORDS, case_outcomes, glyph
-from report_html import arm_labels, esc, heading, is_one_arm, ordered_variants
+from report_html import arm_labels, esc, heading, is_one_arm, ordered_variants, prose
 
 STATUS_LABELS = {
     "baseline-only": "Baseline only",
@@ -36,10 +36,10 @@ KIND_TERMS = {
 }
 
 
-def next_line(conclusion):
+def next_line(data, conclusion):
     """The first next step, or a visible note that the author gave none; links to the full list when there are more."""
     steps = conclusion.get("next_steps") or []
-    first = esc(steps[0]) if steps else '<span class="unknown">No next step supplied.</span>'
+    first = prose(data, steps[0]) if steps else '<span class="unknown">No next step supplied.</span>'
     more = f' <a href="#next-steps">All {len(steps)} next steps</a>' if len(steps) >= 2 else ""
     return f'<p class="verdict-next"><span class="verdict-key">Next</span> {first}{more}</p>'
 
@@ -53,16 +53,16 @@ def answer_box(data):
     return (f'<div class="answer answer-{esc(status)}">'
             f'<p class="answer-head"><span class="label">Answer</span>'
             f'<span class="answer-status">{esc(STATUS_LABELS[status])}</span></p>'
-            f'<p class="answer-text">{esc(conclusion.get("answer", conclusion["text"]))}</p>'
-            f'{next_line(conclusion)}'
+            f'<p class="answer-text">{prose(data, conclusion.get("answer", conclusion["text"]))}</p>'
+            f'{next_line(data, conclusion)}'
             f'<p class="answer-note">{AUTHOR_NOTE}</p></div>')
 
 
-def lead(conclusion):
+def lead(data, conclusion):
     """The explanation, only when it differs from the answer shown in the summary."""
     if "answer" not in conclusion or conclusion["text"] == conclusion["answer"]:
         return ""
-    return f'<p class="conclusion-lead">{esc(conclusion["text"])}</p>'
+    return f'<p class="conclusion-lead">{prose(data, conclusion["text"])}</p>'
 
 
 def ordered_failures(data):
@@ -75,10 +75,10 @@ def ordered_failures(data):
                                  arms[f.get("variant_id", sole)]))
 
 
-def action_line(failure):
+def action_line(data, failure):
     """Every failure has an Action line: the author's action, else a constant line marked as the page's own words."""
     if "action" in failure:
-        text, cls = esc(failure["action"]), "failure-action"
+        text, cls = prose(data, failure["action"]), "failure-action"
     else:
         text = FAIR_ACTION if failure["kind"] == "fair-failure" else NO_ACTION
         cls = "failure-action failure-action-default"
@@ -100,7 +100,7 @@ def failure_item(data, failure, outcomes):
             f'<a class="case-ref" href="#case-{esc(case_id)}">{esc(case_id)}</a>'
             f'<span class="outcome outcome-{shown}">{glyph(shown)}{word}</span></p>'
             f'<p class="failure-title">{esc(titles[case_id])}</p>'
-            f'<p class="failure-cause">{esc(failure["cause"])}</p>{action_line(failure)}</li>')
+            f'<p class="failure-cause">{prose(data, failure["cause"])}</p>{action_line(data, failure)}</li>')
 
 
 def row(label, body, ident=""):
@@ -120,13 +120,13 @@ def rows(data):
     for finding in conclusion.get("findings", []):
         # A constant note, so a reported-check count never reads as the required-check count beside it.
         note = f'<p class="finding-note">{REPORTED_NOTE}</p>' if CHECK_TERMS[1][1].search(finding["label"]) else ""
-        found.append(row(esc(finding["label"]), f'<p>{esc(finding["text"])}</p>{note}'))
+        found.append(row(esc(finding["label"]), f'<p>{prose(data, finding["text"])}</p>{note}'))
     if conclusion.get("limits"):
-        items = "".join(f"<li>{esc(v)}</li>" for v in conclusion["limits"])
+        items = "".join(f"<li>{prose(data, v)}</li>" for v in conclusion["limits"])
         found.append(row("Limits", f'<ul class="plain-list">{items}</ul>', "limits"))
     steps = conclusion.get("next_steps") or []
     if len(steps) >= 2:
-        items = "".join(f"<li>{esc(v)}</li>" for v in steps)
+        items = "".join(f"<li>{prose(data, v)}</li>" for v in steps)
         found.append(row("Next steps", f'<ol class="next-list">{items}</ol>', "next-steps"))
     return found
 
@@ -152,7 +152,7 @@ def terms(data):
 
 def has_conclusion_section(data):
     conclusion = data.get("conclusion")
-    return bool(conclusion) and bool(lead(conclusion) or rows(data))
+    return bool(conclusion) and bool(lead(data, conclusion) or rows(data))
 
 
 def conclusion_section(data):
@@ -163,4 +163,4 @@ def conclusion_section(data):
     listing = f'<dl class="conclusion-rows">{"".join(found)}</dl>' if found else ""
     return (f'<section id="conclusion" aria-labelledby="conclusion-title">'
             f'{heading("What we learned", ident="conclusion-title")}'
-            f'{lead(data["conclusion"])}{listing}{terms(data)}</section>')
+            f'{lead(data, data["conclusion"])}{listing}{terms(data)}</section>')

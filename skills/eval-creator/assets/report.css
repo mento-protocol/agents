@@ -983,7 +983,11 @@ footer {
   font-size: var(--fs-2);
   color: var(--muted);
 }
+/* A test case ID inside author prose: an ordinary link that never breaks inside the ID. */
 .case-ref {
+  white-space: nowrap;
+}
+.failure-head .case-ref {
   display: inline-block;
   min-height: 24px;
   padding: 2px 0;
@@ -1898,10 +1902,13 @@ section > .hint {
   .outcome-cell {
     min-width: 44px;
   }
+  /* An inline ID link gets a taller hit area that does not move the text. */
   .case-ref {
+    padding-block: 10px;
+  }
+  .failure-head .case-ref {
     min-width: 44px;
     min-height: 44px;
-    padding-block: 10px;
   }
   /* Inline id links in a tile: a taller hit area that does not move the text. */
   .tile-sub a {

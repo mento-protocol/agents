@@ -7,7 +7,7 @@ from report_conclusion import answer_box
 from report_cost import cost_tile
 from report_format import (check_note, counts_trials, display_label, format_duration, is_binary_rate, per_trial_text,
                            rate_value, row_step, value_html)
-from report_html import arm_label, cases_text, display, esc, heading, is_one_arm, list_html, ordered_variants, pill, revision
+from report_html import arm_label, cases_text, display, esc, heading, is_one_arm, list_html, ordered_variants, pill, prose, revision
 
 MAX_TILES = 5
 # Default headline numbers on a comparison: 3, so the cost and repair tiles still fit in MAX_TILES.
@@ -317,7 +317,7 @@ def summary_section(data, outcome_strip=""):
     line = run_line(data)
     complete = data["run"]["status"] == "complete"
     question = (f'<p class="verdict-question"><span class="verdict-key">Question</span> '
-                f'{esc(data["decision"])}</p>')
+                f'{prose(data, data["decision"])}</p>')
     return ('<section id="summary" aria-labelledby="summary-title">'
             '<h2 id="summary-title" class="visually-hidden">Summary</h2><div class="verdict">'
             + ("" if complete else line) + question + tiles(data) + answer_box(data) + outcome_strip
@@ -368,7 +368,7 @@ def guardrails_block(data):
 
 def setup_section(data):
     """What ran: the purpose, each version and the dataset, each stated once; a briefing adds the rules."""
-    purpose = f'<p class="setup-purpose">{esc(data["purpose"])}</p>'
+    purpose = f'<p class="setup-purpose">{prose(data, data["purpose"])}</p>'
     title, rules = setup_title(data), guardrails_block(data)
     if is_one_arm(data):
         variant = data["variants"][0]

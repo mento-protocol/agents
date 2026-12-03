@@ -16,7 +16,7 @@ from report_cases import GLYPHS
 from report_schema import validate
 from report_script import REPORT_SCRIPT, content_security_policy, script_hash
 
-PINNED_SCRIPT_HASH = "sha256-i9aacoXw15XfbngqhKubO/JVqTCLvQd3WGUrcHcjMbU="
+PINNED_SCRIPT_HASH = "sha256-YhW35ztvPXf4n5eY0XrIWQUUlbNbx+OCopt1i82LY6g="
 ATTACK = '</script><script>alert(1)</script><img src=x onerror="alert(2)">" onmouseover="alert(3)'
 ESCAPED = ("&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x onerror=&quot;alert(2)&quot;&gt;"
            "&quot; onmouseover=&quot;alert(3)")
@@ -103,10 +103,21 @@ class ScriptAndPolicyTests(unittest.TestCase):
         """The status line takes text from counts of case rows, through textContent only."""
         writes = re.findall(r"status\.(\w+) =", REPORT_SCRIPT)
         self.assertEqual(writes, ["textContent"])
-        self.assertIn("'Showing ' + failed + ' failed of ' + total + ' cases'", REPORT_SCRIPT)
-        self.assertIn("'Showing all ' + total + ' cases'", REPORT_SCRIPT)
+        self.assertIn("'Showing ' + failed + ' failed of ' + total + ' test cases'", REPORT_SCRIPT)
+        self.assertIn("'Showing all ' + total + ' test cases'", REPORT_SCRIPT)
         self.assertIn("document.querySelectorAll('details.case').length", REPORT_SCRIPT)
         self.assertIn("""document.querySelectorAll('[data-case-group="failed"] details.case').length""", REPORT_SCRIPT)
+
+    def test_a_test_case_link_opens_its_row_without_reading_the_address(self):
+        """The click handler takes the target from the link's own href and opens only a test case row."""
+        handler = REPORT_SCRIPT[REPORT_SCRIPT.index("document.addEventListener('click'"):]
+        handler = handler[:handler.index("});")]
+        self.assertIn("closest('a[href^=\"#case-\"]')", handler)
+        self.assertIn("document.getElementById(link.getAttribute('href').slice(1))", handler)
+        self.assertIn("if (row.matches('details.case')) row.open = true;", handler)
+        self.assertIn("filter.checked = false; apply();", handler)
+        # The handler is installed before the controls check, so a page without controls still opens rows.
+        self.assertLess(REPORT_SCRIPT.index("document.addEventListener('click'"), REPORT_SCRIPT.index("if (!box) return;"))
 
     def test_filter_status_is_a_polite_live_region_that_starts_empty_and_hidden(self):
         markup = body(render(one_arm(6, failed={2}), "digest"))

@@ -1,4 +1,5 @@
 """Small markup helpers shared by the report page and the history page."""
+import functools
 import html
 import re
 
@@ -24,6 +25,24 @@ def esc(value):
 def cases_text(count):
     """`1 test case`, `28 test cases`: the one name for a dataset item."""
     return f'{count} test case{"" if count == 1 else "s"}'
+
+
+@functools.lru_cache(maxsize=8)
+def _case_id_pattern(ids):
+    """Exact IDs as whole words in escaped text, longest first; case-sensitive, so an ID that is an English word
+    links only when written exactly as the ID. The look-behind skips the inside of a character reference
+    (`&#x27;`, `&amp;`) and of a longer dotted or dashed name; the look-ahead keeps a sentence-final dot out."""
+    alternatives = "|".join(re.escape(esc(i)) for i in sorted(ids, key=len, reverse=True))
+    return re.compile(rf"(?<![\w.#&-])(?:{alternatives})(?![\w-])(?!\.[\w-])")
+
+
+def prose(data, value):
+    """The author's text, escaped, with each exact test case ID in it linked to that test case's row."""
+    text = esc(value)
+    ids = tuple(c["id"] for c in (data.get("dataset") or {}).get("cases") or [])
+    if not ids:
+        return text
+    return _case_id_pattern(ids).sub(lambda m: f'<a class="case-ref" href="#case-{m.group(0)}">{m.group(0)}</a>', text)
 
 
 def collapse_home(markup):

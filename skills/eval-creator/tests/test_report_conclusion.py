@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from render_report import render
 from report_conclusion import STATUS_LABELS, next_line
+from report_html import prose
 from report_schema import validate
 
 
@@ -95,9 +96,9 @@ class ConclusionTests(unittest.TestCase):
 
     def test_next_line_and_next_steps_row(self):
         conclusion = self.data["conclusion"]
-        self.assertIn('<a href="#next-steps">All 2 next steps</a>', next_line(conclusion))
+        self.assertIn('<a href="#next-steps">All 2 next steps</a>', next_line(self.data, conclusion))
         conclusion["next_steps"] = ["One fictional step."]
-        self.assertNotIn("<a ", next_line(conclusion))
+        self.assertNotIn("<a ", next_line(self.data, conclusion))
         output = render(self.data, "digest")
         self.assertNotIn('id="next-steps"', output)
         self.assertEqual(output.count("One fictional step."), 1)
@@ -218,7 +219,73 @@ class ConclusionTests(unittest.TestCase):
                                  ["failure-head", "failure-title", "failure-cause", "failure-action"], item)
         defect = re.findall(r'<li class="failure">(.*?)</li>', section(render(data, "digest"), "conclusion"))[0]
         self.assertIn('<span class="failure-action-label">Action:</span> none supplied.</p>', defect)
-        self.assertNotIn("The case is fair", defect)
+        self.assertNotIn("is fair; keep it", defect)
+
+
+class ProseLinkTests(unittest.TestCase):
+    """Test case IDs in the author's prose become links to their rows. All IDs and text are fictional."""
+
+    @staticmethod
+    def data(*ids):
+        return {"dataset": {"cases": [{"id": i} for i in ids]}}
+
+    @staticmethod
+    def link(ident):
+        return f'<a class="case-ref" href="#case-{ident}">{ident}</a>'
+
+    def test_text_is_escaped_before_ids_are_linked(self):
+        self.assertEqual(prose(self.data("H01"), "<b>H01</b> & more"),
+                         f"&lt;b&gt;{self.link('H01')}&lt;/b&gt; &amp; more")
+
+    def test_sentence_dot_and_neighbouring_punctuation_stay_outside_the_link(self):
+        self.assertEqual(prose(self.data("H01"), "Repair H01. Then (H01), 'H01'."),
+                         f"Repair {self.link('H01')}. Then ({self.link('H01')}), "
+                         f"&#x27;{self.link('H01')}&#x27;.")
+
+    def test_longest_id_wins_and_ids_inside_other_names_stay_plain(self):
+        data = self.data("H1", "H1-b", "v1.2")
+        self.assertEqual(prose(data, "H1-b and H1, not AH1, H12, x.H1, H1.5 or a-H1; v1.2 runs."),
+                         f"{self.link('H1-b')} and {self.link('H1')}, not AH1, H12, x.H1, H1.5 or a-H1; "
+                         f"{self.link('v1.2')} runs.")
+
+    def test_an_id_never_matches_inside_a_character_reference(self):
+        data = self.data("x27", "amp", "quot")
+        self.assertEqual(prose(data, "it's \"x27\" & amp"),
+                         f"it&#x27;s &quot;{self.link('x27')}&quot; &amp; {self.link('amp')}")
+
+    def test_an_id_that_is_a_word_links_only_when_written_exactly(self):
+        self.assertEqual(prose(self.data("plain"), "Plain text, PLAIN, plain."),
+                         f"Plain text, PLAIN, {self.link('plain')}.")
+
+    def test_text_without_dataset_ids_is_only_escaped(self):
+        self.assertEqual(prose({}, "H01 <x>"), "H01 &lt;x&gt;")
+        self.assertEqual(prose(self.data(), "H01"), "H01")
+
+    def test_every_author_prose_field_links_and_each_link_resolves(self):
+        data = json.loads((ROOT / "examples/review-demo.json").read_text())
+        conclusion = data["conclusion"]
+        data["decision"] = "Does missing-check pass?"
+        data["purpose"] = "Probe scope-leak."
+        conclusion["answer"] = "missing-check fails."
+        conclusion["text"] = "plausible-noise is noise."
+        conclusion["findings"][0]["text"] = "See clean-change."
+        conclusion["limits"] = ["Only scope-leak ran twice."]
+        conclusion["next_steps"] = ["Repair missing-check.", "Rerun clean-change."]
+        conclusion["failures"][0]["cause"] = "Like plausible-noise."
+        conclusion["failures"][0]["action"] = "Compare with clean-change."
+        validate(data)
+        output = render(data, "briefing")
+        for fragment in (f"Does {self.link('missing-check')} pass?", f"Probe {self.link('scope-leak')}.",
+                         f"{self.link('missing-check')} fails.", f"{self.link('plausible-noise')} is noise.",
+                         f"See {self.link('clean-change')}.", f"Only {self.link('scope-leak')} ran twice.",
+                         f"Repair {self.link('missing-check')}.", f"Rerun {self.link('clean-change')}.",
+                         f"Like {self.link('plausible-noise')}.", f"Compare with {self.link('clean-change')}."):
+            self.assertIn(fragment, output)
+        for target in re.findall(r'class="case-ref" href="#([^"]+)"', output):
+            self.assertIn(f'<details class="case" id="{target}"', output)
+        # No link is ever written into an attribute value.
+        self.assertIsNone(re.search(r'="[^"]*<a ', output))
+
 
 if __name__ == "__main__":
     unittest.main()

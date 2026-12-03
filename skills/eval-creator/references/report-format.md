@@ -18,8 +18,9 @@ baseline version and candidate versions. Write `test case`, never a bare
 `case`, in every text field the page shows.
 
 The output contains its CSS and one fixed inline script. The script only adds
-Expand all, Collapse all and a failed-only filter to the test case list; the page
-reads in full without it. The Content Security Policy allows that script by its
+Expand all, Collapse all and a failed-only filter to the test case list, and
+opens a test case row when a link to it is clicked; the page reads in full
+without it. The Content Security Policy allows that script by its
 SHA-256 hash and nothing else. Open the page in a browser. Test case outputs,
 grading reasons and search remain in the framework export. The page opens with
 a summary: the question, headline numbers, the author's answer, the next step,
@@ -187,7 +188,7 @@ Above 60 test cases each cell is a 24 px square with a glyph only; the cell's ti
 and the row it links to show the test case ID. When the strip holds more than 240
 cells across its rows, each row sits behind a `Show all N test cases` disclosure,
 which works without the script. The failed-only filter writes its state to a
-status line next to it, such as `Showing 2 failed of 16 cases`.
+status line next to it, such as `Showing 2 failed of 16 test cases`.
 On a page with two or more variants, a candidate's outcome that differs from
 the baseline's shows as `Regressed` (passed in the baseline, failed here) or
 `Fixed` (failed in the baseline, passed here), in the strip, the test case rows and
@@ -273,6 +274,13 @@ report" list defines test case and trial, and each of these that the page shows:
 required check, reported check, each failure kind, Regressed and Fixed. The
 section is left out when it would repeat the answer box. Define any other
 harness-specific word where it first appears, in `answer`, `text` or a finding.
+
+Write a test case by its exact ID, such as `H14`, in any prose field: `decision`,
+`purpose`, `answer`, `text`, finding `text`, `limits`, `next_steps`, and a
+failure's `cause` and `action`. The page links each exact ID to its test case
+row, and the click opens the row. The match is case-sensitive and whole-word: a
+trailing sentence dot stays outside the link, and an ID inside a longer name
+stays plain text.
 
 Write the answer so that it agrees with the tiles beside it. The reader
 compares the two. Follow these rules in `answer` and `text`:
