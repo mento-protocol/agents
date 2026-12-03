@@ -77,6 +77,27 @@ class ConclusionTests(unittest.TestCase):
         self.assertIn('<div class="conclusion-row" id="next-steps"><dt>Next steps</dt>', learned)
         self.assertIn('<ol class="next-list"><li>Keep the current /review skill.</li>', learned)
 
+    def test_learnings_are_a_numbered_list_between_the_intro_and_the_rows(self):
+        learned = section(render(self.data, "digest"), "conclusion")
+        intro = learned.index('<p class="conclusion-lead">')
+        listing = learned.index('<ol class="learning-list">')
+        self.assertLess(intro, listing)
+        self.assertLess(listing, learned.index('<dl class="conclusion-rows">'))
+        items = re.findall(r"<li>(.*?)</li>", learned[listing:learned.index("</ol>", listing)])
+        self.assertEqual(items, self.data["conclusion"]["learnings"])
+
+    def test_learnings_alone_open_the_section_and_link_ids(self):
+        """With no intro and no rows, learnings still render What we learned; an ID in a learning links."""
+        self.data["conclusion"] = {"status": "regression", "text": "A fictional answer.",
+                                   "answer": "A fictional answer.", "learnings": ["Repair scope-leak first."]}
+        validate(self.data)
+        output = render(self.data, "digest")
+        learned = section(output, "conclusion")
+        self.assertNotIn("conclusion-lead", learned)
+        self.assertIn('<ol class="learning-list"><li>Repair <a class="case-ref" href="#case-scope-leak">'
+                      'scope-leak</a> first.</li></ol>', learned)
+        self.assertIn('<a href="#conclusion">What we learned</a>', output)
+
     def test_failures_put_case_defects_first_then_dataset_order(self):
         self.data["conclusion"]["failures"][0]["kind"] = "case-defect"
         learned = section(render(self.data, "digest"), "conclusion")
@@ -183,6 +204,7 @@ class ConclusionTests(unittest.TestCase):
         conclusion["failures"][0].update(cause=attack, action=attack)
         conclusion["findings"][0].update(label="<b>x</b>", text=attack)
         conclusion["limits"] = [attack]
+        conclusion["learnings"] = [attack]
         conclusion["next_steps"] = [attack, attack + " again"]
         output = render(self.data, "digest")
         self.assertNotIn("<img", output)
@@ -305,6 +327,7 @@ class ProseLinkTests(unittest.TestCase):
         conclusion["text"] = "plausible-noise is noise."
         conclusion["findings"][0]["text"] = "See clean-change."
         conclusion["limits"] = ["Only scope-leak ran twice."]
+        conclusion["learnings"] = ["Check missing-check again."]
         conclusion["next_steps"] = ["Repair missing-check.", "Rerun clean-change."]
         conclusion["failures"][0]["cause"] = "Like plausible-noise."
         conclusion["failures"][0]["action"] = "Compare with clean-change."
@@ -313,6 +336,7 @@ class ProseLinkTests(unittest.TestCase):
         for fragment in (f"Does {self.link('missing-check')} pass?", f"Probe {self.link('scope-leak')}.",
                          f"{self.link('missing-check')} fails.", f"{self.link('plausible-noise')} is noise.",
                          f"See {self.link('clean-change')}.", f"Only {self.link('scope-leak')} ran twice.",
+                         f"Check {self.link('missing-check')} again.",
                          f"Repair {self.link('missing-check')}.", f"Rerun {self.link('clean-change')}.",
                          f"Like {self.link('plausible-noise')}.", f"Compare with {self.link('clean-change')}."):
             self.assertIn(fragment, output)

@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from render_report import render
 from report_schema import validate
-from report_schema_extras import outcome_metric_id
+from report_schema_extras import STRUCTURED_KEYS, outcome_metric_id
 
 
 class ContractTests(unittest.TestCase):
@@ -26,17 +26,36 @@ class ContractTests(unittest.TestCase):
     def test_demo_validates_with_and_without_new_fields(self):
         validate(self.data)
         render(self.data, "digest")
-        for key in ("failures", "findings", "limits", "next_steps"):
+        for key in STRUCTURED_KEYS:
             del self.conclusion()[key]
         validate(self.data)
         del self.data["conclusion"]
         validate(self.data)
 
     def test_long_text_without_structured_fields_has_no_limit(self):
-        for key in ("failures", "findings", "limits", "next_steps"):
+        for key in STRUCTURED_KEYS:
             del self.conclusion()[key]
         self.conclusion()["text"] = "x" * 2000
         validate(self.data)
+
+    def test_learnings_count_as_a_structured_key(self):
+        """Learnings alone limit `text` to 600 characters, as the other structured rows do."""
+        self.assertIn("learnings", STRUCTURED_KEYS)
+        for key in STRUCTURED_KEYS:
+            del self.conclusion()[key]
+        self.conclusion()["learnings"] = ["A fictional learning."]
+        self.conclusion()["text"] = "x" * 600
+        validate(self.data)
+        self.conclusion()["text"] = "x" * 601
+        self.reject("conclusion.text: expected at most 600 characters with structured rows")
+
+    def test_learning_length(self):
+        self.conclusion()["learnings"] = ["x" * 300]
+        validate(self.data)
+        self.conclusion()["learnings"] = ["x" * 301]
+        self.reject(r"conclusion.learnings\[0\]: expected at most 300 characters")
+        self.conclusion()["learnings"] = ["   "]
+        self.reject("expected nonempty text")
 
     def test_headline_metric_ids(self):
         for bad in ([], ["correct", "found", "missed", "unsupported", "correct"], ["nope"],
@@ -176,7 +195,7 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(len(self.conclusion()["text"]), 600)
 
     def test_item_counts(self):
-        for key, top in (("findings", 6), ("limits", 5), ("next_steps", 5)):
+        for key, top in (("learnings", 6), ("findings", 6), ("limits", 5), ("next_steps", 5)):
 
             def make(n):
                 if key == "findings":

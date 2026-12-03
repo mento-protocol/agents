@@ -3,7 +3,7 @@ from report_schema import array, obj, require, text
 
 METRIC_GROUPS = ("quality", "cost")
 FAILURE_KINDS = ("fair-failure", "case-defect")
-STRUCTURED_KEYS = ("failures", "findings", "limits", "next_steps")
+STRUCTURED_KEYS = ("learnings", "failures", "findings", "limits", "next_steps")
 STRUCTURED_TEXT_LIMIT = 600
 SUBJECT_LIMIT = 300
 METRIC_SUMMARY_LIMIT = 160
@@ -110,8 +110,10 @@ def validate_text_list(items, name, count, limit):
 
 
 def validate_conclusion_detail(data, case_ids):
-    """Check failures, findings, limits and next_steps. Call after the conclusion's own fields pass."""
+    """Check learnings, failures, findings, limits and next_steps. Call after the conclusion's own fields pass."""
     conclusion = data["conclusion"]
+    if "learnings" in conclusion:
+        validate_text_list(conclusion["learnings"], "learnings", 6, 300)
     if "failures" in conclusion:
         validate_failures(data, conclusion["failures"], case_ids)
     if "findings" in conclusion:

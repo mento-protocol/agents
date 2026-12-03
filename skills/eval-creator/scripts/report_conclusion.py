@@ -66,6 +66,14 @@ def lead(data, conclusion):
     return f'<p class="conclusion-lead">{prose(data, conclusion["text"])}</p>'
 
 
+def learnings(data, conclusion):
+    """The author's learnings as a numbered list, one point each, after the intro."""
+    items = conclusion.get("learnings") or []
+    if not items:
+        return ""
+    return '<ol class="learning-list">' + "".join(f"<li>{prose(data, v)}</li>" for v in items) + "</ol>"
+
+
 def ordered_failures(data):
     """Case defects first, then fair failures; within a kind, dataset order, then version order."""
     cases = {c["id"]: i for i, c in enumerate(data["dataset"]["cases"])}
@@ -133,9 +141,11 @@ def rows(data):
 
 
 def page_text(data):
-    """The author's words that the page shows about metrics and findings, for the check terms."""
+    """The author's words that the page shows about metrics, findings and learnings, for the check terms."""
     parts = [f'{m["label"]} {m["definition"]}' for m in data["metrics"]]
-    parts += [f'{f["label"]} {f["text"]}' for f in (data.get("conclusion") or {}).get("findings", [])]
+    conclusion = data.get("conclusion") or {}
+    parts += [f'{f["label"]} {f["text"]}' for f in conclusion.get("findings", [])]
+    parts += conclusion.get("learnings", [])
     return " ".join(parts)
 
 
@@ -154,15 +164,16 @@ def terms(data):
 
 def has_conclusion_section(data):
     conclusion = data.get("conclusion")
-    return bool(conclusion) and bool(lead(data, conclusion) or rows(data))
+    return bool(conclusion) and bool(lead(data, conclusion) or learnings(data, conclusion) or rows(data))
 
 
 def conclusion_section(data):
-    """What we learned: the explanation and labelled rows. Empty when the answer box already says everything."""
+    """What we learned: the intro, the numbered learnings and labelled rows. Empty when the answer box already
+    says everything."""
     if not has_conclusion_section(data):
         return ""
     found = rows(data)
     listing = f'<dl class="conclusion-rows">{"".join(found)}</dl>' if found else ""
     return (f'<section id="conclusion" aria-labelledby="conclusion-title">'
             f'{heading("What we learned", ident="conclusion-title")}'
-            f'{lead(data, data["conclusion"])}{listing}</section>')
+            f'{lead(data, data["conclusion"])}{learnings(data, data["conclusion"])}{listing}</section>')

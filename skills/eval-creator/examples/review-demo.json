@@ -10,6 +10,11 @@
     "status": "regression",
     "answer": "No, keep the current /review skill: the candidate missed 1 known defect, the renamed keyword call, and the stated requirement allows no missed defect.",
     "text": "Keep the current /review skill in this fictional example. The candidate cut false findings from 1 to 0. It missed 1 known defect that the current skill found. Its trials took 31% more time. They used 23% more input tokens. Missing a known defect breaks the stated requirement.",
+    "learnings": [
+      "The failure-path rule removed the one false finding.",
+      "The same rule made the candidate drop a real defect that it could not trace.",
+      "A rule that blocks untraced findings costs recall when a defect has no obvious caller."
+    ],
     "failures": [
       {
         "variant_id": "candidate",
@@ -28,7 +33,7 @@
     "findings": [
       {
         "label": "False findings",
-        "text": "The candidate removed the one false finding, on scope-leak. It found no new false findings."
+        "text": "The candidate removed the one false finding. It found no new false findings."
       }
     ],
     "limits": ["One trial per test case. Four test cases cannot show a rate."],
@@ -104,6 +109,7 @@
       "id": "unsupported",
       "label": "False findings",
       "definition": "Reported findings confirmed wrong or outside the reviewed change.",
+      "summary": "Findings that were wrong or outside the reviewed change, over all trials.",
       "unit": "count",
       "direction": "lower",
       "comparison_eligible": true,
@@ -114,6 +120,7 @@
       "id": "missed",
       "label": "Known defects missed",
       "definition": "Known defects the review did not identify. This count covers the labeled defects only.",
+      "summary": "Known defects the review did not report, over all trials.",
       "unit": "count",
       "direction": "lower",
       "comparison_eligible": true,
