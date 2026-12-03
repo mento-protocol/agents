@@ -294,7 +294,7 @@ def repair_tile(data):
     settled = bool(kinds) and not kinds & {"fail", "not-run"}
     count = f"{len(cases) - len(ids)} of {cases_text(len(cases))} fit" if settled else f"of {cases_text(len(cases))}"
     # The repair tile follows every metric tile, so its tip opens toward the left.
-    return (f'<div class="tile"><dt>{label_info(REPAIR_LABEL, REPAIR_TIP, "tile-repair", end=True)}</dt>'
+    return (f'<div class="tile"><dt>{label_info(REPAIR_LABEL, REPAIR_TIP, "gen-repair", end=True)}</dt>'
             f'<dd class="tile-value numeric">{len(ids)}</dd><dd class="tile-sub">{count} · {links}</dd></div>')
 
 

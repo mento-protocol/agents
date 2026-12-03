@@ -93,8 +93,10 @@ class ReportResultsTests(unittest.TestCase):
         self.assertIn('<dt>Known defects <span class="label-end">found<span class="has-info">'
                       '<button type="button" class="info" '
                       'aria-label="About Known defects found" aria-describedby="tip-stat-found">', scores)
+        # The demo's note names the labeled defects, which the words under the value do not, so it stays.
         self.assertIn('id="tip-stat-found">Known defects the review reported, over all trials. '
-                      'Higher is better.</span>', scores)
+                      'Higher is better. Known defects found among 2 labeled defects across 4 graded trials.</span>',
+                      scores)
         # A context-only metric with no short summary and no note says nothing, so it has no icon.
         found.update(direction="context", definition="x" * 200)
         found.pop("summary")
@@ -103,6 +105,53 @@ class ReportResultsTests(unittest.TestCase):
         scores = section(render(data, "digest"), "scores")
         self.assertIn("<dt>Known defects found</dt>", scores)
         self.assertNotIn("tip-stat-found", scores)
+
+    def test_stat_tip_keeps_a_note_that_explains_and_drops_a_coverage_note(self):
+        """A one-arm stat keeps the informative clauses of its summary row's note, after the summary and the
+        direction, in three sentences at most; a note that only states coverage stays out."""
+        data = self.one_arm()
+        found = next(m for m in data["metrics"] if m["id"] == "found")
+        found["summary"] = "Known defects the review reported."
+        row = next(r for r in data["variants"][0]["summary"] if r["metric_id"] == "found")
+        row["note"] = "Two fictional trials were excluded because their grader timed out."
+        tip = block(section(render(data, "digest"), "scores"), 'id="tip-stat-found">', "</span>")
+        self.assertEqual(tip, 'id="tip-stat-found">Known defects the review reported. Higher is better. '
+                              'Two fictional trials were excluded because their grader timed out.')
+        row["note"] = "One trial has no value."
+        tip = block(section(render(data, "digest"), "scores"), 'id="tip-stat-found">', "</span>")
+        self.assertEqual(tip, 'id="tip-stat-found">Known defects the review reported. Higher is better.')
+        # Three sentences at most: the summary, the direction and the first sentence of the note.
+        row["note"] = "Fictional grader A scored this. Fictional grader B checked it. A third sentence."
+        tip = block(section(render(data, "digest"), "scores"), 'id="tip-stat-found">', "</span>")
+        self.assertEqual(tip, 'id="tip-stat-found">Known defects the review reported. Higher is better. '
+                              'Fictional grader A scored this.')
+
+    def test_only_per_trial_aggregations_read_as_per_trial(self):
+        """`mean_per_request` is a mean over the runner's own unit: its label stays and no words say "trial"."""
+        for aggregation, label, sub in (("mean_per_request", "Total input tokens", ""),
+                                        ("mean_per_trial", "Input tokens per trial", "mean per trial"),
+                                        ("mean_per_trial_that_ran", "Input tokens per trial", "mean per trial"),
+                                        ("mean_per_completed_trial", "Input tokens per trial", "mean per trial")):
+            data = self.add_tokens_metric(self.one_arm(), label="Total input tokens", aggregation=aggregation)
+            for variant in data["variants"]:
+                next(r for r in variant["summary"] if r["metric_id"] == "tokens")["denominator"] = 10
+            validate(data)
+            with self.subTest(aggregation=aggregation):
+                data["headline_metric_ids"] = ["correct", "tokens"]
+                summary = section(render(data, "digest"), "summary")
+                tile = block(summary, 'aria-label="About ' + label + '"', "</div>")
+                self.assertIn('title="1,732,419.25">1.73M</span></dd>', tile)
+                if sub:
+                    self.assertIn(f'<dd class="tile-sub">{sub}</dd>', tile)
+                else:
+                    self.assertNotIn("tile-sub", tile)
+                    self.assertNotIn("trial", tile.lower())
+                data["headline_metric_ids"] = ["correct"]
+                stat = block(section(render(data, "digest"), "scores"), 'data-metric="tokens"', "</div>")
+                self.assertIn(f'aria-label="About {label}"', stat)
+                meta = block(stat, '<dd class="stat-meta">', "</dd>")
+                self.assertEqual(meta, '<dd class="stat-meta">' + ("Denominator: 10" if not sub else
+                                                                     "mean per trial · 10 graded trials"))
 
     def test_time_label_drops_unit_and_mean_stat_says_per_trial(self):
         """A seconds value reads as time words, so the label loses '(seconds)'; a mean says it is per trial."""

@@ -20,6 +20,9 @@ DIRECTED = {("usage", "seconds"), ("usage", "input_tokens"), ("usage", "output_t
 TILE_RESOURCES = (("seconds", ""), ("input_tokens", " input tokens"))
 TILE_NOTE = "Summed over all trials. Each difference is against the baseline; more counts as worse."
 TILE_LABEL = "Time and input tokens"
+# Generated tiles name their tips with `gen-`, metric tiles with `tile-`, so a metric called `cost` never
+# shares an ID with this tile.
+GENERATED_TIP_ID = "gen-cost"
 TILE_TIP = ("Each version's trial times and input tokens, added over all its trials. Setup and grading are not "
             "counted.")
 
@@ -125,5 +128,5 @@ def cost_tile(data):
         items.append(f'<li><span class="tile-arm">{esc(arm_label(data, variant))}</span> '
                      f'{"".join(parts)}</li>')
     # The cost tile comes after the metric tiles, so its tip opens toward the left.
-    return (f'<div class="tile tile-compare"><dt>{label_info(TILE_LABEL, TILE_TIP, "tile-cost", end=True)}</dt>'
+    return (f'<div class="tile tile-compare"><dt>{label_info(TILE_LABEL, TILE_TIP, GENERATED_TIP_ID, end=True)}</dt>'
             f'<dd><ul class="tile-arms tile-costs">{"".join(items)}</ul></dd><dd class="tile-sub">{TILE_NOTE}</dd></div>')

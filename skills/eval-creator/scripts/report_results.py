@@ -7,7 +7,7 @@ metrics that the summary tiles already show. A multi-arm run shows a comparison 
 from report_comparison import comparison
 from report_cost import cost_issue, delta_html, is_directed
 from report_format import (DIRECTION_WORDS, check_note, counts_trials, coverage_text, display_label,
-                           format_duration, is_binary_rate, metric_group, metric_tip, partial_text,
+                           format_duration, informative_note, is_binary_rate, metric_group, metric_tip, partial_text,
                            per_trial_text, rate_value, row_step, scope_text, unit_label, value_html)
 from report_html import arm_label, display, esc, heading, is_one_arm, label_info, list_html, ordered_variants, prose
 from report_summary import tile_metrics, time_limit_text, trials_text
@@ -108,14 +108,16 @@ def stat_label(label, tip, ident):
 
 def stat(data, metric, lifted=()):
     """One cell of the stat grid: label with its info icon, rounded value, then the small words the other stats
-    do not share."""
+    do not share. The tip keeps the clauses of the value's note that say more than the words under it, such as
+    why trials were left out."""
     variant = data["variants"][0]
     row = summary_row(variant, metric)
     meta = " · ".join(part for part in stat_parts(data, metric) if part not in lifted)
     partial = partial_text(variant, metric, row)
     meta += (f"<br>{partial}" if meta else partial) if partial else ""
+    sid = "stat-" + metric["id"]
     return (f'<div class="stat" data-metric="{esc(metric["id"])}">'
-            f'{stat_label(display_label(metric), metric_tip(metric), "stat-" + metric["id"])}'
+            f'{stat_label(display_label(metric), metric_tip(metric, informative_note(row.get("note"), row)), sid)}'
             f'<dd class="stat-value">{value_html(metric["unit"], rate_value(metric, row))}</dd>'
             f'<dd class="stat-meta">{meta}</dd></div>')
 

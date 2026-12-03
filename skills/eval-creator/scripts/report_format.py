@@ -104,14 +104,30 @@ def metric_summary(metric):
 DIRECTION_SENTENCES = {"higher": "Higher is better.", "lower": "Lower is better."}
 
 
+TIP_SENTENCES = 3
+
+
+def sentences(text):
+    """The sentences of `text`, split where `first_sentence` would end one."""
+    found, rest = [], str(text or "").strip()
+    while rest:
+        head = first_sentence(rest)
+        found.append(head.strip())
+        rest = rest[len(head):].strip()
+    return found
+
+
 def metric_tip(metric, note=""):
-    """A tile's or a stat's tooltip: what the metric measures and its direction in one sentence, then a tile's
-    own note. Coverage stays out: the words under the value already show it. Empty, so no icon, when the metric
-    says nothing short about what it measures: a note alone does not explain the number."""
+    """A tile's or a stat's tooltip: what the metric measures and its direction, then the informative clauses of
+    the value's own note, up to TIP_SENTENCES sentences in all. Coverage stays out: the words under the value
+    already show it. Empty, so no icon, when the metric says nothing short about what it measures: a note alone
+    does not explain the number."""
     summary = metric_summary(metric)
     if not summary:
         return ""
-    return " ".join(part for part in (summary, DIRECTION_SENTENCES.get(metric.get("direction"), ""), note) if part)
+    head = [part for part in (summary, DIRECTION_SENTENCES.get(metric.get("direction"), "")) if part]
+    room = max(0, TIP_SENTENCES - sum(len(sentences(part)) for part in head))
+    return " ".join(head + sentences(note)[:room])
 
 
 # A clause that only says how many trials have a value; the words under the value, or the notice of trials
@@ -137,9 +153,14 @@ def informative_note(note, row):
     return text + ("" if not text or text.endswith((".", "!", "?")) else ".")
 
 
+# The aggregations that are a mean over trials. Any other `mean_per_*`, such as `mean_per_request`, is a mean over
+# the runner's own unit: its label and words stay the author's.
+PER_TRIAL_AGGREGATIONS = {"mean_per_trial", "mean_per_trial_that_ran", "mean_per_completed_trial"}
+
+
 def per_trial_text(metric):
     """`mean per trial` for a per-trial mean, else empty: the tile and the stat grid use the same words."""
-    return "mean per trial" if str(metric.get("aggregation", "")).startswith("mean_per") else ""
+    return "mean per trial" if metric.get("aggregation") in PER_TRIAL_AGGREGATIONS else ""
 
 
 def to_decimal(value):

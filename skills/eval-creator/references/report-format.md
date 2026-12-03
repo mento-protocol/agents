@@ -131,10 +131,12 @@ above.
 
 A one-arm run shows each metric group as a stat grid. A metric that a summary
 tile shows is not repeated there. Each stat shows its label, its value and a
-short coverage line, such as `0 of 16 trials`. Its info icon shows only the
-metric's `summary` (or a short first sentence of `definition`) and the
-direction in words ("Higher is better." or "Lower is better."): the coverage
-line already shows the coverage, so `summary[].note` stays out. The fallback
+short coverage line, such as `0 of 16 trials`. Its info icon shows the
+metric's `summary` (or a short first sentence of `definition`), the
+direction in words ("Higher is better." or "Lower is better.") and, as on a
+one-arm tile, the clauses of `summary[].note` that say more than the coverage
+line, such as why trials were left out; a clause that only states coverage
+stays out. A tip holds three sentences at most. The fallback
 skips a sentence that holds a code word, such as a snake_case name, a file
 name or a path. With no summary and no such short sentence there is no icon,
 so write a `summary` for every metric. Words that every stat in a group shares, such as
@@ -491,8 +493,10 @@ title. A comparison row and a summary tile add places when rounding would hide a
 difference between versions, up to every digit of the stored value, so two
 different values never read the same. A seconds metric drops a trailing `(seconds)`,
 `(sec)` or `(s)` from its label, because its value already reads as time. A
-per-trial mean says "mean per trial" in its tile and its stat, and a label
-such as `Total tokens` on a per-trial mean shows as `Tokens per trial`. Time
+per-trial mean (`aggregation` `mean_per_trial`, `mean_per_trial_that_ran` or
+`mean_per_completed_trial`) says "mean per trial" in its tile and its stat, and a label
+such as `Total tokens` on a per-trial mean shows as `Tokens per trial`. Any other
+aggregation, such as `mean_per_request`, keeps its label and no "per trial" words. Time
 rounds before it splits into hours, minutes and seconds, so it never reads
 `60 s`. Every finite value the schema accepts formats, however large. A value
 of at least 10^15 in size (one million hours for time, one million percent for a percent

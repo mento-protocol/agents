@@ -597,8 +597,8 @@ class ReportSummaryTests(unittest.TestCase):
         tile = summary[summary.index('<dt>Time and input <span class="label-end">tokens<'):]
         tile = tile[:tile.index("</div>")]
         self.assertIn('<button type="button" class="info" aria-label="About Time and input tokens" '
-                      'aria-describedby="tip-tile-cost">', tile)
-        self.assertIn('<span class="tip tip-end" role="tooltip" id="tip-tile-cost">Each version&#x27;s trial times '
+                      'aria-describedby="tip-gen-cost">', tile)
+        self.assertIn('<span class="tip tip-end" role="tooltip" id="tip-gen-cost">Each version&#x27;s trial times '
                       'and input tokens, added over all its trials. Setup and grading are not counted.</span>', tile)
         self.assertIn('<strong class="numeric" title="110 s">1 min 50 s</strong> <span class="delta delta-worse">', tile)
         self.assertIn("Worse · 31% more</span>", tile)
@@ -636,6 +636,36 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertEqual(len(labels), 5)
         self.assertEqual(labels[-2:], ["Time and input tokens", "Test cases that need repair"])
 
+    def test_generated_tiles_never_share_a_tip_id_with_a_metric(self):
+        """Metrics called `cost` and `repair` beside the generated cost and repair tiles: every ID is unique and
+        each `aria-describedby` names the tip of its own tile."""
+        data = copy.deepcopy(self.data)
+        renames = {"found": "cost", "unsupported": "repair"}
+        for metric in data["metrics"]:
+            metric["id"] = renames.get(metric["id"], metric["id"])
+        for variant in data["variants"]:
+            for row in variant["summary"]:
+                row["metric_id"] = renames.get(row["metric_id"], row["metric_id"])
+            for result in variant["results"]:
+                result["scores"] = {renames.get(k, k): v for k, v in (result.get("scores") or {}).items()}
+        data["headline_metric_ids"] = ["correct", "cost", "repair"]
+        data["conclusion"]["failures"][0]["kind"] = "case-defect"
+        validate(data)
+        output = render(data, "digest")
+        body = output[output.index("<body>"):output.index("<script>")]
+        ids = re.findall(r'\sid="([^"]+)"', body)
+        self.assertEqual(len(ids), len(set(ids)))
+        tips = dict(re.findall(r'role="tooltip" id="([^"]+)">(.*?)</span>', body))
+        for name, ident in (("Time and input tokens", "tip-gen-cost"),
+                            ("Test cases that need repair", "tip-gen-repair")):
+            self.assertIn(f'aria-label="About {name}" aria-describedby="{ident}"', body)
+        self.assertTrue(tips["tip-gen-cost"].startswith("Each version&#x27;s trial times"))
+        self.assertTrue(tips["tip-gen-repair"].startswith("Test cases whose own pass rule is wrong"))
+        self.assertIn('aria-describedby="tip-tile-cost"', body)
+        self.assertIn('aria-describedby="tip-tile-repair"', body)
+        for ident in re.findall(r'aria-describedby="([^"]+)"', body):
+            self.assertEqual(ids.count(ident), 1, ident)
+
     def test_repair_tile_links_each_case_defect(self):
         data = self.one_arm()
         data["conclusion"]["failures"][0]["kind"] = "case-defect"
@@ -643,8 +673,8 @@ class ReportSummaryTests(unittest.TestCase):
         summary = section(output, "summary")
         self.assertIn('<dt>Test cases that need <span class="label-end">repair<span class="has-info">'
                       '<button type="button" class="info" '
-                      'aria-label="About Test cases that need repair" aria-describedby="tip-tile-repair">', summary)
-        self.assertIn('<span class="tip tip-end" role="tooltip" id="tip-tile-repair">Test cases whose own pass rule is '
+                      'aria-label="About Test cases that need repair" aria-describedby="tip-gen-repair">', summary)
+        self.assertIn('<span class="tip tip-end" role="tooltip" id="tip-gen-repair">Test cases whose own pass rule is '
                       'wrong, so a failure says nothing about the version. Repair them before you compare versions.'
                       '</span></span></span></dt><dd class="tile-value numeric">1</dd>'
                       '<dd class="tile-sub">3 of 4 test cases fit · <a href="#case-scope-leak">scope-leak</a></dd>', summary)
