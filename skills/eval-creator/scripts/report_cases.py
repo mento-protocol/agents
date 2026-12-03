@@ -54,8 +54,20 @@ def reviews(data):
     return {(f.get("variant_id", sole), f["case_id"]): f for f in failures}
 
 
+def planned_per_case(data, variant):
+    """The trials each test case should have: the version's planned trials over the test cases when they divide
+    evenly, else 0 (unknown), so only the saved trials count."""
+    count = len(data["dataset"]["cases"])
+    planned = variant.get("planned") or 0
+    return planned // count if count and planned % count == 0 else 0
+
+
 def case_outcomes(data):
-    """(version id, case id) -> outcome; empty when the report has no outcome metric."""
+    """(version id, case id) -> outcome; empty when the report has no outcome metric.
+
+    A case whose graded trials all pass while other trials have no grade is not a pass: another trial could
+    still fail. It counts as Not graded and its label says "Partly graded · 1 of 2" (graded of planned trials).
+    A failed graded trial keeps the case a failure."""
     metric = outcome_metric_id(data)
     if metric is None:
         return {}
@@ -65,22 +77,29 @@ def case_outcomes(data):
         by_case = {}
         for result in variant["results"]:
             by_case.setdefault(result["case_id"], []).append(result)
+        per_case = planned_per_case(data, variant)
         for case in data["dataset"]["cases"]:
             trials = sorted(by_case.get(case["id"], []), key=lambda r: r["trial"])
             graded = [r for r in trials if r["status"] == "completed" and (r.get("scores") or {}).get(metric) is not None]
             passed = sum(1 for r in graded if r["scores"][metric] == 1)
+            planned = max(len(trials), per_case)
             review = reviewed.get((variant["id"], case["id"]))
+            counts = f" · {passed} of {len(graded)}" if len(graded) > 1 else ""
+            word = None
             if not graded:
                 kind = "not-run"
+            elif passed == len(graded) and len(graded) < planned:
+                kind, word, counts = "not-run", "Partly graded", f" · {len(graded)} of {planned}"
             elif passed == len(graded):
                 kind = "pass"
             else:
                 kind = review["kind"] if review else "fail"
             found[variant["id"], case["id"]] = {"kind": kind, "shown": kind, "review": review, "trials": trials,
-                                                "counts": f" · {passed} of {len(graded)}" if len(graded) > 1 else ""}
+                                                "counts": counts, "word": word}
     mark_changes(data, found)
     for outcome in found.values():
-        outcome["label"] = WORDS[outcome["shown"]] + outcome.pop("counts")
+        # A Not graded case never shows a change, so its own word stays.
+        outcome["label"] = (outcome.pop("word") or WORDS[outcome["shown"]]) + outcome.pop("counts")
     return found
 
 

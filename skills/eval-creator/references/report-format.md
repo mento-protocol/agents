@@ -246,6 +246,10 @@ lower-is-better rate such as an error rate is never picked. A report with no
 such metric has no test case outcomes, and `conclusion.failures` is rejected.
 Each row of the outcome strip counts graded test cases only: `3 of 4 pass`, or
 `Not graded` when no trial was graded, so an unrun test case never reads as a fail.
+A test case whose graded trials all pass while other trials have no grade is not a
+pass: it shows "Partly graded · 1 of 2" (graded of planned trials) and counts as
+Not graded. A failed graded trial keeps the test case a failure.
+An outcome metric with `case_ids` shows test cases outside that list as Not graded.
 Hovering over a cell or focusing it with the keyboard shows a tip with the test
 case ID, its outcome, its title and, when `conclusion.failures` reviews it, the
 cause; no click and no script are needed. On a comparison, a line under the strip

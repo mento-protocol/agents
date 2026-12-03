@@ -240,6 +240,67 @@ class ReportCasesTests(unittest.TestCase):
         self.assertEqual(found["baseline", "missing-check"]["label"], "Fail · 1 of 2")
         self.assertEqual(found["baseline", "clean-change"]["label"], "Pass")
 
+    def repeat_of_missing_check(self, score=None, status="error"):
+        """The one-arm demo with a second trial of missing-check: `status` and, when graded, `score`."""
+        data = self.one_arm()
+        variant = data["variants"][0]
+        extra = copy.deepcopy(next(r for r in variant["results"] if r["case_id"] == "missing-check"))
+        extra.update(trial=2, status=status)
+        if score is None:
+            extra.pop("scores")
+        else:
+            extra["scores"] = dict(extra["scores"], correct=score)
+        variant["results"].append(extra)
+        done = sum(1 for r in variant["results"] if r["status"] == "completed")
+        variant.update(status="incomplete", planned=len(variant["results"]), completed=done)
+        data["run"]["status"] = "incomplete"
+        data["conclusion"]["status"] = "incomplete"
+        for summary in variant["summary"]:
+            summary.update(value=None, numerator=None, denominator=None)
+        validate(data)
+        return data
+
+    def test_a_pass_with_an_ungraded_repeat_is_partly_graded_not_a_pass(self):
+        data = self.repeat_of_missing_check()
+        found = case_outcomes(data)["baseline", "missing-check"]
+        self.assertEqual(found["kind"], "not-run")
+        self.assertEqual(found["label"], "Partly graded · 1 of 2")
+        output = render(data, "digest")
+        self.assertEqual(row_ids(group(output, "not-run")), ["missing-check"])
+        self.assertNotIn("missing-check", row_ids(group(output, "passed")))
+        self.assertIn('class="outcome-cell outcome-not-run" href="#case-missing-check"', strip(output))
+        self.assertIn("Not graded 1</span>", strip(output))
+        self.assertIn("Pass 2</span>", strip(output))
+        row = group(output, "not-run")
+        self.assertRegex(row, r'<span class="outcome outcome-not-run"><svg[^>]*>.*?</svg>'
+                              r'Partly graded · 1 of 2</span>')
+        self.assertIn("<li><strong>Trial 1</strong> · Pass</li>", row)
+        self.assertIn("<li><strong>Trial 2</strong> · Not graded (error)</li>", row)
+
+    def test_a_fail_with_an_ungraded_repeat_stays_a_failure(self):
+        data = self.repeat_of_missing_check()
+        first = next(r for r in data["variants"][0]["results"] if r["case_id"] == "missing-check")
+        first["scores"]["correct"] = 0
+        found = case_outcomes(data)["baseline", "missing-check"]
+        self.assertEqual(found["kind"], "fail")
+        self.assertEqual(found["label"], "Fail")
+        both = self.repeat_of_missing_check(score=0, status="completed")
+        extra = copy.deepcopy(both["variants"][0]["results"][-1])
+        extra.update(trial=3, status="error")
+        extra.pop("scores")
+        both["variants"][0]["results"].append(extra)
+        found = case_outcomes(both)["baseline", "missing-check"]
+        self.assertEqual(found["kind"], "fail")
+        self.assertEqual(found["label"], "Fail · 1 of 2")
+        self.assertIn("missing-check", row_ids(group(render(data, "digest"), "failed")))
+
+    def test_every_trial_graded_and_passed_is_a_pass(self):
+        data = self.repeat_of_missing_check(score=1, status="completed")
+        found = case_outcomes(data)["baseline", "missing-check"]
+        self.assertEqual(found["kind"], "pass")
+        self.assertEqual(found["label"], "Pass · 2 of 2")
+        self.assertIn("missing-check", row_ids(group(render(data, "digest"), "passed")))
+
     def test_without_an_outcome_metric_cases_keep_dataset_order_and_show_no_outcome(self):
         data = self.one_arm()
         data["metrics"] = [m for m in data["metrics"] if m["id"] != "correct"]
