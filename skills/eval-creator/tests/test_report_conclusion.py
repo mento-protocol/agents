@@ -310,8 +310,8 @@ class ProseLinkTests(unittest.TestCase):
 
     def test_longest_id_wins_and_ids_inside_other_names_stay_plain(self):
         data = self.data("H1", "H1-b", "v1.2")
-        self.assertEqual(prose(data, "H1-b and H1, not AH1, H12, x.H1, H1.5 or a-H1; v1.2 runs."),
-                         f"{self.link('H1-b')} and {self.link('H1')}, not AH1, H12, x.H1, H1.5 or a-H1; "
+        self.assertEqual(prose(data, "H1-b and H1, not AH1, H1z, x.H1, H1.5 or a-H1; v1.2 runs."),
+                         f"{self.link('H1-b')} and {self.link('H1')}, not AH1, H1z, x.H1, H1.5 or a-H1; "
                          f"{self.link('v1.2')} runs.")
 
     def test_an_id_never_matches_inside_a_character_reference(self):
