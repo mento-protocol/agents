@@ -7,7 +7,9 @@ from report_comparison import count_coverage_issue, graded_trials, paired_eviden
 
 VARIANT_STATES = {"planned", "running", "complete", "incomplete", "failed"}
 RESULT_STATES = {"pending", "running", "completed", "error", "skipped"}
-USAGE_FIELDS = ("input_tokens", "cached_input_tokens", "output_tokens", "seconds", "cost_usd", "list_price_usd")
+# What a runner measures; the importer fills these. `list_price_usd` is the author's own figure.
+MEASURED_USAGE_FIELDS = ("input_tokens", "cached_input_tokens", "output_tokens", "seconds", "cost_usd")
+USAGE_FIELDS = MEASURED_USAGE_FIELDS + ("list_price_usd",)
 
 
 def require(condition, message):
