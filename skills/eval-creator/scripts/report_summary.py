@@ -5,8 +5,8 @@ from report_cases import case_outcomes
 from report_comparison import comparison, scoped_results
 from report_conclusion import answer_box, terms
 from report_cost import cost_tile
-from report_format import (check_note, counts_trials, display_label, format_duration, is_binary_rate, metric_summary,
-                           per_trial_text, rate_value, row_step, value_html)
+from report_format import (check_note, counts_trials, display_label, format_duration, is_binary_rate, metric_tip,
+                           partial_text, per_trial_text, rate_value, row_step, value_html)
 from report_html import (arm_label, cases_text, display, esc, heading, info, is_one_arm, list_html, ordered_variants, pill,
                          prose, revision)
 from report_schema_extras import outcome_metric_id
@@ -16,6 +16,9 @@ MAX_TILES = 5
 MAX_AUTO_TILES = 3
 MAX_LINKED_IDS = 6
 MAX_ARM_ID = 3
+REPAIR_LABEL = "Test cases that need repair"
+REPAIR_TIP = ("Test cases whose own pass rule is wrong, so a failure says nothing about the version. Repair them "
+              "before you compare versions.")
 # The outcome metric's tile and the run title use this word: a trial passes or fails, whatever the author's label.
 PASSED = "Passed"
 ALERTS = {
@@ -234,15 +237,20 @@ def metric_tile(data, metric, last=False):
     rows = [summary_row(v, metric) for v in variants]
     if not any(is_known(row) for row in rows):
         return ""
-    summary = metric_summary(metric)
-    icon = info(summary, f'tile-{metric["id"]}', end=last) if summary else ""
-    label = f'<dt>{esc(tile_label(data, metric))}{icon}</dt>'
+    # A one-arm tile carries the author's note on its value in the tip; a comparison table shows the notes.
+    tip = metric_tip(metric, (rows[0].get("note") or "") if is_one_arm(data) else "")
+    name = tile_label(data, metric)
+    icon = info(tip, f'tile-{metric["id"]}', name, end=last) if tip else ""
+    label = f'<dt>{esc(name)}{icon}</dt>'
     note = f'<dd class="tile-note">{check_note(metric)}</dd>' if check_note(metric) else ""
     if is_one_arm(data):
         sub = tile_sub(variants[0], metric, rows[0])
         sub_html = f'<dd class="tile-sub">{sub}</dd>' if sub else ""
+        # Trials that carry no value are named on the tile, as in the stats, since the tile is not repeated there.
+        partial = partial_text(variants[0], metric, rows[0])
+        partial_html = f'<dd class="tile-note">{partial}</dd>' if partial else ""
         return (f'<div class="tile">{label}<dd class="tile-value numeric">{tile_value(metric, rows[0])}</dd>'
-                f'{sub_html}{note}</div>')
+                f'{sub_html}{partial_html}{note}</div>')
     # The same tie-break as the Results table: rounding never shows two different values as one text.
     step = row_step(metric["unit"], [rate_value(metric, r) for r in rows])
     items = [f'<li><span class="tile-arm">{esc(arm_label(data, variants[0]))}</span> '
@@ -285,8 +293,9 @@ def repair_tile(data):
     kinds = {o["kind"] for o in case_outcomes(data).values()}
     settled = bool(kinds) and not kinds & {"fail", "not-run"}
     count = f"{len(cases) - len(ids)} of {cases_text(len(cases))} fit" if settled else f"of {cases_text(len(cases))}"
-    return (f'<div class="tile"><dt>Test cases that need repair</dt><dd class="tile-value numeric">{len(ids)}</dd>'
-            f'<dd class="tile-sub">{count} · {links}</dd></div>')
+    # The repair tile follows every metric tile, so its tip opens toward the left.
+    return (f'<div class="tile"><dt>{REPAIR_LABEL}{info(REPAIR_TIP, "tile-repair", REPAIR_LABEL, end=True)}</dt>'
+            f'<dd class="tile-value numeric">{len(ids)}</dd><dd class="tile-sub">{count} · {links}</dd></div>')
 
 
 TIME_AND_TOKEN_UNITS = {"tokens", "token", "seconds", "second", "sec", "s"}

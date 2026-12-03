@@ -7,7 +7,7 @@ metrics that the summary tiles already show. A multi-arm run shows a comparison 
 from report_comparison import comparison
 from report_cost import cost_issue, delta_html, is_directed
 from report_format import (DIRECTION_WORDS, check_note, counts_trials, coverage_text, display_label,
-                           format_duration, is_binary_rate, metric_group, metric_summary, partial_text,
+                           format_duration, is_binary_rate, metric_group, metric_tip, partial_text,
                            per_trial_text, rate_value, row_step, scope_text, unit_label, value_html)
 from report_html import arm_label, display, esc, heading, info, is_one_arm, list_html, ordered_variants, prose
 from report_summary import tile_metrics, trials_text
@@ -16,7 +16,6 @@ GROUPS = (("quality", "Quality of the solutions"), ("cost", "Cost per trial"))
 # A cost group that holds any metric other than a per-trial mean is not "per trial".
 COST_TITLE = "Cost"
 TOTALS_TITLE = "Totals for the whole run"
-DIRECTION_SENTENCES = {"higher": "Higher is better.", "lower": "Lower is better."}
 BEST_POSSIBLE_NOTE = ("Best possible is the ideal result for the full planned dataset and repetitions. "
                       "It comes from the grading criteria, not from the measured scores.")
 COMPARISON_NOTE = ("Colours repeat each cell's label. They show measured differences from the baseline in each "
@@ -97,17 +96,9 @@ def stat_parts(data, metric):
                               scope_text(data, metric), flag) if part]
 
 
-def stat_tip(metric, row):
-    """What the number measures, the direction in words, the constant note of a required-check count, and the
-    author's note on this value."""
-    parts = (metric_summary(metric), DIRECTION_SENTENCES.get(metric["direction"], ""), check_note(metric),
-             row.get("note") or "")
-    return " ".join(part for part in parts if part)
-
-
 def stat_label(label, tip, ident):
     """A stat's label with its info icon; no icon when there is nothing to say."""
-    return f'<dt>{esc(label)}{info(tip, ident) if tip else ""}</dt>'
+    return f'<dt>{esc(label)}{info(tip, ident, label) if tip else ""}</dt>'
 
 
 def stat(data, metric, lifted=()):
@@ -119,7 +110,7 @@ def stat(data, metric, lifted=()):
     partial = partial_text(variant, metric, row)
     meta += (f"<br>{partial}" if meta else partial) if partial else ""
     return (f'<div class="stat" data-metric="{esc(metric["id"])}">'
-            f'{stat_label(display_label(metric), stat_tip(metric, row), "stat-" + metric["id"])}'
+            f'{stat_label(display_label(metric), metric_tip(metric), "stat-" + metric["id"])}'
             f'<dd class="stat-value">{value_html(metric["unit"], rate_value(metric, row))}</dd>'
             f'<dd class="stat-meta">{meta}</dd></div>')
 

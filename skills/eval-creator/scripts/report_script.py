@@ -2,8 +2,9 @@
 
 The script text is a constant. No data is ever formatted into it, and the page
 allows it only by the SHA-256 hash of this exact text. It adds Expand all,
-Collapse all and a failed-only filter to the test case list, and a click on a
-link to a test case row opens that row; the page reads in full without it. Expand all opens only the rows the filter shows; Collapse all closes
+Collapse all and a failed-only filter to the test case list, a click on a
+link to a test case row opens that row, and Escape hides the tooltip of the
+focused info button or outcome cell; the page reads in full without it. Expand all opens only the rows the filter shows; Collapse all closes
 every row, so no hidden row stays open when the filter is cleared. The filter's
 status line gets its text only from counts of test case rows on the page.
 """
@@ -32,6 +33,11 @@ REPORT_SCRIPT = """(() => {
     if (!row) return;
     if (filter && filter.checked && row.closest('[hidden]')) { filter.checked = false; apply(); }
     if (row.matches('details.case')) row.open = true;
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const control = document.activeElement;
+    if (control && control.matches('.info, .outcome-cell')) control.blur();
   });
   if (!box) return;
   box.hidden = false;

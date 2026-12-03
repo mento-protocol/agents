@@ -13,12 +13,15 @@ from decimal import localcontext
 from report_cases import GLYPHS
 from report_comparison import trial_set_issue
 from report_format import fixed, huge_text, row_step, to_decimal, value_html
-from report_html import arm_label, esc, ordered_variants
+from report_html import arm_label, esc, info, ordered_variants
 
 ARROWS = {True: GLYPHS["fixed"], False: GLYPHS["regressed"]}
 DIRECTED = {("usage", "seconds"), ("usage", "input_tokens"), ("usage", "output_tokens")}
 TILE_RESOURCES = (("seconds", ""), ("input_tokens", " input tokens"))
 TILE_NOTE = "Summed over all trials. Each difference is against the baseline; more counts as worse."
+TILE_LABEL = "Time and input tokens"
+TILE_TIP = ("Each version's trial times and input tokens, added over all its trials. Setup and grading are not "
+            "counted.")
 
 
 def unit(key):
@@ -121,5 +124,6 @@ def cost_tile(data):
                          f'{" " + delta if delta else ""}</span>')
         items.append(f'<li><span class="tile-arm">{esc(arm_label(data, variant))}</span> '
                      f'{"".join(parts)}</li>')
-    return (f'<div class="tile tile-compare"><dt>Time and input tokens</dt>'
+    # The cost tile comes after the metric tiles, so its tip opens toward the left.
+    return (f'<div class="tile tile-compare"><dt>{TILE_LABEL}{info(TILE_TIP, "tile-cost", TILE_LABEL, end=True)}</dt>'
             f'<dd><ul class="tile-arms tile-costs">{"".join(items)}</ul></dd><dd class="tile-sub">{TILE_NOTE}</dd></div>')

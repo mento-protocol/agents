@@ -277,16 +277,16 @@ def rule(css, selector):
 class InfoTipTests(unittest.TestCase):
     def test_markup_links_the_control_to_its_tooltip(self):
         from report_html import info
-        markup = info("Counts each fictional trial.", "solved")
-        self.assertEqual(markup, '<span class="has-info"><span class="info" tabindex="0" '
-                                 'aria-describedby="tip-solved"><span aria-hidden="true">i</span></span>'
+        markup = info("Counts each fictional trial.", "solved", "Passed")
+        self.assertEqual(markup, '<span class="has-info"><button type="button" class="info" aria-label="About Passed" '
+                                 'aria-describedby="tip-solved"><span aria-hidden="true">i</span></button>'
                                  '<span class="tip" role="tooltip" id="tip-solved">Counts each fictional trial.'
                                  '</span></span>')
 
     def test_text_and_ident_are_escaped_and_end_flips_the_edge(self):
         from report_html import info
-        markup = info('<b>"x"</b> & y', 'a"b', end=True)
-        self.assertIn('aria-describedby="tip-a&quot;b"', markup)
+        markup = info('<b>"x"</b> & y', 'a"b', '<i>"L"</i>', end=True)
+        self.assertIn('aria-label="About &lt;i&gt;&quot;L&quot;&lt;/i&gt;" aria-describedby="tip-a&quot;b"', markup)
         self.assertIn('<span class="tip tip-end" role="tooltip" id="tip-a&quot;b">'
                       '&lt;b&gt;&quot;x&quot;&lt;/b&gt; &amp; y</span>', markup)
         self.assertNotIn("<b>", markup)
@@ -297,8 +297,29 @@ class InfoTipTests(unittest.TestCase):
         self.assertIn("font-size: var(--fs-2)", rule(CSS, ".tip"))
         self.assertIn("max-width: min(18rem, calc(100vw - 2rem))", rule(CSS, ".tip"))
         self.assertIn("right: 0", rule(CSS, ".tip-end"))
+        # Showing a tip is CSS only; the script names the info button once, to blur it on Escape.
         self.assertNotIn("tip", REPORT_SCRIPT)
-        self.assertNotIn("info", REPORT_SCRIPT)
+        self.assertEqual(REPORT_SCRIPT.count("info"), 1)
+        self.assertIn("matches('.info, .outcome-cell')) control.blur()", REPORT_SCRIPT)
+
+    def test_cell_tip_opens_at_its_own_cell_where_anchors_work(self):
+        """A wide screen anchors each outcome cell's tip to that cell and flips it inside the viewport; without
+        anchor positioning, or on a phone, the tip keeps the row-left place."""
+        block = CSS[CSS.index("@supports (position-area: bottom span-right)"):]
+        block = block[:block.index("\n}\n") + 3]
+        self.assertIn("@media (min-width: 701px)", block)
+        self.assertIn("anchor-scope: --cell;", rule(block, ".outcome-cells > li"))
+        self.assertIn("anchor-name: --cell;", rule(block, ".outcome-cell"))
+        tip = rule(block, ".cell-tip")
+        for declaration in ("position: fixed;", "position-anchor: --cell;", "position-area: bottom span-right;",
+                            "position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;"):
+            self.assertIn(declaration, tip)
+        self.assertIn("max-width: min(28rem, 100%)", rule(CSS, ".cell-tip"))
+
+    def test_info_control_is_a_plain_button(self):
+        info = rule(CSS, ".info")
+        for declaration in ("padding: 0;", "background: none;", "font-family: inherit;", "cursor: help;"):
+            self.assertIn(declaration, info)
 
     def test_phone_opens_the_tip_in_flow_and_print_hides_it(self):
         phone = CSS[CSS.index("@media (max-width: 700px)"):CSS.index("@media (pointer: coarse)")]

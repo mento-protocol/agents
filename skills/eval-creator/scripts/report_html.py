@@ -27,15 +27,17 @@ def cases_text(count):
     return f'{count} test case{"" if count == 1 else "s"}'
 
 
-def info(text, ident, end=False):
-    """A small `i` control whose tooltip shows `text` on hover and on keyboard focus, through CSS only.
+def info(text, ident, label, end=False):
+    """A small `i` button whose tooltip shows `text` on hover and on keyboard focus, through CSS only; Escape
+    hides it (the page script blurs the button).
 
-    `ident` must be unique on the page: it names the tooltip that the control's aria-describedby points to.
-    `end` anchors the tooltip to the control's right edge, for a host at the right of its row."""
+    `ident` must be unique on the page: it names the tooltip that the button's aria-describedby points to.
+    `label` names what the tooltip is about, so a screen reader says "About <label>". `end` anchors the tooltip
+    to the button's right edge, for a host at the right of its row."""
     tip_id = esc(f"tip-{ident}")
     edge = " tip-end" if end else ""
-    return (f'<span class="has-info"><span class="info" tabindex="0" aria-describedby="{tip_id}">'
-            f'<span aria-hidden="true">i</span></span>'
+    return (f'<span class="has-info"><button type="button" class="info" aria-label="About {esc(label)}" '
+            f'aria-describedby="{tip_id}"><span aria-hidden="true">i</span></button>'
             f'<span class="tip{edge}" role="tooltip" id="{tip_id}">{esc(text)}</span></span>')
 
 

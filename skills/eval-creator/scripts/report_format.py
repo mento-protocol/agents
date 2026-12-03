@@ -70,6 +70,17 @@ def metric_summary(metric):
     return sentence if 0 < len(sentence) <= METRIC_SUMMARY_LIMIT else ""
 
 
+DIRECTION_SENTENCES = {"higher": "Higher is better.", "lower": "Lower is better."}
+
+
+def metric_tip(metric, note=""):
+    """A tile's or a stat's tooltip: what the metric measures and its direction in one sentence, then a tile's
+    own note. Coverage stays out: the words under the value already show it. Empty when nothing is short."""
+    summary = metric_summary(metric)
+    direction = DIRECTION_SENTENCES.get(metric.get("direction"), "") if summary else ""
+    return " ".join(part for part in (summary, direction, note) if part)
+
+
 def per_trial_text(metric):
     """`mean per trial` for a per-trial mean, else empty: the tile and the stat grid use the same words."""
     return "mean per trial" if str(metric.get("aggregation", "")).startswith("mean_per") else ""

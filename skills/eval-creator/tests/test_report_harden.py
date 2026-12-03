@@ -16,7 +16,7 @@ from report_cases import GLYPHS
 from report_schema import validate
 from report_script import REPORT_SCRIPT, content_security_policy, script_hash
 
-PINNED_SCRIPT_HASH = "sha256-YhW35ztvPXf4n5eY0XrIWQUUlbNbx+OCopt1i82LY6g="
+PINNED_SCRIPT_HASH = "sha256-1QUEGBJIVeGYA+PTSUGTuIXXtCgB+dFntwQm5CEPDPk="
 ATTACK = '</script><script>alert(1)</script><img src=x onerror="alert(2)">" onmouseover="alert(3)'
 ESCAPED = ("&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x onerror=&quot;alert(2)&quot;&gt;"
            "&quot; onmouseover=&quot;alert(3)")
@@ -118,6 +118,16 @@ class ScriptAndPolicyTests(unittest.TestCase):
         self.assertIn("filter.checked = false; apply();", handler)
         # The handler is installed before the controls check, so a page without controls still opens rows.
         self.assertLess(REPORT_SCRIPT.index("document.addEventListener('click'"), REPORT_SCRIPT.index("if (!box) return;"))
+
+    def test_escape_hides_a_focused_tooltip_by_blurring_its_control(self):
+        """WCAG 1.4.13: Escape dismisses a tooltip that keyboard focus opened, without moving the page."""
+        handler = REPORT_SCRIPT[REPORT_SCRIPT.index("document.addEventListener('keydown'"):]
+        handler = handler[:handler.index("});")]
+        self.assertIn("if (event.key !== 'Escape') return;", handler)
+        self.assertIn("control.matches('.info, .outcome-cell')) control.blur();", handler)
+        # Installed before the controls check, so a page without a case list still gets it.
+        self.assertLess(REPORT_SCRIPT.index("document.addEventListener('keydown'"),
+                        REPORT_SCRIPT.index("if (!box) return;"))
 
     def test_filter_status_is_a_polite_live_region_that_starts_empty_and_hidden(self):
         markup = body(render(one_arm(6, failed={2}), "digest"))

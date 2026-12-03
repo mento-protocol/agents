@@ -189,9 +189,12 @@ header :focus-visible {
   width: 1.125rem;
   height: 1.125rem;
   margin-left: var(--space-1);
+  padding: 0;
   border: 1px solid currentColor;
   border-radius: 50%;
+  background: none;
   color: var(--muted);
+  font-family: inherit;
   font-size: var(--fs-1);
   font-weight: 700;
   font-style: italic;
@@ -1268,6 +1271,27 @@ footer {
 .cell-tip {
   top: calc(100% + 2px);
   max-width: min(28rem, 100%);
+}
+/* Where anchor positioning works, a wide screen opens the tip under its own cell instead. It is placed against
+   the viewport, so it flips to the cell's left, or above the cell, when the other side has no room. A phone and
+   an older browser keep the row-left tip above. */
+@supports (position-area: bottom span-right) {
+  @media (min-width: 701px) {
+    .outcome-cells > li {
+      anchor-scope: --cell;
+    }
+    .outcome-cell {
+      anchor-name: --cell;
+    }
+    .cell-tip {
+      position: fixed;
+      position-anchor: --cell;
+      position-area: bottom span-right;
+      position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+      inset: auto;
+      max-width: min(22rem, 45vw);
+    }
+  }
 }
 .outcome-cell:is(:hover, :focus-visible) > .cell-tip {
   display: block;

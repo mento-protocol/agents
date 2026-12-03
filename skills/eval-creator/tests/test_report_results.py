@@ -56,7 +56,7 @@ class ReportResultsTests(unittest.TestCase):
         self.assertNotIn("What these numbers mean", scores)
         self.assertNotIn("metric-definitions", scores)
         self.assertIn('id="tip-stat-correct">Test cases where the review reaches the expected conclusion. '
-                      'Higher is better. ', scores)
+                      'Higher is better.</span>', scores)
 
     def test_one_arm_results_leave_out_the_headline_tiles(self):
         """The demo's tiles show missed and unsupported, so Results lists only the other two metrics."""
@@ -86,10 +86,10 @@ class ReportResultsTests(unittest.TestCase):
         found = next(m for m in data["metrics"] if m["id"] == "found")
         found["summary"] = "Known defects the review reported, over all trials."
         scores = section(render(data, "digest"), "scores")
-        self.assertIn('<dt>Known defects found<span class="has-info"><span class="info" tabindex="0" '
-                      'aria-describedby="tip-stat-found">', scores)
+        self.assertIn('<dt>Known defects found<span class="has-info"><button type="button" class="info" '
+                      'aria-label="About Known defects found" aria-describedby="tip-stat-found">', scores)
         self.assertIn('id="tip-stat-found">Known defects the review reported, over all trials. '
-                      'Higher is better. Known defects found among', scores)
+                      'Higher is better.</span>', scores)
         # A context-only metric with no short summary and no note says nothing, so it has no icon.
         found.update(direction="context", definition="x" * 200)
         found.pop("summary")
@@ -275,12 +275,14 @@ class ReportResultsTests(unittest.TestCase):
                 for metric in data["metrics"]:
                     self.assertNotIn(metric["definition"], cell)
 
-    def test_one_arm_summary_note_ends_its_stat_tip(self):
+    def test_stat_tip_is_the_summary_and_the_direction_only(self):
+        """Coverage and the author's per-value note stay out of a stat's tip; the words under the value show the
+        coverage."""
         output = render(self.one_arm(), "digest")
         note = self.data["variants"][0]["summary"][0]["note"]
-        self.assertEqual(output.count(note), 1)
-        self.assertIn(f'id="tip-stat-correct">Test cases where the review reaches the expected conclusion. '
-                      f'Higher is better. {note}</span>', section(output, "scores"))
+        self.assertNotIn(note, output)
+        self.assertIn('id="tip-stat-correct">Test cases where the review reaches the expected conclusion. '
+                      'Higher is better.</span>', section(output, "scores"))
 
     def test_methods_disclosure_counts_rules_and_omits_an_empty_list(self):
         output = render(self.data, "digest")
@@ -311,6 +313,11 @@ class ReportResultsTests(unittest.TestCase):
         self.assertIn("Sum over 3 graded trials", stat)
         self.assertIn('<span class="partial">1 trial without a value · test case '
                       '<a href="#case-missing-check">missing-check</a></span>', stat)
+        # As a headline tile the metric leaves the stat grid, so the tile names the missing trial itself.
+        data["headline_metric_ids"] = ["correct", "unsupported"]
+        tile = block(section(render(data, "digest"), "summary"), "<dt>False findings", "</div>")
+        self.assertIn('<dd class="tile-note"><span class="partial">1 trial without a value · test case '
+                      '<a href="#case-missing-check">missing-check</a></span></dd>', tile)
 
     def test_run_totals_mark_missing_scope_once(self):
         scores = section(render(self.data, "digest"), "scores")
@@ -421,7 +428,7 @@ class ReportResultsTests(unittest.TestCase):
 
     def assert_no_cost_verdict(self, output):
         totals = block(section(output, "scores"), 'id="usage"', "</table>")
-        start = output.index("<dt>Time and input tokens</dt>")
+        start = output.index("<dt>Time and input tokens<")
         tile = output[start:output.index("</div>", start)]
         for part in (totals, tile):
             self.assertNotIn("Better", part)
@@ -561,7 +568,7 @@ class ReportResultsTests(unittest.TestCase):
         self.assertIn('<h3>Totals for the whole run</h3><dl class="stat-grid totals-grid totals-elapsed">'
                       '<div class="stat" data-resource="elapsed">', totals)
         self.assertLess(totals.index('data-resource="elapsed"'), totals.index("Evaluated workflow"))
-        self.assertEqual(totals.count("Elapsed time"), 1)
+        self.assertEqual(totals.count("<dt>Elapsed time<"), 1)
 
     def test_elapsed_total_shows_only_for_a_complete_run_with_a_known_time(self):
         data = self.one_arm()
