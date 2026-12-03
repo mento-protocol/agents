@@ -177,20 +177,26 @@ so write a `summary` for every metric. Words that every stat in a group shares, 
 
 A one-arm page shows a colour scale for each rate: a `percent` or `fraction`
 metric whose direction is `higher` or `lower`. A short bar under the value of
-each such stat, and of each such summary tile (such as "Passed"), shows how
-close the value is to the best possible. The best possible is `best_possible`
+each such stat, and of each such summary tile (such as "Passed"), shows the
+value and how close the value is to the best possible. The bar's length shows
+the raw value: 0% is an empty bar and 100% a full one, whatever the direction.
+The bar's colour shows the closeness. The best possible is `best_possible`
 when supplied; otherwise it is 100% when higher is better and 0% when lower
 is better. On the 0 to 100 scale the closeness is value / best when higher is
 better and (100 - value) / (100 - best) when lower is better, clamped to 0..1.
-The bar's fill shows the closeness, and its colour names one of five bands:
-green from 0.95, light green from 0.80, amber from 0.60, orange from 0.40, and
-red below 0.40. Colour is never the only signal. Visually hidden words name
+The colour names one of five bands: green from 0.95, light green from 0.80,
+amber from 0.60, orange from 0.40, and red below 0.40. So 0% of trials timed
+out draws an empty bar with a green outline. The five colours differ in
+lightness as well as hue, and the outline of the track has the band colour,
+so an empty bar still shows its band. In a group with a bar, every value
+keeps the bar's row free, so all values share one baseline. Colour is never
+the only signal. Visually hidden words name
 the band, such as "Fairly close to the best possible.", and a group with a bar
 has one caption under its heading: "Colour shows how close each value is to
 the best possible: green is close, red is far." Counts, tokens, time, money,
 context metrics and unknown values have no bar. A `best_possible` that leaves
-no room (0 when higher is better, 100% when lower is better) also gives no bar. Comparison tables and their
-difference colours do not change. On a one-arm page the
+no room (0 when higher is better, 100% when lower is better) also gives no bar.
+Comparison tables and their difference colours do not change. On a one-arm page the
 only disclosure in Results is the grader agreement table's "How to read this
 table", when `grader_validation` is supplied. Each run total has a constant
 info tooltip that says what it adds up. The "Summed trial time" tip says that

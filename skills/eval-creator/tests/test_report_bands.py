@@ -1,5 +1,6 @@
 """The colour scale: how close a rate is to the best possible, in five bands, on one-arm stats and tiles."""
 import copy
+import itertools
 import json
 from pathlib import Path
 import re
@@ -65,20 +66,59 @@ class BandTests(unittest.TestCase):
         self.assertIsNone(band({"unit": "percent", "direction": "context"}, 50))
         self.assertEqual(band_html({"unit": "count", "direction": "lower"}, 1), "")
 
-    def test_markup_has_the_closeness_and_hidden_words(self):
+    def test_markup_has_the_fill_and_hidden_words(self):
         self.assertEqual(band_html(HIGHER, 87.5),
-                         '<span class="band band-2" style="--closeness:0.875">'
+                         '<span class="band band-2" style="--fill:0.875">'
                          '<span class="visually-hidden">Fairly close to the best possible.</span></span>')
         words = [band(HIGHER, value)[1] for value in (100, 85, 65, 45, 10)]
         self.assertEqual(words, ["Close to the best possible.", "Fairly close to the best possible.",
                                  "Midway to the best possible.", "Far from the best possible.",
                                  "Very far from the best possible."])
 
-    def test_each_band_has_its_own_colour(self):
+    def test_bar_length_shows_the_raw_value_and_colour_the_closeness(self):
+        """A lower-is-better rate near 0 is close to the best possible: a green band and an empty or short fill."""
+        self.assertEqual(band_html(LOWER, 0), '<span class="band band-1" style="--fill:0.000">'
+                                              '<span class="visually-hidden">Close to the best possible.</span></span>')
+        self.assertIn('class="band band-1" style="--fill:0.037"', band_html(LOWER, 3.7))
+        self.assertIn('class="band band-5" style="--fill:0.900"', band_html(LOWER, 90))
+        self.assertIn('class="band band-1" style="--fill:0.500"', band_html({**HIGHER, "best_possible": 50}, 50))
+        self.assertIn('style="--fill:0.250"', band_html({"unit": "fraction", "direction": "lower"}, 0.25))
+        self.assertIn('style="--fill:1.000"', band_html(HIGHER, 140))
+        self.assertIn("width: calc(var(--fill) * 100%)", CSS)
+        # An empty bar stays empty: no minimum width, and the outline carries the band colour.
+        self.assertNotIn("min-width", rule(CSS, ".band::before"))
+        self.assertIn("border: 1px solid var(--band-colour)", rule(CSS, ".band"))
+
+    def test_bands_differ_in_lightness_and_contrast_with_the_card(self):
+        """Not by hue alone: any two band colours differ by at least 1.3:1, and each has 3:1 against white."""
         colours = [re.search(r"--band-colour:\s*([^;]+);", CSS[CSS.index(f".band-{n} {{"):]).group(1)
                    for n in range(1, 6)]
-        self.assertEqual(len(set(colours)), 5)
-        self.assertIn("width: calc(var(--closeness) * 100%)", CSS)
+        lums = [luminance(c) for c in colours]
+        for first, second in itertools.combinations(lums, 2):
+            self.assertGreaterEqual((max(first, second) + 0.05) / (min(first, second) + 0.05), 1.3, colours)
+        for colour, lum in zip(colours, lums):
+            self.assertGreaterEqual(1.05 / (lum + 0.05), 3.0, colour)
+
+    def test_a_group_with_a_bar_reserves_its_row_under_every_value(self):
+        rule_text = rule(CSS, ".stat-grid:has(.band) .stat-value,\n.verdict-tiles:has(.band) .tile-value")
+        self.assertIn("padding-bottom: var(--band-room)", rule_text)
+        self.assertIn("position: absolute", rule(CSS, ".band"))
+        self.assertIn("bottom: 0", rule(CSS, ".band"))
+
+
+def luminance(colour):
+    """WCAG relative luminance of a `#rrggbb` colour or of a `var(--name)` that the stylesheet sets to one."""
+    if colour.startswith("var("):
+        colour = re.search(re.escape(colour[4:-1]) + r":\s*(#[0-9a-f]{6});", CSS).group(1)
+    channels = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def rule(css, selector):
+    """The declarations of the first rule whose selector list is exactly `selector`."""
+    match = re.search(r"(?:^|\n)" + re.escape(selector) + r"\s*\{([^}]*)\}", css)
+    return match.group(1) if match else ""
 
 
 def with_style(data, value):
@@ -108,7 +148,7 @@ class BandPageTests(unittest.TestCase):
         data["headline_metric_ids"] = ["correct"]
         summary = section(render(data, "digest"), "summary")
         passed = summary[summary.index(">Passed"):]
-        self.assertIn('<dd class="tile-value numeric">3/4<span class="band band-3" style="--closeness:0.750">'
+        self.assertIn('<dd class="tile-value numeric">3/4<span class="band band-3" style="--fill:0.750">'
                       '<span class="visually-hidden">Midway to the best possible.</span></span></dd>', passed)
         self.assertNotIn("band-caption", summary)
 
@@ -124,7 +164,7 @@ class BandPageTests(unittest.TestCase):
         for metric, stat in stats:
             self.assertEqual("band band-" in stat, units[metric] in ("percent", "fraction"), metric)
         style = dict(stats)["style"]
-        self.assertIn('<span class="band band-2" style="--closeness:0.920">', style)
+        self.assertIn('<span class="band band-2" style="--fill:0.920">', style)
         self.assertIn('<span class="visually-hidden">Fairly close to the best possible.</span>', style)
         # Counts, tokens, time and money never carry a bar, and a group without one has no caption.
         self.assertNotIn("band", group(scores, "usage"))

@@ -347,7 +347,7 @@ class ReportSummaryTests(unittest.TestCase):
 
     def test_one_arm_tile_shows_counts(self):
         summary = section(render(self.one_arm(), "digest"), "summary")
-        self.assertIn('<dd class="tile-value numeric">3/4<span class="band band-3" style="--closeness:0.750">'
+        self.assertIn('<dd class="tile-value numeric">3/4<span class="band band-3" style="--fill:0.750">'
                       '<span class="visually-hidden">Midway to the best possible.</span></span></dd>'
                       '<dd class="tile-sub"><span class="numeric">75%</span> of 4 trials</dd>', summary)
         self.assertNotIn("tile-compare", summary)

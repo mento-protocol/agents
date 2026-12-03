@@ -348,9 +348,10 @@ to a model family or effort alone. Use color with explicit text such as improved
 or unchanged. Interpret changes using each metric's declared direction, only
 when evidence is comparable. Keep unknown, partial, or incomparable comparisons
 neutral. A higher value is not always better; color is not a significance claim.
-On a one-version page, each rate with a direction gets a colour bar from green
-(close to the best possible) to red (far from it); supply `best_possible` when
-the ideal is not 100% (or 0% when lower is better).
+On a one-version page, each rate with a direction gets a bar: its length shows
+the value, and its colour runs from green (close to the best possible) to red
+(far from it); supply `best_possible` when the ideal is not 100% (or 0% when
+lower is better).
 
 Keep unknown measurements distinct from zero. Do not double-count cached tokens
 inside total input. Label estimates and subscription telemetry accurately.

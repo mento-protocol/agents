@@ -710,44 +710,58 @@ pre {
   letter-spacing: -0.02em;
   line-height: 1.2;
 }
-/* The colour scale: a short bar under a rate. Its fill shows how close the value is to the best possible, and
-   its colour names the band, from green (close) to red (far). Hidden words and the caption say the same, so colour
-   is never the only signal. Each fill has at least 3:1 contrast with the white card; the track is decoration. */
+/* The colour scale: a short bar under a rate. Its fill shows the raw value (0% is empty, 100% is full), and its
+   colour names the band of closeness to the best possible, from green (close) to red (far). Hidden words and the
+   caption say the same, so colour is never the only signal. The track's outline takes the band colour, so an empty
+   bar still shows its band. Each band colour has at least 3:1 contrast with the white card, and the five differ
+   in lightness, not only in hue. */
 .band-caption {
   margin: 0 0 var(--space-2);
   font-size: var(--fs-2);
   color: var(--muted);
 }
+/* A group with a bar reserves the bar's row under every value, so values with and without a bar share a
+   baseline and the lines under them stay level. */
+.stat-grid:has(.band) .stat-value,
+.verdict-tiles:has(.band) .tile-value {
+  position: relative;
+  padding-bottom: var(--band-room);
+}
+.stat-grid:has(.band),
+.verdict-tiles:has(.band) {
+  --band-room: 14px;
+}
 .band {
-  display: block;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  box-sizing: border-box;
   width: min(100%, 7rem);
-  height: 6px;
-  margin-top: 6px;
-  border-radius: 3px;
-  background: var(--line);
+  height: 8px;
+  border: 1px solid var(--band-colour);
+  border-radius: 4px;
+  background: var(--white);
   overflow: hidden;
 }
 .band::before {
   content: "";
   display: block;
-  /* A value far from the best still shows its colour. */
-  min-width: 6px;
-  width: calc(var(--closeness) * 100%);
+  width: calc(var(--fill) * 100%);
   height: 100%;
-  border-radius: inherit;
   background: var(--band-colour);
 }
+/* Relative luminance 0.05, 0.14, 0.29, 0.20 and 0.09: any two bands differ by at least 1.3:1. */
 .band-1 {
-  --band-colour: var(--good);
+  --band-colour: #124929;
 }
 .band-2 {
-  --band-colour: #3d8a55;
+  --band-colour: #377522;
 }
 .band-3 {
-  --band-colour: #a46a00;
+  --band-colour: #c88500;
 }
 .band-4 {
-  --band-colour: #c05621;
+  --band-colour: #cd580b;
 }
 .band-5 {
   --band-colour: var(--bad);

@@ -421,14 +421,21 @@ def band(metric, value):
     return next((number, words) for lowest, number, words in BANDS if found >= lowest)
 
 
+def bar_fill(metric, value):
+    """The share of a rate's bar that is filled: the raw value on the 0 to 100 scale, divided by 100 and clamped
+    to 0..1, so a low failure rate draws a short bar whatever its closeness."""
+    return min(1.0, max(0.0, value * RATE_SCALE[metric["unit"]] / 100))
+
+
 def band_html(metric, value):
-    """A short bar under a rate: its fill shows the closeness and its colour the band, and visually hidden words
-    name the band. Empty for a metric or value without a band. Only numbers reach the style attribute."""
+    """A short bar under a rate: its fill shows the raw value and its colour the band of closeness to the best
+    possible, and visually hidden words name the band. Empty for a metric or value without a band. Only numbers
+    reach the style attribute."""
     found = band(metric, value)
     if found is None:
         return ""
     number, words = found
-    return (f'<span class="band band-{number}" style="--closeness:{closeness(metric, value):.3f}">'
+    return (f'<span class="band band-{number}" style="--fill:{bar_fill(metric, value):.3f}">'
             f'<span class="visually-hidden">{words}</span></span>')
 
 
