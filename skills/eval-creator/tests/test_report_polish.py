@@ -106,7 +106,8 @@ class LabelTests(unittest.TestCase):
         """A complete run shows no wall-clock line; the summary tests cover its basis for an unfinished run."""
         output = render(one_arm(demo()), "digest")
         self.assertNotIn("wall clock", output)
-        self.assertIn('data-resource="seconds"><dt>Summed trial time<span class="has-info">', output)
+        self.assertIn('data-resource="seconds"><dt>Summed trial <span class="label-end">time<span class="has-info">',
+                      output)
         # The demo's 84 s of trials took 202 s on the clock, so the tip says only what the number is.
         self.assertIn('id="tip-total-usage-seconds">Each trial&#x27;s own time added together.</span>', output)
         self.assertNotIn("parallel", output[output.index('id="usage"'):])
@@ -303,16 +304,35 @@ class InfoTipTests(unittest.TestCase):
         self.assertIn("font-size: var(--fs-2)", rule(CSS, ".tip"))
         self.assertIn("max-width: min(18rem, calc(100vw - 2rem))", rule(CSS, ".tip"))
         self.assertIn("right: 0", rule(CSS, ".tip-end"))
-        # Showing a tip is CSS only; the script names the info button once, to blur it on Escape.
-        self.assertNotIn("tip", REPORT_SCRIPT)
+        # Showing a tip is CSS only; the script names the info button once, to hide its tip on Escape.
+        self.assertNotRegex(REPORT_SCRIPT, r"['\"]\.tip|cell-tip|\.style")
         self.assertEqual(REPORT_SCRIPT.count("info"), 1)
-        self.assertIn("matches('.info, .outcome-cell')) control.blur()", REPORT_SCRIPT)
+        self.assertIn("matches('.info, .outcome-cell')) control.parentElement.dataset.tipHidden = '';",
+                      REPORT_SCRIPT)
+        self.assertNotIn("blur()", REPORT_SCRIPT)
+        # The mark hides every kind of tip, over the hover, focus and phone rules.
+        self.assertIn("display: none !important;", rule(CSS, "[data-tip-hidden] .tip"))
+
+    def test_label_last_word_and_icon_never_wrap_apart(self):
+        from report_html import label_info
+        markup = label_info("Cached input (part of input)", "Fictional tip.", "x")
+        self.assertTrue(markup.startswith(
+            'Cached input (part of <span class="label-end">input)<span class="has-info">'))
+        self.assertTrue(markup.endswith("</span></span></span>"))
+        self.assertTrue(label_info("Passed", "Fictional tip.", "y").startswith(
+            '<span class="label-end">Passed<span class="has-info">'))
+        self.assertEqual(label_info("A <b> label", "", "z"), "A &lt;b&gt; label")
+        self.assertIn("white-space: nowrap;", rule(CSS, ".label-end"))
+        output = render(one_arm(demo()), "digest")
+        self.assertIn('<dt>Summed trial <span class="label-end">time<span class="has-info">', output)
 
     def test_cell_tip_opens_at_its_own_cell_where_anchors_work(self):
         """A wide screen anchors each outcome cell's tip to that cell and flips it inside the viewport; without
         anchor positioning, or on a phone, the tip keeps the row-left place."""
-        block = CSS[CSS.index("@supports (position-area: bottom span-right)"):]
+        # A browser with position-area but no anchor-scope would open every tip at the last cell, so both guard it.
+        block = CSS[CSS.index("@supports (position-area: bottom span-right) and (anchor-scope: --cell) {"):]
         block = block[:block.index("\n}\n") + 3]
+        self.assertEqual(CSS.count("@supports"), 1)
         self.assertIn("@media (min-width: 701px)", block)
         self.assertIn("anchor-scope: --cell;", rule(block, ".outcome-cells > li"))
         self.assertIn("anchor-name: --cell;", rule(block, ".outcome-cell"))

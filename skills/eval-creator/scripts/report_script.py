@@ -4,7 +4,9 @@ The script text is a constant. No data is ever formatted into it, and the page
 allows it only by the SHA-256 hash of this exact text. It adds Expand all,
 Collapse all and a failed-only filter to the test case list, a click on a
 link to a test case row opens that row, and Escape hides the tooltip of the
-focused info button or outcome cell; the page reads in full without it. Expand all opens only the rows the filter shows; Collapse all closes
+focused info button or outcome cell while focus stays on it (a mark on its
+parent, cleared when it loses focus); the page reads in full without it.
+Expand all opens only the rows the filter shows; Collapse all closes
 every row, so no hidden row stays open when the filter is cleared. The filter's
 status line gets its text only from counts of test case rows on the page.
 """
@@ -37,7 +39,11 @@ REPORT_SCRIPT = """(() => {
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     const control = document.activeElement;
-    if (control && control.matches('.info, .outcome-cell')) control.blur();
+    if (control && control.matches('.info, .outcome-cell')) control.parentElement.dataset.tipHidden = '';
+  });
+  document.addEventListener('focusout', (event) => {
+    const host = event.target.parentElement;
+    if (host && 'tipHidden' in host.dataset) delete host.dataset.tipHidden;
   });
   if (!box) return;
   box.hidden = false;

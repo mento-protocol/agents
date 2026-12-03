@@ -9,7 +9,7 @@ from report_cost import cost_issue, delta_html, is_directed
 from report_format import (DIRECTION_WORDS, check_note, counts_trials, coverage_text, display_label,
                            format_duration, is_binary_rate, metric_group, metric_tip, partial_text,
                            per_trial_text, rate_value, row_step, scope_text, unit_label, value_html)
-from report_html import arm_label, display, esc, heading, info, is_one_arm, list_html, ordered_variants, prose
+from report_html import arm_label, display, esc, heading, is_one_arm, label_info, list_html, ordered_variants, prose
 from report_summary import tile_metrics, trials_text
 
 GROUPS = (("quality", "Quality of the solutions"), ("cost", "Cost per trial"))
@@ -102,7 +102,7 @@ def stat_parts(data, metric):
 
 def stat_label(label, tip, ident):
     """A stat's label with its info icon; no icon when there is nothing to say."""
-    return f'<dt>{esc(label)}{info(tip, ident, label) if tip else ""}</dt>'
+    return f'<dt>{label_info(label, tip, ident)}</dt>'
 
 
 def stat(data, metric, lifted=()):

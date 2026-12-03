@@ -13,7 +13,7 @@ from decimal import localcontext
 from report_cases import GLYPHS
 from report_comparison import trial_set_issue
 from report_format import fixed, huge_text, row_step, to_decimal, value_html
-from report_html import arm_label, esc, info, ordered_variants
+from report_html import arm_label, esc, label_info, ordered_variants
 
 ARROWS = {True: GLYPHS["fixed"], False: GLYPHS["regressed"]}
 DIRECTED = {("usage", "seconds"), ("usage", "input_tokens"), ("usage", "output_tokens")}
@@ -125,5 +125,5 @@ def cost_tile(data):
         items.append(f'<li><span class="tile-arm">{esc(arm_label(data, variant))}</span> '
                      f'{"".join(parts)}</li>')
     # The cost tile comes after the metric tiles, so its tip opens toward the left.
-    return (f'<div class="tile tile-compare"><dt>{TILE_LABEL}{info(TILE_TIP, "tile-cost", TILE_LABEL, end=True)}</dt>'
+    return (f'<div class="tile tile-compare"><dt>{label_info(TILE_LABEL, TILE_TIP, "tile-cost", end=True)}</dt>'
             f'<dd><ul class="tile-arms tile-costs">{"".join(items)}</ul></dd><dd class="tile-sub">{TILE_NOTE}</dd></div>')

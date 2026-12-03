@@ -243,6 +243,10 @@ header :focus-visible {
 .has-info:is(:hover, :focus-within) > .tip {
   display: block;
 }
+/* The last word of a label and its icon stay on one line, so the icon never sits alone. */
+.label-end {
+  white-space: nowrap;
+}
 main {
   max-width: 1228px;
   margin: auto;
@@ -467,7 +471,8 @@ pre {
   padding: var(--space-3);
   border-radius: 6px;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  /* A token such as a timestamp breaks only when it cannot fit on a line of its own. */
+  overflow-wrap: break-word;
   font:
     var(--fs-2)/1.6 ui-monospace,
     SFMono-Regular,
@@ -1275,8 +1280,9 @@ footer {
 }
 /* Where anchor positioning works, a wide screen opens the tip under its own cell instead. It is placed against
    the viewport, so it flips to the cell's left, or above the cell, when the other side has no room. A phone and
-   an older browser keep the row-left tip above. */
-@supports (position-area: bottom span-right) {
+   an older browser keep the row-left tip above, and so does one without anchor-scope, which keeps each cell's
+   anchor name apart: without it every tip would open at the last cell. */
+@supports (position-area: bottom span-right) and (anchor-scope: --cell) {
   @media (min-width: 701px) {
     .outcome-cells > li {
       anchor-scope: --cell;
@@ -1296,6 +1302,11 @@ footer {
 }
 .outcome-cell:is(:hover, :focus-visible) > .cell-tip {
   display: block;
+}
+/* Escape on a focused info button or outcome cell marks its parent until focus leaves; the tip hides and focus
+   stays. It must win over every rule that shows a tip, including the phone rules. */
+[data-tip-hidden] .tip {
+  display: none !important;
 }
 .cell-tip-head,
 .cell-tip-line {

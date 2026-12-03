@@ -26,7 +26,8 @@ def section(output, ident):
 def tile_names(summary):
     """The label of each headline tile, without its info icon."""
     tiles = summary[summary.index('<dl class="verdict-tiles">'):] if "verdict-tiles" in summary else ""
-    return re.findall(r"<dt>([^<]+)", tiles[:tiles.index("</dl>")] if tiles else "")
+    tiles = tiles[:tiles.index("</dl>")] if tiles else ""
+    return re.findall(r"<dt>([^<]+)", tiles.replace('<span class="label-end">', ""))
 
 
 class ReportSummaryTests(unittest.TestCase):
@@ -304,13 +305,13 @@ class ReportSummaryTests(unittest.TestCase):
         """Count tiles say 'over 4 trials each' when both versions share it; a rate tile adds no count line."""
         summary, _ = self.tile_labels(self.data)
         tiles = summary[summary.index('<dl class="verdict-tiles">'):summary.index("</dl>")]
-        missed = tiles[tiles.index("<dt>Known defects missed"):]
+        missed = tiles[tiles.index('<dt>Known defects <span class="label-end">missed'):]
         missed = missed[:missed.index("</div>")]
         self.assertIn('<dd class="tile-sub">over 4 trials each</dd>', missed)
         data = copy.deepcopy(self.data)
         data["headline_metric_ids"] = ["correct"]
         summary, _ = self.tile_labels(data)
-        correct = summary[summary.index("<dt>Passed"):]
+        correct = summary[summary.index('<dt><span class="label-end">Passed'):]
         self.assertNotIn("trials each", correct[:correct.index("</div>")])
         metric = next(m for m in self.data["metrics"] if m["id"] == "missed")
         rows = [dict(metric_id="missed", value=0, numerator=None, denominator=4, note=""),
@@ -367,7 +368,8 @@ class ReportSummaryTests(unittest.TestCase):
         data["metrics"][0]["summary"] = "Share of trials whose verdict matches the fictional key."
         tiles = section(render(data, "digest"), "summary")
         tiles = tiles[tiles.index('<dl class="verdict-tiles">'):]
-        self.assertIn('<dt>Passed<span class="has-info"><button type="button" class="info" aria-label="About Passed" '
+        self.assertIn('<dt><span class="label-end">Passed<span class="has-info"><button type="button" class="info" '
+                      'aria-label="About Passed" '
                       'aria-describedby="tip-tile-correct">', tiles)
         # The fixture's note only repeats the tile's 3/4, so the tip is the summary and the direction.
         self.assertIn('id="tip-tile-correct">Share of trials whose verdict matches the fictional key. '
@@ -592,7 +594,7 @@ class ReportSummaryTests(unittest.TestCase):
         """Fictional usage: 84 s against 110 s and 8,400 against 10,300 input tokens."""
         summary, labels = self.tile_labels(self.data)
         self.assertEqual(labels[-1], "Time and input tokens")
-        tile = summary[summary.index("<dt>Time and input tokens<"):]
+        tile = summary[summary.index('<dt>Time and input <span class="label-end">tokens<'):]
         tile = tile[:tile.index("</div>")]
         self.assertIn('<button type="button" class="info" aria-label="About Time and input tokens" '
                       'aria-describedby="tip-tile-cost">', tile)
@@ -610,7 +612,7 @@ class ReportSummaryTests(unittest.TestCase):
         self.data["variants"][0]["usage"]["seconds"] = None
         self.data["variants"][1]["usage"]["input_tokens"] = None
         summary, _ = self.tile_labels(self.data)
-        tile = summary[summary.index("<dt>Time and input tokens<"):]
+        tile = summary[summary.index('<dt>Time and input <span class="label-end">tokens<'):]
         tile = tile[:tile.index("</div>")]
         self.assertIn('<span class="delta delta-unknown">Difference unknown</span>', tile)
         self.assertNotIn("%", tile)
@@ -639,11 +641,12 @@ class ReportSummaryTests(unittest.TestCase):
         data["conclusion"]["failures"][0]["kind"] = "case-defect"
         output = render(data, "digest")
         summary = section(output, "summary")
-        self.assertIn('<dt>Test cases that need repair<span class="has-info"><button type="button" class="info" '
+        self.assertIn('<dt>Test cases that need <span class="label-end">repair<span class="has-info">'
+                      '<button type="button" class="info" '
                       'aria-label="About Test cases that need repair" aria-describedby="tip-tile-repair">', summary)
         self.assertIn('<span class="tip tip-end" role="tooltip" id="tip-tile-repair">Test cases whose own pass rule is '
                       'wrong, so a failure says nothing about the version. Repair them before you compare versions.'
-                      '</span></span></dt><dd class="tile-value numeric">1</dd>'
+                      '</span></span></span></dt><dd class="tile-value numeric">1</dd>'
                       '<dd class="tile-sub">3 of 4 test cases fit · <a href="#case-scope-leak">scope-leak</a></dd>', summary)
         self.assertIn('id="case-scope-leak"', output)
         del data["conclusion"]["failures"]

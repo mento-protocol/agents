@@ -128,7 +128,7 @@ class ReportDocsTest(unittest.TestCase):
         output = render(data, "digest")
         start = output.index('<dl class="verdict-tiles">')
         tiles = output[start:output.index("</dl>", output.index("tile-compare", start))]
-        self.assertEqual(re.findall(r"<dt>([^<]+)", tiles),
+        self.assertEqual(re.findall(r"<dt>([^<]+)", tiles.replace('<span class="label-end">', "")),
                          ["Known defects missed", "False findings", "Time and input tokens"])
         results = output[output.index('id="quality"'):]
         self.assertIn("Known defects found", results)

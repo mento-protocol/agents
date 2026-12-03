@@ -20,9 +20,9 @@ baseline version and candidate versions. Write `test case`, never a bare
 The output contains its CSS and one fixed inline script. The script only adds
 Expand all, Collapse all and a failed-only filter to the test case list, opens
 a test case row when a link to it is clicked, and hides the tooltip of a
-focused info button or outcome cell on Escape; the page reads in full without
-it. The Content Security Policy allows that script by its
-SHA-256 hash and nothing else. Open the page in a browser. Test case outputs,
+focused info button or outcome cell on Escape, with focus kept on it; the
+page reads in full without it. The Content Security Policy allows that script
+by its SHA-256 hash and nothing else. Open the page in a browser. Test case outputs,
 grading reasons and search remain in the framework export. The page opens with
 a summary: what the eval is about, the question, headline numbers, the "How to
 read this" row, the author's answer, the next step and the outcome strip; a run that is not complete
@@ -72,12 +72,14 @@ One template renders every run. The page has these parts, in order:
    some planned trials have no grade. A tile whose metric says what it
    measures (`summary`, or a short first sentence of `definition`) carries an
    info icon with that text, the direction in words ("Higher is better." or
-   "Lower is better.") and, on a one-arm page, the version's `summary[].note`
-   for that metric. A one-arm tile also names the trials without a value, such
+   "Lower is better.") and, on a one-arm page, the clauses of the version's
+   `summary[].note` that say more than the tile. A one-arm tile also names the
+   trials without a value, such
    as `1 trial without a value · test case scope-leak`. The repair tile and the
    comparison's time and tokens tile carry a constant tip. The info icon is a
    button named "About <label>"; its tip shows on hover and on keyboard
-   focus, and Escape hides it. A complete run shows no run line; any other run
+   focus, and Escape hides it while focus stays on the button. The label's
+   last word and the icon never wrap apart. A complete run shows no run line; any other run
    puts it first, with its status in words, and keeps stage, budget and plan
    behind it. Below 700 px the answer and its `Next` line come right after the
    question, before the tiles, so they fit the first screen.

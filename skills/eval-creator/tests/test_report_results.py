@@ -24,6 +24,10 @@ def block(text, start_marker, end_marker):
     return text[start:text.index(end_marker, start)]
 
 
+def dt_labels(markup):
+    """The text of each stat label, with the span that keeps its last word beside its info icon left out."""
+    return re.findall(r"<dt>([^<]+)<", markup.replace('<span class="label-end">', ""))
+
 class ReportResultsTests(unittest.TestCase):
     def setUp(self):
         self.data = json.loads((ROOT / "examples/review-demo.json").read_text())
@@ -86,7 +90,8 @@ class ReportResultsTests(unittest.TestCase):
         found = next(m for m in data["metrics"] if m["id"] == "found")
         found["summary"] = "Known defects the review reported, over all trials."
         scores = section(render(data, "digest"), "scores")
-        self.assertIn('<dt>Known defects found<span class="has-info"><button type="button" class="info" '
+        self.assertIn('<dt>Known defects <span class="label-end">found<span class="has-info">'
+                      '<button type="button" class="info" '
                       'aria-label="About Known defects found" aria-describedby="tip-stat-found">', scores)
         self.assertIn('id="tip-stat-found">Known defects the review reported, over all trials. '
                       'Higher is better.</span>', scores)
@@ -110,15 +115,16 @@ class ReportResultsTests(unittest.TestCase):
         data["headline_metric_ids"] = ["correct", "tokens", "answer_seconds"]
         output = render(data, "digest")
         self.assertNotIn("(seconds)", output)
-        self.assertIn("<dt>Time to answer<span class=\"has-info\">", section(output, "summary"))
+        self.assertIn('<dt>Time to <span class="label-end">answer<span class="has-info">', section(output, "summary"))
         self.assertIn("3 min 7 s", section(output, "summary"))
-        self.assertIn("1.73M", block(section(output, "summary"), "<dt>Tokens per trial", "</div>"))
+        tile = block(section(output, "summary"), '<dt>Tokens per <span class="label-end">trial', "</div>")
+        self.assertIn("1.73M", tile)
         # The tiles show the three headline metrics, so Results does not repeat them.
         self.assertNotIn('data-metric="answer_seconds"', section(output, "scores"))
         data["headline_metric_ids"] = ["correct"]
         scores = section(render(data, "digest"), "scores")
         stat = block(scores, 'data-metric="answer_seconds"', "</dd>")
-        self.assertIn("<dt>Time to answer<span class=\"has-info\">", stat)
+        self.assertIn('<dt>Time to <span class="label-end">answer<span class="has-info">', stat)
         self.assertIn("3 min 7 s", block(scores, 'data-metric="answer_seconds"', '<dd class="stat-meta">'))
         tokens = block(scores, 'data-metric="tokens"', '<dd class="stat-meta">')
         # Both cost stats share these words, so they show once above the grid and not under each value.
@@ -314,7 +320,7 @@ class ReportResultsTests(unittest.TestCase):
                       '<a href="#case-missing-check">missing-check</a></span>', stat)
         # As a headline tile the metric leaves the stat grid, so the tile names the missing trial itself.
         data["headline_metric_ids"] = ["correct", "unsupported"]
-        tile = block(section(render(data, "digest"), "summary"), "<dt>False findings", "</div>")
+        tile = block(section(render(data, "digest"), "summary"), '<dt>False <span class="label-end">findings', "</div>")
         self.assertIn('<dd class="tile-note"><span class="partial">1 trial without a value · test case '
                       '<a href="#case-missing-check">missing-check</a></span></dd>', tile)
 
@@ -427,7 +433,7 @@ class ReportResultsTests(unittest.TestCase):
 
     def assert_no_cost_verdict(self, output):
         totals = block(section(output, "scores"), 'id="usage"', "</table>")
-        start = output.index("<dt>Time and input tokens<")
+        start = output.index('<dt>Time and input <span class="label-end">tokens<')
         tile = output[start:output.index("</div>", start)]
         for part in (totals, tile):
             self.assertNotIn("Better", part)
@@ -536,7 +542,7 @@ class ReportResultsTests(unittest.TestCase):
         # One scope has values, so the group heading names the row and no caption repeats it.
         self.assertIn('<h3>Totals for the whole run</h3><dl class="stat-grid totals-grid">', totals)
         # A complete run's elapsed time opens the row, so the summed time's tip compares with a number on the page.
-        self.assertEqual(re.findall(r"<dt>([^<]+)<", totals),
+        self.assertEqual(dt_labels(totals),
                          ["Elapsed time", "Summed trial time", "Input tokens", "Cached input (part of input)",
                           "Output tokens"])
         self.assertIn('<dd class="stat-value"><span class="numeric" title="202 s">3 min 22 s</span></dd>', totals)
@@ -569,7 +575,7 @@ class ReportResultsTests(unittest.TestCase):
         self.assertIn('id="tip-total-overhead-input_tokens"', totals)
         # The overhead row names its own tiles and says what setup and grading used, not the trials' words.
         overhead = totals[totals.index('data-scope="overhead"'):]
-        self.assertEqual(re.findall(r"<dt>([^<]+)<", overhead),
+        self.assertEqual(dt_labels(overhead),
                          ["Setup and grading time", "Setup and grading input tokens", "Setup and grading cached input",
                           "Setup and grading output tokens"])
         self.assertNotIn("Summed trial time", overhead)
@@ -581,7 +587,7 @@ class ReportResultsTests(unittest.TestCase):
         self.assertIn('<h3>Totals for the whole run</h3><dl class="stat-grid totals-grid totals-elapsed">'
                       '<div class="stat" data-resource="elapsed">', totals)
         self.assertLess(totals.index('data-resource="elapsed"'), totals.index('<p class="stat-caption">Trials</p>'))
-        self.assertEqual(totals.count("<dt>Elapsed time<"), 1)
+        self.assertEqual(totals.count('<dt>Elapsed <span class="label-end">time<'), 1)
 
     def test_elapsed_total_shows_only_for_a_complete_run_with_a_known_time(self):
         data = self.one_arm()

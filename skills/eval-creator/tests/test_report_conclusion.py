@@ -233,7 +233,7 @@ class ConclusionTests(unittest.TestCase):
         self.assertIn("<dd>A check that decides pass or fail.</dd>", terms)
         self.assertIn("<dd>A check that is recorded only. It never changes pass or fail.</dd>", terms)
         # The author's labels stay as supplied.
-        self.assertIn("<dt>Failed required checks<", output)
+        self.assertIn('<dt>Failed required <span class="label-end">checks<', output)
         self.assertIn("<dt>Reported checks</dt>", learned)
         self.assertIn('<dd><p>Fictional: 3 reported checks ran and 1 failed.</p><p class="finding-note">'
                       'Reported checks only: they are not part of the required-check count or the grade.</p></dd>',

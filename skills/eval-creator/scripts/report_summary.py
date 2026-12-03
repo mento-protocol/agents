@@ -7,8 +7,8 @@ from report_conclusion import answer_box, terms
 from report_cost import cost_tile
 from report_format import (check_note, counts_trials, display_label, format_duration, informative_note,
                            is_binary_rate, metric_tip, partial_text, per_trial_text, rate_value, row_step, value_html)
-from report_html import (arm_label, cases_text, display, esc, heading, info, is_one_arm, list_html, ordered_variants, pill,
-                         prose, revision)
+from report_html import (arm_label, cases_text, display, esc, heading, is_one_arm, label_info, list_html,
+                         ordered_variants, pill, prose, revision)
 from report_schema_extras import outcome_metric_id
 
 MAX_TILES = 5
@@ -241,8 +241,7 @@ def metric_tile(data, metric, last=False):
     # comparison table shows the notes, so a comparison tile's tip never carries the baseline's note.
     tip = metric_tip(metric, informative_note(rows[0].get("note"), rows[0]) if is_one_arm(data) else "")
     name = tile_label(data, metric)
-    icon = info(tip, f'tile-{metric["id"]}', name, end=last) if tip else ""
-    label = f'<dt>{esc(name)}{icon}</dt>'
+    label = f'<dt>{label_info(name, tip, "tile-" + metric["id"], end=last)}</dt>'
     note = f'<dd class="tile-note">{check_note(metric)}</dd>' if check_note(metric) else ""
     if is_one_arm(data):
         sub = tile_sub(variants[0], metric, rows[0])
@@ -295,7 +294,7 @@ def repair_tile(data):
     settled = bool(kinds) and not kinds & {"fail", "not-run"}
     count = f"{len(cases) - len(ids)} of {cases_text(len(cases))} fit" if settled else f"of {cases_text(len(cases))}"
     # The repair tile follows every metric tile, so its tip opens toward the left.
-    return (f'<div class="tile"><dt>{REPAIR_LABEL}{info(REPAIR_TIP, "tile-repair", REPAIR_LABEL, end=True)}</dt>'
+    return (f'<div class="tile"><dt>{label_info(REPAIR_LABEL, REPAIR_TIP, "tile-repair", end=True)}</dt>'
             f'<dd class="tile-value numeric">{len(ids)}</dd><dd class="tile-sub">{count} · {links}</dd></div>')
 
 

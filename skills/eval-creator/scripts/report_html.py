@@ -29,7 +29,7 @@ def cases_text(count):
 
 def info(text, ident, label, end=False):
     """A small `i` button whose tooltip shows `text` on hover and on keyboard focus, through CSS only; Escape
-    hides it (the page script blurs the button).
+    hides it and keeps focus on the button (the page script marks the wrapper until the button loses focus).
 
     `ident` must be unique on the page: it names the tooltip that the button's aria-describedby points to.
     `label` names what the tooltip is about, so a screen reader says "About <label>". `end` anchors the tooltip
@@ -39,6 +39,16 @@ def info(text, ident, label, end=False):
     return (f'<span class="has-info"><button type="button" class="info" aria-label="About {esc(label)}" '
             f'aria-describedby="{tip_id}"><span aria-hidden="true">i</span></button>'
             f'<span class="tip{edge}" role="tooltip" id="{tip_id}">{esc(text)}</span></span>')
+
+
+def label_info(label, text, ident, end=False):
+    """`label` as safe HTML with its info icon, or alone when `text` is empty. The last word and the icon share
+    one span that does not wrap, so the icon never sits alone on a line."""
+    if not text:
+        return esc(label)
+    head, _, last = str(label).rpartition(" ")
+    lead = esc(head + " ") if head else ""
+    return f'{lead}<span class="label-end">{esc(last)}{info(text, ident, label, end)}</span>'
 
 
 @functools.lru_cache(maxsize=8)
