@@ -105,10 +105,16 @@ class LabelTests(unittest.TestCase):
         self.assertIn('data-resource="seconds"><dt>Summed trial time</dt>', output)
         self.assertNotIn("Recorded time", output)
 
-    def test_author_note_is_active_voice(self):
+    def test_answer_box_carries_no_author_line(self):
         output = render(one_arm(demo()), "digest")
-        self.assertIn("The eval author wrote this answer. This page does not compute it.", output)
+        self.assertNotIn("The eval author wrote this answer", output)
         self.assertNotIn("Written by", output)
+
+    def test_every_answer_status_has_its_own_tint(self):
+        for status in ("baseline-only", "improvement", "regression", "inconclusive", "incomplete"):
+            self.assertIn(f".answer-{status} {{\n  --answer-bg:", CSS)
+        incomplete = CSS[CSS.index(".answer-incomplete {"):]
+        self.assertIn("--answer-ink: var(--neutral);", incomplete[:incomplete.index("}")])
 
     def test_no_eyebrow_or_section_numbers(self):
         output = render(demo(), "digest")

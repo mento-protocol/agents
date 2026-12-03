@@ -422,9 +422,9 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertIn('<span class="verdict-key">Next</span> Keep the current /review skill.'
                       ' <a href="#next-steps">All 2 next steps</a></p>', summary)
         self.assertLess(summary.index("verdict-question"), summary.index('class="answer '))
-        self.assertEqual(output.count("The eval author wrote this answer."), 1)
+        self.assertNotIn("The eval author wrote this answer.", output)
         del self.data["conclusion"]["next_steps"]
-        self.assertIn('<span class="unknown">No next step supplied.</span>', render(self.data, "digest"))
+        self.assertNotIn("Next</span>", render(self.data, "digest"))
 
     def tile_labels(self, data):
         summary = section(render(data, "digest"), "summary")

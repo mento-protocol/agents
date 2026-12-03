@@ -4,8 +4,8 @@ import re
 from report_cases import WORDS, case_outcomes, glyph
 from report_html import arm_labels, esc, heading, is_one_arm, ordered_variants, prose
 
+# A baseline-only answer has no status chip: the subtitle already says the run is a baseline run.
 STATUS_LABELS = {
-    "baseline-only": "Baseline only",
     "improvement": "Improvement",
     "regression": "Regression",
     "inconclusive": "Inconclusive",
@@ -13,7 +13,6 @@ STATUS_LABELS = {
 }
 KIND_LABELS = {"case-defect": "Case defect", "fair-failure": "Fair failure"}
 KIND_ORDER = ("case-defect", "fair-failure")
-AUTHOR_NOTE = "The eval author wrote this answer. This page does not compute it."
 TERMS = (
     ("Test case", "One input from the dataset with its pass rule."),
     ("Trial", "One attempt at one test case. A trial passes or fails."),
@@ -37,25 +36,27 @@ KIND_TERMS = {
 
 
 def next_line(data, conclusion):
-    """The first next step, or a visible note that the author gave none; links to the full list when there are more."""
+    """The first next step, with a link to the full list when there are more; nothing when the author gave none."""
     steps = conclusion.get("next_steps") or []
-    first = prose(data, steps[0]) if steps else '<span class="unknown">No next step supplied.</span>'
+    if not steps:
+        return ""
+    first = prose(data, steps[0])
     more = f' <a href="#next-steps">All {len(steps)} next steps</a>' if len(steps) >= 2 else ""
     return f'<p class="verdict-next"><span class="verdict-key">Next</span> {first}{more}</p>'
 
 
 def answer_box(data):
-    """The answer, its status word and the next step; empty until a conclusion exists."""
+    """The answer, its status word (none for a baseline-only run) and the next step; empty until a conclusion
+    exists."""
     conclusion = data.get("conclusion")
     if not conclusion:
         return ""
     status = conclusion["status"]
+    chip = f'<span class="answer-status">{esc(STATUS_LABELS[status])}</span>' if status in STATUS_LABELS else ""
     return (f'<div class="answer answer-{esc(status)}">'
-            f'<p class="answer-head"><span class="label">Answer</span>'
-            f'<span class="answer-status">{esc(STATUS_LABELS[status])}</span></p>'
+            f'<p class="answer-head"><span class="label">Answer</span>{chip}</p>'
             f'<p class="answer-text">{prose(data, conclusion.get("answer", conclusion["text"]))}</p>'
-            f'{next_line(data, conclusion)}'
-            f'<p class="answer-note">{AUTHOR_NOTE}</p></div>')
+            f'{next_line(data, conclusion)}</div>')
 
 
 def lead(data, conclusion):

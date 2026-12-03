@@ -31,23 +31,32 @@ class ConclusionTests(unittest.TestCase):
         return data
 
     def test_status_words_replace_the_raw_status(self):
+        self.assertEqual(set(STATUS_LABELS), {"improvement", "regression", "inconclusive", "incomplete"})
         for status, word in STATUS_LABELS.items():
             with self.subTest(status=status):
                 data = copy.deepcopy(self.data)
                 data["conclusion"] = {"status": status, "text": "Fictional interpretation."}
-                if status == "baseline-only":
-                    data["variants"] = data["variants"][:1]
                 output = render(data, "digest")
                 self.assertIn(f'class="answer answer-{status}"', output)
                 self.assertIn(f'<span class="answer-status">{word}</span>', output)
                 self.assertNotIn(f"Answer · {status}", output)
 
-    def test_author_note_appears_once(self):
-        output = render(self.data, "digest")
-        self.assertEqual(output.count("The eval author wrote this answer. This page does not compute it."), 1)
-        self.assertNotIn("Supplied interpretation", output)
-        self.data.pop("conclusion")
-        self.assertNotIn("The eval author wrote this answer.", render(self.data, "digest"))
+    def test_baseline_only_answer_has_no_status_chip(self):
+        data = self.one_arm()
+        output = render(data, "digest")
+        self.assertIn('<div class="answer answer-baseline-only"><p class="answer-head">'
+                      '<span class="label">Answer</span></p>', output)
+        self.assertNotIn('class="answer-status"', output)
+        self.assertNotIn("Baseline only", output)
+
+    def test_answer_box_has_no_author_note(self):
+        """The answer box holds the answer and the next step only; the page adds no note about who wrote it."""
+        for data in (self.data, self.one_arm()):
+            answer = section(render(data, "digest"), "summary")
+            answer = answer[answer.index('<div class="answer '):]
+            answer = answer[:answer.index("</div>")]
+            self.assertEqual(re.findall(r'<p class="([^"]+)"', answer), ["answer-head", "answer-text", "verdict-next"])
+            self.assertNotIn("eval author", answer)
 
     def test_rows_follow_a_fixed_order(self):
         self.data["conclusion"]["findings"].append({"label": "Second finding", "text": "A fictional second result."})
@@ -103,9 +112,10 @@ class ConclusionTests(unittest.TestCase):
         self.assertNotIn('id="next-steps"', output)
         self.assertEqual(output.count("One fictional step."), 1)
         del conclusion["next_steps"]
+        self.assertEqual(next_line(self.data, conclusion), "")
         output = render(self.data, "digest")
-        self.assertIn('<span class="unknown">No next step supplied.</span>', section(output, "summary"))
-        self.assertEqual(output.count("No next step supplied."), 1)
+        self.assertNotIn("verdict-next", section(output, "summary"))
+        self.assertNotIn("No next step", output)
 
     def test_terms_define_only_the_words_in_use(self):
         learned = section(render(self.data, "digest"), "conclusion")

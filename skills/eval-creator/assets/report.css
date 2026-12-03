@@ -976,6 +976,11 @@ footer {
   --answer-bg: var(--amber-bg);
   --answer-ink: var(--amber);
 }
+/* An incomplete run's answer stays neutral gray: it claims no direction. */
+.answer-incomplete {
+  --answer-bg: var(--neutral-bg);
+  --answer-ink: var(--neutral);
+}
 .answer-head {
   display: flex;
   align-items: baseline;
@@ -1003,11 +1008,6 @@ footer {
   max-width: var(--measure);
   margin: var(--space-3) 0 0;
   font-size: var(--fs-3);
-}
-.answer-note {
-  margin: var(--space-3) 0 0;
-  font-size: var(--fs-2);
-  color: var(--ink);
 }
 
 /* What we learned: the explanation, then labelled rows split by hairlines. */

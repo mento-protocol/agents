@@ -265,8 +265,11 @@ each failed test case in `failures` with its kind and cause. Use
 show. Define a harness word where it first appears. Write `title` as the run
 and its main result in about 80 characters; do not start with `Results:` or use
 arm IDs such as `A`. Color the answer by its conclusion: green for improvement, red for regression,
-amber for inconclusive, blue for baseline-only, and gray for incomplete. Keep the
-status label visible so color is not the only signal. State what the evidence
+amber for inconclusive, blue for baseline-only, and gray for incomplete. Each
+status except baseline-only also shows its label, so color is not the only
+signal; a baseline-only answer shows no status chip, because the subtitle
+already names a baseline run. The page shows a `Next` line only when you supply
+`next_steps`. State what the evidence
 supports and the main limit; do not infer a winner from execution completion. Use the same briefing so the reader can compare
 intent with evidence. State the conclusion as supported improvement, regression,
 baseline only, inconclusive, or incomplete, with the reason.

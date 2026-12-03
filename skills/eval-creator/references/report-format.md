@@ -310,8 +310,11 @@ solution in 15.` Good: `Solved 14 of 16. A manual review accepted 1 more
 solution, so 15 of 16 solutions are correct. Test case tax-id needs repair.`
 
 The answer box uses green for improvement, red for regression, amber for
-inconclusive, blue for baseline-only, and gray for incomplete. Its status label
-remains visible. A planned briefing can omit the conclusion.
+inconclusive, blue for baseline-only, and gray for incomplete. Improvement,
+Regression, Inconclusive and Incomplete also show a status chip; baseline-only
+shows none, because the subtitle already names a baseline run. The box holds
+the answer and, when `next_steps` exist, a `Next` line with the first step; it
+shows nothing for a missing next step. A planned briefing can omit the conclusion.
 An improvement or baseline-only claim requires a complete run. Baseline-only
 also requires exactly one variant with completed trial evidence. Improvement or
 regression requires completed trial evidence for the baseline and at least one
