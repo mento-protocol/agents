@@ -553,28 +553,65 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertIn('<span>Wall-clock time <span class="unknown">Unknown</span></span>', output)
 
     def test_setup_states_each_fact_once(self):
+        output = render(self.data, "digest")
+        setup = section(output, "setup")
+        self.assertEqual(output.count(self.data["dataset"]["provenance"]), 1)
+        self.assertIn(self.data["dataset"]["provenance"], setup)
+        self.assertEqual(output.count(self.data["variants"][0]["revision"]), 1)
+        # The purpose is in the summary's About block only.
         for data in (self.data, self.one_arm()):
             output = render(data, "digest")
-            # A one-arm run has no setup section: its facts end the Test cases heading.
-            setup = section(output, "setup" if len(data["variants"]) > 1 else "dataset")
-            self.assertEqual(output.count(data["dataset"]["provenance"]), 1)
-            self.assertIn(data["dataset"]["provenance"], setup)
-            # The purpose is in the summary's About block only.
             self.assertEqual(output.count(data["purpose"]), 1)
             self.assertIn(data["purpose"], section(output, "summary"))
-            self.assertEqual(output.count(data["variants"][0]["revision"]), 1)
-        one_arm = self.one_arm()
-        one_arm["variants"][0]["runtime"] = "Fictional runner 1.0 · model-x high"
-        output = render(one_arm, "digest")
-        self.assertNotIn("What ran", output[output.index("<body>"):])
+
+    def run_facts(self, data):
+        output = render(data, "digest")
         facts = section(output, "dataset")
-        facts = facts[facts.index('<p class="hint run-facts">'):facts.index("</p>", facts.index("run-facts"))]
-        self.assertIn("Dataset: Review defects and clean changes, version fictional-seed-v1 · Revision: ", facts)
-        self.assertIn("Runtime: Fictional runner 1.0 · model-x high", facts)
-        for fact in ("fictional-seed-v1", "Fictional runner 1.0"):
-            self.assertEqual(output.count(fact), 1, fact)
+        return output, facts[facts.index('<p class="hint run-facts">'):facts.index("</p>", facts.index("run-facts"))]
+
+    def test_one_arm_run_facts_are_one_short_line_that_says_each_fact_once(self):
+        """The version's changes and the runtime, once; no provenance, revision, hash or path without Raw results."""
+        one_arm = self.one_arm()
+        variant = one_arm["variants"][0]
+        variant["changes"] = ["Baseline of this report.", "Current /review", "plain: no project notes, no skills"]
+        variant["runtime"] = "Fictional runner 2.4.1 · model-x high · measured: 2.4.1 (Fictional runner)"
+        variant["revision"] = "ab" * 20
+        one_arm["dataset"]["version"] = "plan sha256 " + "0123456789abcdef" * 4
+        one_arm["dataset"]["provenance"] = "Written for the package; see cases/<id>/case.json and plan.json."
+        output, facts = self.run_facts(one_arm)
+        self.assertNotIn("What ran", output[output.index("<body>"):])
+        text = re.sub(r"<[^>]+>", "", facts)
+        self.assertEqual(text, "Version: plain: no project notes, no skills · "
+                               "Runtime: Fictional runner 2.4.1, model-x high")
+        self.assertLessEqual(len(text), 160)
+        self.assertNotIn("/", text)
+        self.assertIsNone(re.search(r"[0-9a-fA-F]{32,}", text))
+        body = output[output.index("<body>"):]
+        for gone in ("Baseline of this report", "measured:", "cases/&lt;id&gt;", "0123456789abcdef", "ab" * 20):
+            self.assertNotIn(gone, body)
+        for fact in ("plain: no project notes", "model-x high", "Fictional runner 2.4.1"):
+            self.assertEqual(body.count(fact), 1, fact)
         # The subtitle already counts the test cases, so the facts line does not.
-        self.assertNotIn("4 test cases", facts)
+        self.assertNotIn("test cases", text)
+        # Without changes or a runtime there is no line.
+        variant["changes"], variant["runtime"] = ["Baseline of this report."], None
+        self.assertNotIn('class="hint run-facts"', render(one_arm, "digest"))
+
+    def test_one_arm_raw_results_keep_the_dataset_provenance_and_revision(self):
+        one_arm = self.one_arm()
+        one_arm["artifacts"] = [{"label": "Fictional results", "path": "results.json"}]
+        output = render(one_arm, "digest")
+        raw = section(output, "evidence")
+        self.assertIn('<dl class="raw-facts"><dt>Dataset</dt><dd>Review defects and clean changes, version '
+                      'fictional-seed-v1</dd>', raw)
+        self.assertIn(f'<dt>Provenance</dt><dd>{one_arm["dataset"]["provenance"]}</dd>', raw)
+        self.assertIn("<dt>Revision</dt><dd>Fictional baseline revision</dd>", raw)
+        for fact in (one_arm["dataset"]["provenance"], "Fictional baseline revision"):
+            self.assertEqual(output.count(fact), 1, fact)
+        # A comparison states them in its setup section, so its Raw results do not.
+        self.data["artifacts"] = one_arm["artifacts"]
+        self.assertNotIn('class="raw-facts"', render(self.data, "digest"))
+
         many = section(render(self.data, "digest"), "setup")
         self.assertIn("<h2>Versions compared</h2>", many)
         self.assertIn('Current /review <span class="role">Baseline</span>', many)

@@ -5,7 +5,7 @@ failure review. The page shows them with scripts off. Glyphs are constant SVG;
 no data reaches them.
 """
 from report_comparison import comparison
-from report_html import arm_label, cases_text, esc, heading, is_one_arm, ordered_variants, revision
+from report_html import arm_label, cases_text, esc, heading, is_one_arm, ordered_variants
 from report_schema_extras import outcome_metric_id
 
 # The fixed set of outcome kinds. `kind` decides the group and the filter; `shown` is what the page marks.
@@ -320,20 +320,51 @@ def case_list(data):
     return controls + groups
 
 
-def run_facts(data):
-    """A one-arm run that has started has no setup section, so the facts only that section held end the Test
-    cases heading in one quiet line: the dataset and its source, the revision and the runtime. The test case
-    count and the version label are already in the subtitle."""
-    dataset, variant = data["dataset"], data["variants"][0]
-    runtime = f' · Runtime: {esc(variant["runtime"])}' if variant.get("runtime") else ""
-    return (f'<p class="hint run-facts">Dataset: {esc(dataset["name"])}, version {esc(dataset["version"])} · '
-            f'Revision: {revision(variant)}{runtime}<br>{esc(dataset["provenance"])}</p>')
+RUN_FACTS_FILLER = {"this", "report", "the", "a", "an", "of", "run"}
 
 
-def dataset_section(data):
+def words(text):
+    """The lowercase words of a text, without the punctuation around them; a `label:` word is left out."""
+    return {w.strip(".,;()[]").lower() for w in str(text).split() if not w.endswith(":")} - {""}
+
+
+def short_runtime(runtime):
+    """The runtime once, its ` · ` parts joined by commas: a part whose words all appeared in an earlier part, such
+    as a `measured: 2.1` echo of the runner version, is left out."""
+    kept, seen = [], set()
+    for part in str(runtime).split(" · "):
+        found = words(part)
+        if found and not found <= seen:
+            kept.append(part.strip())
+        seen |= found
+    return ", ".join(kept)
+
+
+def version_changes(data, subtitle_text):
+    """What the version is, from its `changes`: an entry that only names the baseline or repeats the subtitle,
+    such as `Baseline of this report.`, says nothing new and is left out."""
+    said = words(subtitle_text) | RUN_FACTS_FILLER
+    return [c for c in data["variants"][0]["changes"] if not words(c) <= said]
+
+
+def run_facts(data, subtitle_text):
+    """A one-arm run that has started has no setup section. One quiet line under the Test cases heading says what
+    the version is and what ran it; the subtitle already names the version and the test case count. The dataset
+    provenance, the revision and the dataset version stay in the JSON and in Raw results."""
+    variant = data["variants"][0]
+    parts = []
+    changes = version_changes(data, subtitle_text)
+    if changes:
+        parts.append(f'Version: {esc("; ".join(changes))}')
+    if variant.get("runtime"):
+        parts.append(f'Runtime: {esc(short_runtime(variant["runtime"]))}')
+    return f'<p class="hint run-facts">{" · ".join(parts)}</p>' if parts else ""
+
+
+def dataset_section(data, subtitle_text=""):
     dataset = data["dataset"]
     if is_one_arm(data) and data["run"]["status"] != "planned":
-        title = heading("Test cases") + run_facts(data)
+        title = heading("Test cases") + run_facts(data, subtitle_text)
     else:
         title = heading("Test cases", f'{cases_text(len(dataset["cases"]))} · version {dataset["version"]}')
     return f'<section id="dataset">{title}{case_list(data)}</section>'

@@ -6,9 +6,9 @@ metrics that the summary tiles already show. A multi-arm run shows a comparison 
 """
 from report_comparison import comparison
 from report_cost import cost_issue, delta_html, is_directed
-from report_format import (DIRECTION_WORDS, check_note, counts_trials, coverage_text, display_label, is_binary_rate,
-                           metric_group, metric_summary, partial_text, per_trial_text, rate_value, row_step,
-                           scope_text, unit_label, value_html)
+from report_format import (DIRECTION_WORDS, check_note, counts_trials, coverage_text, display_label,
+                           format_duration, is_binary_rate, metric_group, metric_summary, partial_text,
+                           per_trial_text, rate_value, row_step, scope_text, unit_label, value_html)
 from report_html import arm_label, display, esc, heading, info, is_one_arm, list_html, ordered_variants, prose
 from report_summary import tile_metrics, trials_text
 
@@ -30,14 +30,25 @@ DELTA_NOTE = ("Each candidate cell names its difference from the baseline. More 
 RESOURCES = (("seconds", "Summed trial time"), ("input_tokens", "Input tokens"),
              ("cached_input_tokens", "Cached input (part of input)"), ("output_tokens", "Output tokens"))
 SCOPES = (("usage", "Evaluated workflow"), ("overhead", "Setup and grading overhead"))
-# What each run total is, in the info tooltip of its stat; the same words for every run.
+# What each run total is, in the info tooltip of its stat, per scope; the same words for every run.
 TOTAL_TIPS = {
-    "seconds": ("Each trial's own time added together. When trials run in parallel, this is more than the "
-                "elapsed time of the run."),
-    "input_tokens": "Tokens sent to the model, added over every trial. Cached input is part of this number.",
-    "cached_input_tokens": "The part of the input tokens read from the cache. Input tokens already count it.",
-    "output_tokens": "Tokens the model wrote, added over every trial.",
+    "usage": {
+        "seconds": ("Each trial's own time added together. When trials run in parallel, this is more than the "
+                    "elapsed time of the run."),
+        "input_tokens": "Tokens sent to the model, added over every trial. Cached input is part of this number.",
+        "cached_input_tokens": "The part of the input tokens read from the cache. Input tokens already count it.",
+        "output_tokens": "Tokens the model wrote, added over every trial.",
+    },
+    "overhead": {
+        "seconds": "Time spent on setup and grading, added over every trial.",
+        "input_tokens": ("Tokens that setup and grading sent to a model, added over every trial. Cached input is "
+                         "part of this number."),
+        "cached_input_tokens": "The part of the setup and grading input tokens read from the cache.",
+        "output_tokens": "Tokens a model wrote during setup and grading, added over every trial.",
+    },
 }
+ELAPSED_LABEL = "Elapsed time"
+ELAPSED_TIP = "Time on the clock from the start to the end of the run, including setup and grading."
 
 
 def role(name, on=True):
@@ -274,32 +285,51 @@ def has_values(variant, scope):
     return any(values.get(key) is not None for key, _ in RESOURCES)
 
 
-def scope_totals(data, scope, label, captioned):
+def scope_totals(data, scope, label, captioned, lead=""):
     """One version's totals for one scope as a stat row, or one line when the scope has no values. Each total
-    carries a constant info tooltip that says what it adds up."""
+    carries a constant info tooltip that says what it adds up. `lead` is a stat that opens the row."""
     variant = data["variants"][0]
     if not has_values(variant, scope):
         return f'<p class="totals-missing" data-scope="{scope}">{label}: not recorded.</p>'
     values = variant[scope]
     stats = "".join(
         f'<div class="stat" data-scope="{scope}" data-resource="{key}">'
-        f'{stat_label(name, TOTAL_TIPS[key], f"total-{scope}-{key}")}'
+        f'{stat_label(name, TOTAL_TIPS[scope][key], f"total-{scope}-{key}")}'
         f'<dd class="stat-value">{value_html("seconds" if key == "seconds" else "tokens", values.get(key))}</dd></div>'
         for key, name in RESOURCES)
     caption = f'<p class="stat-caption">{label}</p>' if captioned else ""
-    return f'{caption}<dl class="stat-grid totals-grid">{stats}</dl>'
+    return f'{caption}<dl class="stat-grid totals-grid">{lead}{stats}</dl>'
+
+
+def run_elapsed(data):
+    """The elapsed time of a complete run, else None: a run that is not complete shows it in its run line."""
+    run = data["run"]
+    return run.get("elapsed_seconds") if run["status"] == "complete" else None
+
+
+def elapsed_stat(data):
+    seconds = run_elapsed(data)
+    if seconds is None:
+        return ""
+    return (f'<div class="stat" data-resource="elapsed">{stat_label(ELAPSED_LABEL, ELAPSED_TIP, "total-elapsed")}'
+            f'<dd class="stat-value">{value_html("seconds", seconds)}</dd></div>')
 
 
 def one_arm_totals(data):
-    """A one-arm run: the four totals as a stat row, with no table, no version column and no note under it.
+    """A one-arm run: the totals as a stat row, with no table, no version column and no note under it.
 
-    A scope with no values is one line, such as `Setup and grading overhead: not recorded.` A scope row has a
-    caption only when both scopes have values; otherwise the group heading names the only row.
+    A complete run's elapsed time opens the evaluated workflow's row. When both scopes have values, each row has
+    a caption and the elapsed time, which spans both, gets a row of its own. A scope with no values is one line,
+    such as `Setup and grading overhead: not recorded.`
     """
     variant = data["variants"][0]
     captioned = all(has_values(variant, scope) for scope, _ in SCOPES)
-    scopes = "".join(scope_totals(data, scope, label, captioned) for scope, label in SCOPES)
-    return f'<div class="results-group" id="usage"><h3>{TOTALS_TITLE}</h3>{scopes}</div>'
+    elapsed = elapsed_stat(data)
+    alone = elapsed and (captioned or not has_values(variant, "usage"))
+    lead = f'<dl class="stat-grid totals-grid totals-elapsed">{elapsed}</dl>' if alone else ""
+    scopes = "".join(scope_totals(data, scope, label, captioned, "" if alone or scope != "usage" else elapsed)
+                     for scope, label in SCOPES)
+    return f'<div class="results-group" id="usage"><h3>{TOTALS_TITLE}</h3>{lead}{scopes}</div>'
 
 
 def run_totals(data):
@@ -333,7 +363,10 @@ def run_totals(data):
                         f'<th scope="row"{role("rowheader", stack)}>{name}</th>{cells}</tr>')
     classes = ("totals-table stack-table" + (" pair" if len(variants) == 2 else "")) if stack else "totals-table"
     group = role("rowgroup", stack)
-    note = TOTALS_NOTE + (" " + DELTA_NOTE if stack else "")
+    elapsed = run_elapsed(data)
+    clock = (f"{ELAPSED_LABEL} of the whole run: {format_duration(elapsed)}, including setup and grading. "
+             if elapsed is not None else "")
+    note = clock + TOTALS_NOTE + (" " + DELTA_NOTE if stack else "")
     return (f'<div class="results-group" id="usage"><h3>{TOTALS_TITLE}</h3><div class="totals-body">'
             f'<div class="table-wrap"><table class="{classes}"{role("table", stack)} style="--variant-count:{len(variants)}">'
             f'<caption>Totals over all trials</caption><thead{group}><tr{row}>'
@@ -343,8 +376,8 @@ def run_totals(data):
 
 def methods(data):
     """How the numbers were counted, on a comparison: the author's note, the comparison caveat and the eval's
-    rules, once each. A one-arm page has no such disclosure: its stats carry their own tooltips, and the
-    author's note ends its Results section.
+    rules, once each. A one-arm page has no such disclosure and no results note: each of its stats carries its
+    counting rule in a tooltip.
 
     A planned run shows the rules openly in the setup section, so they are left out here.
     """
@@ -360,14 +393,6 @@ def methods(data):
             f'{listed}</div></details>')
 
 
-def results_note(data):
-    """The author's results note, as a quiet paragraph at the end of a one-arm page's Results; a comparison
-    keeps it in the methods disclosure."""
-    if not is_one_arm(data) or "results_note" not in data:
-        return ""
-    return f'<p class="results-note">{prose(data, data["results_note"])}</p>'
-
-
 def results_section(data):
     # A one-arm page does not repeat a number that a summary tile already shows. A comparison table needs every
     # metric, so it keeps them all.
@@ -376,4 +401,4 @@ def results_section(data):
               for ident, _ in GROUPS}
     quality, cost = (group_block(data, groups[ident], ident, title) for ident, title in GROUPS)
     return (f'<section id="scores">{heading("Results")}{quality}{grader_validation(data)}'
-            f'{cost}{run_totals(data)}{results_note(data)}{methods(data)}</section>')
+            f'{cost}{run_totals(data)}{methods(data)}</section>')

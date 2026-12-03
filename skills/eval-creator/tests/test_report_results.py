@@ -288,14 +288,15 @@ class ReportResultsTests(unittest.TestCase):
         self.assertIn("How these results were measured · 3 rules</summary>", methods)
         self.assertIn("Colours repeat each cell's label.", methods)
         self.assertIn("Parallel trial times cannot be added to get elapsed time.", methods)
-        # A one-arm page has no methods disclosure; its results note ends the Results section instead.
+        # A one-arm page has no methods disclosure and no results note: each stat's tip carries its counting rule.
         one_arm = self.one_arm()
         one_arm["results_note"] = "A fictional counting rule for scope-leak."
-        scores = section(render(one_arm, "digest"), "scores")
+        output = render(one_arm, "digest")
+        scores = section(output, "scores")
         self.assertNotIn('id="methods"', scores)
         self.assertNotIn("How these results were measured", scores)
-        self.assertTrue(scores.endswith('<p class="results-note">A fictional counting rule for '
-                                        '<a class="case-ref" href="#case-scope-leak">scope-leak</a>.</p>'))
+        self.assertNotIn("A fictional counting rule", output)
+        self.assertNotIn("results-note", output)
         self.data["guardrails"] = self.data["guardrails"][:1]
         self.assertIn("measured · 1 rule</summary>", render(self.data, "digest"))
 
@@ -528,15 +529,20 @@ class ReportResultsTests(unittest.TestCase):
         self.assertNotIn("delta", totals)
         # One scope has values, so the group heading names the row and no caption repeats it.
         self.assertIn('<h3>Totals for the whole run</h3><dl class="stat-grid totals-grid">', totals)
+        # A complete run's elapsed time opens the row, so the summed time's tip compares with a number on the page.
         self.assertEqual(re.findall(r"<dt>([^<]+)<", totals),
-                         ["Summed trial time", "Input tokens", "Cached input (part of input)", "Output tokens"])
+                         ["Elapsed time", "Summed trial time", "Input tokens", "Cached input (part of input)",
+                          "Output tokens"])
+        self.assertIn('<dd class="stat-value"><span class="numeric" title="202 s">3 min 22 s</span></dd>', totals)
+        self.assertIn('id="tip-total-elapsed">Time on the clock from the start to the end of the run, including '
+                      'setup and grading.</span>', totals)
         self.assertIn('<p class="totals-missing" data-scope="overhead">Setup and grading overhead: not recorded.</p>',
                       totals)
         self.assertEqual(totals.count("not recorded"), 1)
         # Each total says what it adds up in its tooltip; no note sits under the totals.
         self.assertIn('id="tip-total-usage-seconds">Each trial&#x27;s own time added together. When trials run in '
                       'parallel, this is more than the elapsed time of the run.</span>', totals)
-        self.assertEqual(totals.count('role="tooltip"'), 4)
+        self.assertEqual(totals.count('role="tooltip"'), 5)
         self.assertNotIn('class="note"', totals)
         self.assertNotIn("Summed trial time adds up", scores)
         self.assertNotIn("Each candidate cell names its difference", scores)
@@ -546,6 +552,41 @@ class ReportResultsTests(unittest.TestCase):
         self.assertIn('<p class="stat-caption">Evaluated workflow</p>', totals)
         self.assertIn('<p class="stat-caption">Setup and grading overhead</p>', totals)
         self.assertIn('id="tip-total-overhead-input_tokens"', totals)
+        # The overhead row says what setup and grading used, not the evaluated workflow's words.
+        tips = dict(re.findall(r'id="tip-total-(\w+-\w+?)">([^<]+)</span>', totals))
+        for key in ("seconds", "input_tokens", "cached_input_tokens", "output_tokens"):
+            self.assertNotEqual(tips[f"overhead-{key}"], tips[f"usage-{key}"], key)
+            self.assertIn("setup and grading", tips[f"overhead-{key}"].lower(), key)
+        # The elapsed time spans both scopes, so it gets a row of its own before the captioned rows.
+        self.assertIn('<h3>Totals for the whole run</h3><dl class="stat-grid totals-grid totals-elapsed">'
+                      '<div class="stat" data-resource="elapsed">', totals)
+        self.assertLess(totals.index('data-resource="elapsed"'), totals.index("Evaluated workflow"))
+        self.assertEqual(totals.count("Elapsed time"), 1)
+
+    def test_elapsed_total_shows_only_for_a_complete_run_with_a_known_time(self):
+        data = self.one_arm()
+        data["run"]["elapsed_seconds"] = 5880
+        totals = section(render(data, "digest"), "scores")
+        self.assertIn('<span class="numeric" title="5,880 s">1 h 38 min</span>', totals)
+        data["run"]["elapsed_seconds"] = None
+        self.assertNotIn("Elapsed time", render(data, "digest"))
+        # A run that is not complete shows its wall clock in the run line, so the totals do not repeat it.
+        data["run"].update(status="incomplete", elapsed_seconds=300)
+        data["conclusion"]["status"] = "incomplete"
+        output = render(data, "digest")
+        self.assertNotIn('data-resource="elapsed"', output)
+        self.assertIn("5 min wall clock", output)
+        # With no usage values the elapsed time still shows, alone, before the line that says so.
+        data = self.one_arm()
+        data["variants"][0].pop("usage", None)
+        data["variants"][0].pop("overhead", None)
+        totals = section(render(data, "digest"), "scores")
+        self.assertIn('<dl class="stat-grid totals-grid totals-elapsed"><div class="stat" data-resource="elapsed">',
+                      totals)
+        self.assertIn("Evaluated workflow: not recorded.", totals)
+        # A comparison's totals table states the elapsed time once, in its note.
+        output = section(render(self.data, "digest"), "scores")
+        self.assertIn("Elapsed time of the whole run: 3 min 22 s, including setup and grading.", output)
 
     def test_viewport_allows_safe_area_padding(self):
         self.assertIn('<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',

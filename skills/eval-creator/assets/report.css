@@ -827,17 +827,14 @@ footer {
 .totals-missing + .stat-caption {
   margin-top: var(--space-4);
 }
+/* The elapsed time alone in its row: one stat's width, not the whole row. */
+.totals-elapsed {
+  max-width: 16rem;
+}
 .totals-missing {
   margin: 0;
   font-size: var(--fs-2);
   color: var(--muted);
-}
-/* The author's results note ends a one-arm Results section as quiet text. */
-.results-note {
-  max-width: var(--measure);
-  margin: var(--space-5) 0 0;
-  color: var(--muted);
-  font-size: var(--fs-2);
 }
 
 /* Verdict strip: about, question, headline tiles, terms, answer, outcome strip. */
@@ -1172,17 +1169,24 @@ footer {
   margin-top: var(--space-3);
   max-width: var(--measure);
 }
-.run-detail dl {
+.run-detail dl,
+.raw-facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--space-2) var(--space-4);
   margin: 0;
 }
-.run-detail dt {
+.raw-facts {
+  margin-top: var(--space-4);
+  max-width: var(--measure);
+}
+.run-detail dt,
+.raw-facts dt {
   font-weight: 600;
   color: var(--ink);
 }
-.run-detail dd {
+.run-detail dd,
+.raw-facts dd {
   margin: 0;
 }
 .run-alert {

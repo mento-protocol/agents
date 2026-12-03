@@ -22,7 +22,9 @@ ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
 
 def evidence_section(data):
-    """Raw results: the linked framework files, and the import provenance with them. Only when files are linked."""
+    """Raw results: the linked framework files, and the import provenance with them. Only when files are linked.
+
+    A one-arm run that has started has no setup section, so its dataset, provenance and revision are listed here."""
     if not data.get("artifacts"):
         return ""
     links = "".join(f'<li><a href="{esc(a["path"])}">{esc(a["label"])}</a></li>' for a in data["artifacts"])
@@ -30,7 +32,18 @@ def evidence_section(data):
     provenance = f'<details><summary>Import provenance</summary><pre>{esc(json.dumps(source, indent=2))}</pre></details>' if source else ''
     return f'''<section id="evidence">{heading("Raw results")}
 <div class="panel"><p>The framework's saved results: each test case's output, grading reasons, errors and traces.</p>
-<ul>{links}</ul>{provenance}</div></section>'''
+<ul>{links}</ul>{raw_facts(data)}{provenance}</div></section>'''
+
+
+def raw_facts(data):
+    """The dataset, its provenance and the revision of a one-arm run that has started; elsewhere the setup
+    section states them."""
+    if has_setup_section(data):
+        return ""
+    dataset = data["dataset"]
+    return (f'<dl class="raw-facts"><dt>Dataset</dt><dd>{esc(dataset["name"])}, version {esc(dataset["version"])}</dd>'
+            f'<dt>Provenance</dt><dd>{esc(dataset["provenance"])}</dd>'
+            f'<dt>Revision</dt><dd>{revision(data["variants"][0])}</dd></dl>')
 
 
 def nav(data):
@@ -81,7 +94,7 @@ def render(data, digest):
     demo = ('<div class="demo"><strong>SYNTHETIC DEMONSTRATION · NOT A LIVE EVALUATION</strong>'
             '<span class="demo-more">All test cases, revisions, scores and usage below are fictional. '
             'They demonstrate the report format.</span></div>') if data["demonstration"] else ''
-    sections = [conclusion_section(data), results_section(data), dataset_section(data)]
+    sections = [conclusion_section(data), results_section(data), dataset_section(data, subtitle(data))]
     # A briefing must show what runs, on which cases, and the rules first; a run that has started leads with
     # its findings and keeps the setup near the end.
     sections.insert(0 if is_briefing(data) else 3, setup_section(data))
