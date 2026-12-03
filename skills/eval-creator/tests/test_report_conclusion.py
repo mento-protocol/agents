@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from render_report import render
-from report_conclusion import STATUS_LABELS, next_line
+from report_conclusion import CHANGE_TERMS, CHECK_TERMS, KIND_TERMS, STATUS_LABELS, TERMS, next_line
 from report_html import prose
 from report_schema import validate
 
@@ -18,6 +18,17 @@ def section(output, ident):
     start = output.index(f'<section id="{ident}"')
     return output[start:output.index("</section>", start)]
 
+
+
+def terms_row(output):
+    """The "How to read this" row of the summary."""
+    summary = section(output, "summary")
+    start = summary.index('<div class="verdict-terms">')
+    return summary[start:summary.index("</dl>", start)]
+
+
+def term_names(output):
+    return re.findall(r"<dt>([^<]+)</dt>", terms_row(output))
 
 class ConclusionTests(unittest.TestCase):
     def setUp(self):
@@ -119,22 +130,35 @@ class ConclusionTests(unittest.TestCase):
         self.assertNotIn("No next step", output)
 
     def test_terms_define_only_the_words_in_use(self):
-        learned = section(render(self.data, "digest"), "conclusion")
-        terms = learned[learned.index('<details class="terms">'):]
-        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", terms), ["Test case", "Trial", "Fair failure", "Regressed", "Fixed"])
+        self.assertEqual(term_names(render(self.data, "digest")),
+                         ["Test case", "Trial", "Fair failure", "Regressed", "Fixed"])
         # A case defect is never a version change, so the candidate's miss no longer reads as Regressed.
         self.data["conclusion"]["failures"][0]["kind"] = "case-defect"
-        learned = section(render(self.data, "digest"), "conclusion")
-        terms = learned[learned.index('<details class="terms">'):]
-        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", terms), ["Test case", "Trial", "Case defect", "Fair failure", "Fixed"])
+        self.assertEqual(term_names(render(self.data, "digest")),
+                         ["Test case", "Trial", "Case defect", "Fair failure", "Fixed"])
         del self.data["conclusion"]["failures"]
-        learned = section(render(self.data, "digest"), "conclusion")
-        terms = learned[learned.index('<details class="terms">'):]
-        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", terms), ["Test case", "Trial", "Regressed", "Fixed"])
+        self.assertEqual(term_names(render(self.data, "digest")), ["Test case", "Trial", "Regressed", "Fixed"])
         self.setUp()
-        learned = section(render(self.one_arm(), "digest"), "conclusion")
-        terms = learned[learned.index('<details class="terms">'):]
-        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", terms), ["Test case", "Trial", "Fair failure"])
+        self.assertEqual(term_names(render(self.one_arm(), "digest")), ["Test case", "Trial", "Fair failure"])
+        # A page without a conclusion still explains its words.
+        self.data.pop("conclusion")
+        self.assertEqual(term_names(render(self.data, "digest"))[:2], ["Test case", "Trial"])
+
+    def test_terms_row_sits_in_the_summary_between_tiles_and_answer(self):
+        output = render(self.data, "digest")
+        summary = section(output, "summary")
+        self.assertIn('<div class="verdict-terms"><p class="label">How to read this</p><dl class="terms">'
+                      '<div><dt>Test case</dt><dd>', summary)
+        self.assertLess(summary.index("verdict-tiles"), summary.index("verdict-terms"))
+        self.assertLess(summary.index("verdict-terms"), summary.index('class="answer '))
+        self.assertNotIn("Terms used in this report", output)
+        self.assertNotIn('class="terms"', section(output, "conclusion"))
+
+    def test_each_term_definition_has_at_most_fourteen_words(self):
+        definitions = [m for _, m in TERMS] + [m for _, _, m in CHECK_TERMS]
+        definitions += list(KIND_TERMS.values()) + list(CHANGE_TERMS.values())
+        for meaning in definitions:
+            self.assertLessEqual(len(meaning.split()), 14, meaning)
 
     def test_old_conclusions_render_without_new_fields(self):
         self.data["conclusion"] = {"status": "regression", "text": "A fictional explanation."}
@@ -179,8 +203,8 @@ class ConclusionTests(unittest.TestCase):
     def test_terms_define_required_and_reported_checks_when_shown(self):
         output = render(self.required_and_reported(self.one_arm()), "digest")
         learned = section(output, "conclusion")
-        terms = learned[learned.index('<details class="terms">'):]
-        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", terms),
+        terms = terms_row(output)
+        self.assertEqual(term_names(output),
                          ["Test case", "Trial", "Required check", "Reported check", "Fair failure"])
         self.assertIn("<dd>A check that decides pass or fail.</dd>", terms)
         self.assertIn("<dd>A check that is recorded only. It never changes pass or fail.</dd>", terms)
@@ -192,8 +216,8 @@ class ConclusionTests(unittest.TestCase):
                       learned)
         plain = render(self.one_arm(), "digest")
         self.assertNotIn('<p class="finding-note">', plain)
-        self.assertNotIn("Required check", plain)
-        self.assertNotIn("Reported check", plain)
+        self.assertNotIn("Required check", terms_row(plain))
+        self.assertNotIn("Reported check", terms_row(plain))
 
     def test_required_check_count_carries_a_constant_note(self):
         note = ("Counts required checks only, the checks that decide pass or fail. "

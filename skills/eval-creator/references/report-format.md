@@ -59,11 +59,13 @@ One template renders every run. The page has these parts, in order:
    or `<baseline> compared with <candidates> on N test cases.` The author does
    not write it.
 2. Summary: the run line (only for a run that is not complete), "About this
-   eval" (`subject`, then `purpose`), the question, the tiles, the answer with
-   its `Next` line, and the outcome strip. The question shows large, with its
-   label above it. The tiles are up to 4 headline numbers, then the cost tile
-   (described below) and the repair tile when they apply. The strip holds at
-   most 5 tiles; when both extra tiles apply, the last headline number drops.
+   eval" (`subject`, then `purpose`), the question, the tiles, the "How to
+   read this" row, the answer with its `Next` line, and the outcome strip. The
+   question shows large, with its label above it. The tiles are up to 4
+   headline numbers, then the cost tile (described below) and the repair tile
+   when they apply. The summary holds at most 5 tiles; when both extra tiles
+   apply, the last headline number drops. The "How to read this" row defines
+   each word the page uses in a few words.
    The outcome metric's tile is labelled `Passed`, with a value such as `24/28`
    and the sub-label `85.7% of 28 trials`; it says `graded trials` only when
    some planned trials have no grade. A tile whose metric says what it
@@ -72,8 +74,8 @@ One template renders every run. The page has these parts, in order:
    puts it first, with its status in words, and keeps stage, budget and plan
    behind it. Below 700 px the answer and its `Next` line come right after the
    question, before the tiles, so they fit the first screen.
-3. What we learned: the lead text, the labelled rows (Failures, findings,
-   Limits, Next steps) and the closed "Terms used in this report" list.
+3. What we learned: the lead text and the labelled rows (Failures, findings,
+   Limits, Next steps).
 4. Results: quality and cost metrics in separate groups, grader agreement,
    run totals, and the closed "How these results were measured" disclosure
    with the results note and the guardrails.
@@ -282,10 +284,12 @@ A different `text` leads the "What we learned" section, which follows the
 summary. Without `answer`, the summary shows `text`. The viewer never derives
 either. "What we learned" shows labelled rows in a fixed order: Failures (case
 defects first), each finding in the author's order, Limits, and Next steps (only
-with two or more steps; the summary links to it). A closed "Terms used in this
-report" list defines test case and trial, and each of these that the page shows:
-required check, reported check, each failure kind, Regressed and Fixed. The
-section is left out when it would repeat the answer box. Define any other
+with two or more steps; the summary links to it). The section is left out when
+it would repeat the answer box. The summary's "How to read this" row, between
+the tiles and the answer, defines test case and trial, and each of these that
+the page shows: required check, reported check, each failure kind, Regressed
+and Fixed. Each definition has at most 14 words, so the row fits the first
+screen. Define any other
 harness-specific word where it first appears, in `answer`, `text` or a finding.
 
 Write a test case by its exact ID, such as `H14`, in any prose field: `decision`,

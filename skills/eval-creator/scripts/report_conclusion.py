@@ -135,20 +135,21 @@ def rows(data):
 def page_text(data):
     """The author's words that the page shows about metrics and findings, for the check terms."""
     parts = [f'{m["label"]} {m["definition"]}' for m in data["metrics"]]
-    parts += [f'{f["label"]} {f["text"]}' for f in data["conclusion"].get("findings", [])]
+    parts += [f'{f["label"]} {f["text"]}' for f in (data.get("conclusion") or {}).get("findings", [])]
     return " ".join(parts)
 
 
 def terms(data):
-    """Define the harness words once: test case and trial always; each other word only when the page shows it."""
-    kinds = {f["kind"] for f in data["conclusion"].get("failures", [])}
+    """The "How to read this" row in the summary: test case and trial always; each other word only when the page
+    shows it. Each definition stays short, so the row fits the first screen."""
+    kinds = {f["kind"] for f in (data.get("conclusion") or {}).get("failures", [])}
     text = page_text(data)
     shown = {o["shown"] for o in case_outcomes(data).values()}
     entries = list(TERMS) + [(term, meaning) for term, pattern, meaning in CHECK_TERMS if pattern.search(text)]
     entries += [(KIND_LABELS[k], KIND_TERMS[k]) for k in KIND_ORDER if k in kinds]
     entries += [(WORDS[k], meaning) for k, meaning in CHANGE_TERMS.items() if k in shown]
-    body = "".join(f"<dt>{term}</dt><dd>{text}</dd>" for term, text in entries)
-    return f'<details class="terms"><summary>Terms used in this report</summary><dl>{body}</dl></details>'
+    body = "".join(f"<div><dt>{term}</dt><dd>{text}</dd></div>" for term, text in entries)
+    return f'<div class="verdict-terms"><p class="label">How to read this</p><dl class="terms">{body}</dl></div>'
 
 
 def has_conclusion_section(data):
@@ -164,4 +165,4 @@ def conclusion_section(data):
     listing = f'<dl class="conclusion-rows">{"".join(found)}</dl>' if found else ""
     return (f'<section id="conclusion" aria-labelledby="conclusion-title">'
             f'{heading("What we learned", ident="conclusion-title")}'
-            f'{lead(data, data["conclusion"])}{listing}{terms(data)}</section>')
+            f'{lead(data, data["conclusion"])}{listing}</section>')

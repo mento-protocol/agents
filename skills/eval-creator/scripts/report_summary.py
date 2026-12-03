@@ -3,7 +3,7 @@ import re
 
 from report_cases import case_outcomes
 from report_comparison import comparison, scoped_results
-from report_conclusion import answer_box
+from report_conclusion import answer_box, terms
 from report_cost import cost_tile
 from report_format import (check_note, counts_trials, display_label, format_duration, is_binary_rate, metric_summary,
                            per_trial_text, rate_value, row_step, value_html)
@@ -355,11 +355,12 @@ def question_block(data):
 
 def summary_section(data, outcome_strip=""):
     """The verdict strip: run alert (only for a run that is not complete), about, question, headline tiles,
-    terms, answer and next step, outcome strip."""
+    the "How to read this" terms, answer and next step, outcome strip."""
     line = "" if data["run"]["status"] == "complete" else run_line(data)
     return ('<section id="summary" aria-labelledby="summary-title">'
             '<h2 id="summary-title" class="visually-hidden">Summary</h2><div class="verdict">'
-            + line + about_block(data) + question_block(data) + tiles(data) + answer_box(data) + outcome_strip
+            + line + about_block(data) + question_block(data) + tiles(data) + terms(data) + answer_box(data)
+            + outcome_strip
             + '</div></section>')
 
 

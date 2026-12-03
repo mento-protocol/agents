@@ -52,10 +52,10 @@ class ReportDocsTest(unittest.TestCase):
         self.assertEqual(order, sorted(order))
         layout = DOC[DOC.index("## Page layout"):DOC.index("## Required fields")]
         for name in ("What we learned", "Results", "Test cases", "Versions compared", "What ran",
-                     "What will run", "Rules this eval follows", "Terms used in this report",
+                     "What will run", "Rules this eval follows", "How to read this",
                      "How these results were measured"):
             self.assertIn(name, layout)
-        for name in ("What we learned", "Versions compared", "Terms used in this report",
+        for name in ("What we learned", "Versions compared", "How to read this",
                      "How these results were measured"):
             self.assertIn(name, output)
         self.assertRegex(layout, r"(?s)planned run.*directly after the summary")
