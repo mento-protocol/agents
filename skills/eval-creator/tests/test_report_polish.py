@@ -384,6 +384,15 @@ class InfoTipTests(unittest.TestCase):
         printed = CSS[CSS.index("@media print"):]
         self.assertIn("display: none !important", rule(printed, ".info,\n  .tip"))
 
+    def test_phone_spaces_questions_and_never_indents_a_wrapped_failure_part(self):
+        """On a phone a wrapped question keeps at least 16px from the next one. The space in a failure head sits
+        after each part, so a chip that wraps to a new line starts at the left edge."""
+        phone = CSS[CSS.index("@media (max-width: 700px)"):CSS.index("@media (pointer: coarse)")]
+        self.assertIn("gap: var(--space-4)", rule(phone, ".question-list"))
+        self.assertIn("--space-4: 16px;", CSS)
+        self.assertIn("margin-right: var(--space-2)", rule(CSS, ".failure-head > :not(:last-child)"))
+        self.assertNotIn("margin-left", CSS[CSS.index(".failure-head"):CSS.index(".failure-variant {")])
+
 
 if __name__ == "__main__":
     unittest.main()

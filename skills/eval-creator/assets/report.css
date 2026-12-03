@@ -1163,9 +1163,10 @@ pre {
   margin: 0 0 var(--space-1);
 }
 /* The title leads; the ID link, the mark and, on a comparison, the version follow it on the same line and wrap
-   with the text. */
-.failure-head > * + * {
-  margin-left: var(--space-2);
+   with the text. The space sits after each part, not before, so a part that wraps to a new line starts at the
+   left edge. */
+.failure-head > :not(:last-child) {
+  margin-right: var(--space-2);
 }
 .failure-variant {
   font-size: var(--fs-2);
@@ -1896,6 +1897,10 @@ section > .run-facts {
   }
   .verdict > .answer {
     order: -1;
+  }
+  /* A wrapped question takes two lines; the wider gap keeps it apart from the next one. */
+  .question-list {
+    gap: var(--space-4);
   }
   /* The demonstration banner keeps its one-line warning; the detail sentence shows on wider screens. */
   .demo {
