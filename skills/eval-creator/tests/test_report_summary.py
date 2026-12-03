@@ -410,20 +410,43 @@ class ReportSummaryTests(unittest.TestCase):
                 validate(data)
 
     def test_repair_tip_names_each_case_defect_and_its_cause_on_its_own_line(self):
-        """One line per case defect, `ID: cause`, cut at a word near 120 characters; six at most, then a count."""
+        """One line per case defect, `ID: cause`, with the first sentence of the cause; six at most, then a count."""
         data = self.one_arm()
         failure = data["conclusion"]["failures"][0]
-        failure.update(kind="case-defect", cause="The fictional checker " + "word " * 40 + "ends here.")
+        failure.update(kind="case-defect", cause="The fictional checker rejects a correct answer. A correct "
+                                                 "solution fails because the key expects one fixed spelling.")
         tip = tips_in(section(render(data, "digest"), "summary"))["gen-repair"]
-        self.assertEqual(len(tip), 2)
-        self.assertTrue(tip[1].startswith(f'{failure["case_id"]}: The fictional checker word'), tip[1])
-        self.assertTrue(tip[1].endswith("word\u2026"), tip[1])
-        self.assertLessEqual(len(tip[1]), 120)
+        self.assertEqual(tip[1:], [f'{failure["case_id"]}: The fictional checker rejects a correct answer.'])
         from report_summary import repair_lines
         many = {"conclusion": {"failures": [{"case_id": f"f{i}", "kind": "case-defect", "cause": f"Cause {i}."}
                                             for i in range(8)]}, "variants": [{"id": "v"}]}
         self.assertEqual(repair_lines(many, [f"f{i}" for i in range(8)]),
                          tuple(f"f{i}: Cause {i}." for i in range(6)) + ("And 2 more.",))
+
+    def test_repair_tip_cuts_a_long_first_sentence_at_a_word(self):
+        """A first sentence over 140 characters ends at a word with an ellipsis; one at 140 stays whole."""
+        from report_summary import first_sentence
+        long = "The fictional checker " + "word " * 40 + "ends here. Second sentence."
+        cut_text = first_sentence(long)
+        self.assertTrue(cut_text.startswith("The fictional checker word"), cut_text)
+        self.assertTrue(cut_text.endswith("word\u2026"), cut_text)
+        self.assertLessEqual(len(cut_text), 140)
+        exact = "A" * 139 + "."
+        self.assertEqual(first_sentence(exact + " More."), exact)
+        self.assertEqual(first_sentence("No sentence end"), "No sentence end")
+        self.assertEqual(first_sentence("Version 1.2 fails. More."), "Version 1.2 fails.")
+
+    def test_repair_tip_keeps_dataset_order_and_one_line_per_test_case(self):
+        """Failures listed out of dataset order still give dataset order; two versions that report the same test
+        case give one line, with the first version's cause."""
+        from report_summary import repair_lines
+        data = {"variants": [{"id": "base"}, {"id": "cand"}], "conclusion": {"failures": [
+            {"case_id": "c3", "kind": "case-defect", "variant_id": "cand", "cause": "Candidate cause."},
+            {"case_id": "c1", "kind": "case-defect", "variant_id": "cand", "cause": "Late cause."},
+            {"case_id": "c3", "kind": "case-defect", "variant_id": "base", "cause": "Baseline cause."},
+            {"case_id": "c2", "kind": "fair-failure", "variant_id": "base", "cause": "Fair."},
+        ]}}
+        self.assertEqual(repair_lines(data, ["c1", "c3"]), ("c1: Late cause.", "c3: Baseline cause."))
 
     def test_tile_label_carries_the_metric_summary_in_an_info_tooltip(self):
         """The author's summary, else a short first sentence of the definition; a long one draws no icon."""

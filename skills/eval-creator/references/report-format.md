@@ -92,9 +92,11 @@ One template renders every run. The page has these parts, in order:
    small muted line, then a note only when one adds information. A one-arm tile also names the
    trials without a value, such
    as `1 trial without a value · test case scope-leak`. The repair tile's tip
-   says in one sentence why the test cases need repair, then names each case
-   defect on a line of its own as `ID: cause`, cut at a word near 120
-   characters; after six lines one more line counts the rest. The
+   says in one sentence why the test cases need repair, then gives one line per
+   test case with a case defect, in dataset order, as `ID: cause`. The line
+   keeps the first sentence of the cause; a first sentence over 140 characters
+   is cut at a word with an ellipsis. A test case that two versions report
+   still gets one line. After six lines one more line counts the rest. The
    comparison's time and tokens tile carries a constant tip. The info icon is a
    button named "About <label>"; its tip shows on hover and on keyboard
    focus. Escape hides it while focus stays on the button, or, for a tip that

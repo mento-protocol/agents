@@ -21,8 +21,10 @@ MAX_ARM_ID = 3
 REPAIR_LABEL = "Test cases that need repair"
 REPAIR_TIP = ("These test cases are broken, so their failures say nothing about the version. Repair them before "
               "you compare versions.")
-# Each case defect's line in the repair tile's tip: `ID: cause`, cut at a word near this many characters.
-REPAIR_LINE_LIMIT = 120
+# Each line of the repair tile's tip keeps the first sentence of a cause; a longer first sentence is cut at a
+# word near this many characters.
+REPAIR_SENTENCE_LIMIT = 140
+SENTENCE_END = re.compile(r"(?<=[.!?])\s")
 # The outcome metric's tile and the run title use this word: a trial passes or fails, whatever the author's label.
 PASSED = "Passed"
 ALERTS = {
@@ -308,16 +310,28 @@ def repair_tile(data):
 
 
 def repair_lines(data, ids):
-    """One plain line per case defect for the repair tile's tip, `ID: cause`, in dataset order; the same cap as
-    the tile's links, with the rest counted on a last line."""
+    """One plain line per test case with a case defect for the repair tile's tip, `ID: cause`, in dataset order
+    (`ids`). A test case that several versions report keeps the cause of the first version in the page's order.
+    Each line keeps the cause's first sentence. The same cap as the tile's links applies, with the rest counted on
+    a last line."""
+    rank = {v["id"]: index for index, v in enumerate(data["variants"])}
     sole = data["variants"][0]["id"]
+    causes = {}
     found = [f for f in data["conclusion"]["failures"] if f["kind"] == "case-defect"]
-    order = {ident: index for index, ident in enumerate(ids)}
-    found.sort(key=lambda f: (order[f["case_id"]], f.get("variant_id", sole)))
-    lines = [cut(f'{f["case_id"]}: {f["cause"]}', REPAIR_LINE_LIMIT) for f in found]
+    for failure in sorted(found, key=lambda f: rank.get(f.get("variant_id", sole), len(rank))):
+        causes.setdefault(failure["case_id"], failure["cause"])
+    lines = [f"{ident}: {first_sentence(causes[ident])}" for ident in ids if ident in causes]
     if len(lines) > MAX_LINKED_IDS:
         lines = lines[:MAX_LINKED_IDS] + [f"And {len(lines) - MAX_LINKED_IDS} more."]
     return tuple(lines)
+
+
+
+def first_sentence(text):
+    """The first sentence of `text`; one over REPAIR_SENTENCE_LIMIT characters is cut at a word, with an
+    ellipsis."""
+    sentence = SENTENCE_END.split(text.strip(), maxsplit=1)[0]
+    return cut(sentence, REPAIR_SENTENCE_LIMIT)
 
 
 TIME_AND_TOKEN_UNITS = {"tokens", "token", "seconds", "second", "sec", "s"}
