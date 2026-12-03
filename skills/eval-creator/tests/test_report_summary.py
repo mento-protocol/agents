@@ -596,7 +596,8 @@ class ReportSummaryTests(unittest.TestCase):
                      ("summary", "conclusion", "scores", "dataset", "setup", "evidence")]
             self.assertEqual(order, sorted(order))
             self.assertNotIn("Rules this eval follows", section(output, "setup"))
-            self.assertIn("Rules this eval follows", section(output, "scores"))
+            # A comparison keeps the rules in its methods disclosure; a one-arm page leaves them to the JSON.
+            self.assertEqual("Rules this eval follows" in section(output, "scores"), len(data["variants"]) > 1)
             nav = output[output.index('<nav aria-label="Report sections">'):]
             nav = nav[:nav.index("</nav>")]
             self.assertLess(nav.index('href="#dataset"'), nav.index('href="#setup"'))

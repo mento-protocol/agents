@@ -665,6 +665,22 @@ footer {
   box-shadow: -1px -1px 0 var(--line);
   min-width: 0;
 }
+/* The grid clips its hairlines to its rounded edge. A stat's tip takes its place from the page, not from the
+   icon, so the clip never cuts it; it opens under the label, as wide as the label, so it never runs past the
+   screen edge. The container sits on the label: on the stat it would break the subgrid that aligns the values. */
+.stat dt {
+  container-type: inline-size;
+}
+.stat .has-info {
+  position: static;
+  display: inline;
+}
+.stat .tip {
+  top: auto;
+  left: auto;
+  width: 100cqi;
+  max-width: none;
+}
 .stat dt {
   font-size: var(--fs-2);
   font-weight: 650;
@@ -820,12 +836,12 @@ footer {
   font-size: var(--fs-2);
   color: var(--muted);
 }
-.totals-grid ~ .note,
-.totals-missing ~ .note {
-  margin-top: var(--space-3);
-}
-.results-group > .note {
+/* The author's results note ends a one-arm Results section as quiet text. */
+.results-note {
   max-width: var(--measure);
+  margin: var(--space-5) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-2);
 }
 
 /* Verdict strip: about, question, headline tiles, terms, answer, outcome strip. */

@@ -292,14 +292,24 @@ def repair_tile(data):
 TIME_AND_TOKEN_UNITS = {"tokens", "token", "seconds", "second", "sec", "s"}
 
 
-def tiles(data):
-    """Headline metric tiles, then a cost tile on a comparison without a time or token headline, then repairs."""
-    metrics = headline_metrics(data)
-    shown = [(m, metric_tile(data, m)) for m in metrics]
+def tile_plan(data):
+    """The headline metrics that draw a tile, and the extra tiles after them: a cost tile on a comparison without
+    a time or token headline, then the repair tile."""
+    shown = [(m, metric_tile(data, m)) for m in headline_metrics(data)]
     # A time or token headline without a value draws no tile, so it does not stand in for the cost tile.
     has_cost = any(t and unit_of(m) in TIME_AND_TOKEN_UNITS for m, t in shown)
     extra = [t for t in ("" if is_one_arm(data) or has_cost else cost_tile(data), repair_tile(data)) if t]
-    kept = [m for m, t in shown if t][:MAX_TILES - len(extra)]
+    return [m for m, t in shown if t][:MAX_TILES - len(extra)], extra
+
+
+def tile_metrics(data):
+    """The metrics the summary shows as tiles, so a one-arm Results section does not repeat them."""
+    return tile_plan(data)[0]
+
+
+def tiles(data):
+    """Headline metric tiles, then a cost tile on a comparison without a time or token headline, then repairs."""
+    kept, extra = tile_plan(data)
     # Built again with `last` so the right-most metric tile, when no extra tile follows, opens its tip leftward.
     found = [metric_tile(data, m, last=not extra and i == len(kept) - 1) for i, m in enumerate(kept)] + extra
     return f'<dl class="verdict-tiles">{"".join(found)}</dl>' if found else ""

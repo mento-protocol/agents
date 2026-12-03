@@ -239,6 +239,11 @@ class ReportUnknownsTests(unittest.TestCase):
                     output = render(data, "digest")
                     self.assertNotIn("50 trials", output)
                     self.assertNotIn("50 graded trials", output)
+                    if arms == 1:
+                        # A one-arm page shows a tile's metric only in the tile; move it to Results to see it.
+                        data["headline_metric_ids"] = ["correct"]
+                        output = render(data, "digest")
+                        self.assertNotIn("50 trials", output)
                     self.assertIn("40 / 50", output)
 
     def test_large_negative_values_use_a_power_of_ten_like_positive_ones(self):

@@ -231,7 +231,7 @@ class ConclusionTests(unittest.TestCase):
         self.assertIn("<dd>A check that decides pass or fail.</dd>", terms)
         self.assertIn("<dd>A check that is recorded only. It never changes pass or fail.</dd>", terms)
         # The author's labels stay as supplied.
-        self.assertIn("<dt>Failed required checks</dt>", output)
+        self.assertIn("<dt>Failed required checks<", output)
         self.assertIn("<dt>Reported checks</dt>", learned)
         self.assertIn('<dd><p>Fictional: 3 reported checks ran and 1 failed.</p><p class="finding-note">'
                       'Reported checks only: they are not part of the required-check count or the grade.</p></dd>',
@@ -249,13 +249,16 @@ class ConclusionTests(unittest.TestCase):
         validate(data)
         output = render(data, "digest")
         self.assertIn(f'<dd class="tile-note">{note}</dd>', section(output, "summary"))
-        # The stat keeps a short flag, so the Quality row stays even; the full note sits in the definitions.
-        stat = section(output, "scores").split('data-metric="unsupported"', 1)[1].split("</div>", 1)[0]
-        self.assertIn("required checks only", stat)
-        self.assertNotIn(note, stat)
+        self.assertNotIn(note, section(output, "scores"))
+        # As a stat, it keeps a short flag under the value, so the row stays even; the full note is in its tooltip.
+        data["headline_metric_ids"] = ["correct"]
+        output = render(data, "digest")
+        stat = section(output, "scores").split('data-metric="unsupported"', 1)[1].split("</dd></div>", 1)[0]
+        meta = stat[stat.index('<dd class="stat-meta">'):]
+        self.assertIn("required checks only", meta)
+        self.assertNotIn(note, meta)
+        self.assertIn(f"Lower is better. {note}", stat[stat.index('role="tooltip"'):])
         self.assertNotIn("stat-note", output)
-        definitions = section(output, "scores").split('id="quality"', 1)[1].split("</details>", 1)[0]
-        self.assertIn(f'<dd class="metric-note check-note">{note}</dd>', definitions)
         self.assertEqual(section(output, "scores").count(note), 1)
         multi = self.required_and_reported(copy.deepcopy(self.data))
         multi_output = render(multi, "digest")

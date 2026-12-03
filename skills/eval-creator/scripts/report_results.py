@@ -1,28 +1,43 @@
-"""The Results section: quality and cost groups, grader agreement, run totals and the methods disclosure.
+"""The Results section: quality and cost groups, grader agreement, run totals and, on a comparison, the methods
+disclosure.
 
-A one-arm run shows each group as a stat grid; a multi-arm run shows a comparison table. One template, one switch.
+A one-arm run shows each group as a stat grid, with what each number measures in an info tooltip, and leaves out the
+metrics that the summary tiles already show. A multi-arm run shows a comparison table. One template, one switch.
 """
 from report_comparison import comparison
 from report_cost import cost_issue, delta_html, is_directed
-from report_format import (DIRECTION_WORDS, check_note, coverage_text, display_label, metric_group, partial_text,
-                           per_trial_text, rate_value, row_step, scope_text, unit_label, value_html)
-from report_html import arm_label, display, esc, heading, is_one_arm, list_html, ordered_variants
+from report_format import (DIRECTION_WORDS, check_note, counts_trials, coverage_text, display_label, is_binary_rate,
+                           metric_group, metric_summary, partial_text, per_trial_text, rate_value, row_step,
+                           scope_text, unit_label, value_html)
+from report_html import arm_label, display, esc, heading, info, is_one_arm, list_html, ordered_variants, prose
+from report_summary import tile_metrics, trials_text
 
-GROUPS = (("quality", "Quality"), ("cost", "Cost"))
+GROUPS = (("quality", "Quality of the solutions"), ("cost", "Cost per trial"))
+# A cost group that holds any metric other than a per-trial mean is not "per trial".
+COST_TITLE = "Cost"
+TOTALS_TITLE = "Totals for the whole run"
+DIRECTION_SENTENCES = {"higher": "Higher is better.", "lower": "Lower is better."}
 BEST_POSSIBLE_NOTE = ("Best possible is the ideal result for the full planned dataset and repetitions. "
                       "It comes from the grading criteria, not from the measured scores.")
 COMPARISON_NOTE = ("Colours repeat each cell's label. They show measured differences from the baseline in each "
                    "metric's direction. They do not show statistical significance or an overall winner. Partial or "
                    "differently scoped results stay neutral. Unknown means no value was supplied.")
-TOTALS_NOTE = ("Input includes cached input. Summed trial time adds up each trial's own time. The run line shows "
-               "wall-clock time from the start to the end of the whole run. That time also counts setup, grading "
-               "and waits, and parallel trials shorten it. So the two times differ.")
+TOTALS_NOTE = ("Input includes cached input. Summed trial time adds up each trial's own time; when trials run in "
+               "parallel, it is more than the elapsed time of the run.")
 DELTA_NOTE = ("Each candidate cell names its difference from the baseline. More time or more tokens in the "
               "evaluated workflow counts as worse. Cached input and eval setup stay neutral. A version that did "
               "not complete the same trials as the baseline shows no difference.")
 RESOURCES = (("seconds", "Summed trial time"), ("input_tokens", "Input tokens"),
              ("cached_input_tokens", "Cached input (part of input)"), ("output_tokens", "Output tokens"))
-SCOPES = (("usage", "Evaluated workflow"), ("overhead", "Eval setup and grading"))
+SCOPES = (("usage", "Evaluated workflow"), ("overhead", "Setup and grading overhead"))
+# What each run total is, in the info tooltip of its stat; the same words for every run.
+TOTAL_TIPS = {
+    "seconds": ("Each trial's own time added together. When trials run in parallel, this is more than the "
+                "elapsed time of the run."),
+    "input_tokens": "Tokens sent to the model, added over every trial. Cached input is part of this number.",
+    "cached_input_tokens": "The part of the input tokens read from the cache. Input tokens already count it.",
+    "output_tokens": "Tokens the model wrote, added over every trial.",
+}
 
 
 def role(name, on=True):
@@ -51,27 +66,49 @@ def best_html(metric, tag, step=0):
 REQUIRED_SHORT = "required checks only"
 
 
+def stat_coverage(variant, metric, row):
+    """How many trials a one-arm value covers. `graded` shows only when some planned trials have no grade, as in
+    the summary tiles; a value whose denominator the runner defines keeps its own words."""
+    if not counts_trials(metric) or row.get("denominator") is None:
+        return coverage_text(metric, row)
+    trials = trials_text(variant, metric, row)
+    if is_binary_rate(metric) and row.get("numerator") is not None:
+        return f'{display(row["numerator"])} of {trials}'
+    return f"Sum over {trials}" if metric.get("unit") == "count" else trials
+
+
 def stat_parts(data, metric):
-    """The small words under a stat value: per trial, coverage, scope, target, and the required-check flag."""
-    row = summary_row(data["variants"][0], metric)
-    target = (f'best {best_html(metric, "span")}' if metric.get("best_possible") is not None
-              else DIRECTION_WORDS[metric["direction"]])
+    """The small words under a stat value: per trial, coverage, scope, and the required-check flag."""
+    variant = data["variants"][0]
+    row = summary_row(variant, metric)
     flag = REQUIRED_SHORT if check_note(metric) else ""
-    return [part for part in (per_trial_text(metric), coverage_text(metric, row), scope_text(data, metric),
-                              target, flag) if part]
+    return [part for part in (per_trial_text(metric), stat_coverage(variant, metric, row),
+                              scope_text(data, metric), flag) if part]
+
+
+def stat_tip(metric, row):
+    """What the number measures, the direction in words, the constant note of a required-check count, and the
+    author's note on this value."""
+    parts = (metric_summary(metric), DIRECTION_SENTENCES.get(metric["direction"], ""), check_note(metric),
+             row.get("note") or "")
+    return " ".join(part for part in parts if part)
+
+
+def stat_label(label, tip, ident):
+    """A stat's label with its info icon; no icon when there is nothing to say."""
+    return f'<dt>{esc(label)}{info(tip, ident) if tip else ""}</dt>'
 
 
 def stat(data, metric, lifted=()):
-    """One cell of the stat grid: label, rounded value, then the small words the other stats do not share.
-
-    The full required-check note sits in What these numbers mean, so a long note does not stretch the row.
-    """
+    """One cell of the stat grid: label with its info icon, rounded value, then the small words the other stats
+    do not share."""
     variant = data["variants"][0]
     row = summary_row(variant, metric)
     meta = " · ".join(part for part in stat_parts(data, metric) if part not in lifted)
     partial = partial_text(variant, metric, row)
     meta += (f"<br>{partial}" if meta else partial) if partial else ""
-    return (f'<div class="stat" data-metric="{esc(metric["id"])}"><dt>{esc(display_label(metric))}</dt>'
+    return (f'<div class="stat" data-metric="{esc(metric["id"])}">'
+            f'{stat_label(display_label(metric), stat_tip(metric, row), "stat-" + metric["id"])}'
             f'<dd class="stat-value">{value_html(metric["unit"], rate_value(metric, row))}</dd>'
             f'<dd class="stat-meta">{meta}</dd></div>')
 
@@ -88,12 +125,11 @@ def stat_grid(data, metrics):
 def shared_notes(data, metric):
     """The coverage and the note that every version shares, else None for each.
 
-    A comparison row shows them here, once, and keeps only a coverage or a note that differs in its cells.
-    A one-arm stat shows its own coverage, so only its note comes here.
+    A comparison row shows them in its definition, once, and keeps only a coverage or a note that differs in
+    its cells.
     """
     rows = [summary_row(v, metric) for v in ordered_variants(data)]
-    coverage = None if is_one_arm(data) else shared([coverage_text(metric, r) for r in rows])
-    return coverage, shared([r.get("note") for r in rows])
+    return shared([coverage_text(metric, r) for r in rows]), shared([r.get("note") for r in rows])
 
 
 def definition(data, metric):
@@ -105,17 +141,13 @@ def definition(data, metric):
         parts.append(f"applies to {scope}")
     coverage, note = shared_notes(data, metric)
     coverage_html = f'<dd class="metric-note">Each version: {coverage}</dd>' if coverage is not None else ""
-    if is_one_arm(data) and check_note(metric):
-        # A comparison row names the note in its header; a one-arm stat keeps only "required checks only".
-        coverage_html += f'<dd class="metric-note check-note">{check_note(metric)}</dd>'
-
     note_html = f'<dd class="metric-note">{esc(note)}</dd>' if note is not None else ""
     return (f'<div><dt>{esc(display_label(metric))}</dt><dd>{esc(metric["definition"])}</dd>'
             f'<dd class="metric-note">{" · ".join(parts)}</dd>{coverage_html}{note_html}</div>')
 
 
-def definitions(data, metrics, best_column=False):
-    """Definitions, units, targets, scope and shared coverage, one step down from the numbers."""
+def definitions(data, metrics, best_column):
+    """A comparison's definitions, units, targets, scope and shared coverage, one step down from the numbers."""
     lead = f"<p>{BEST_POSSIBLE_NOTE}</p>" if best_column else ""
     entries = "".join(definition(data, m) for m in metrics)
     return (f'<details class="metric-definitions"><summary>What these numbers mean</summary>'
@@ -173,17 +205,24 @@ def comparison_table(data, metrics, title):
     classes = ("comparison-table metrics stack-table" + (" has-best" if best_column else "")
                + (" pair" if len(variants) == 2 else ""))
     return (f'<div class="table-wrap"><table class="{classes}" role="table" style="--variant-count:{len(variants)}">'
-            f'<caption>{title} metrics for each version</caption>'
+            f'<caption>{title} for each version</caption>'
             f'<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Metric</th>{best_head}{heads}'
             f'</tr></thead><tbody role="rowgroup">{rows}</tbody></table></div>{definitions(data, metrics, best_column)}')
+
+
+def group_title(metrics, ident, title):
+    """`Cost per trial` only when every cost metric is a per-trial mean; else `Cost`."""
+    if ident == "cost" and not all(per_trial_text(m) for m in metrics):
+        return COST_TITLE
+    return title
 
 
 def group_block(data, metrics, ident, title):
     if not metrics:
         return ""
+    title = group_title(metrics, ident, title)
     if is_one_arm(data):
-        return (f'<div class="results-group" id="{ident}"><h3>{title}</h3>'
-                f'{stat_grid(data, metrics)}{definitions(data, metrics)}</div>')
+        return f'<div class="results-group" id="{ident}"><h3>{title}</h3>{stat_grid(data, metrics)}</div>'
     return (f'<div class="results-group" id="{ident}"><div class="group-heading"><h3>{title}</h3>'
             '<p class="hint">Each cell names its difference from the baseline.</p></div>'
             f'{comparison_table(data, metrics, title)}</div>')
@@ -230,26 +269,37 @@ def total_cell(label, value, key, step, stack, delta=""):
             f'{value_html(unit, value, "span", step)}{delta}</td>')
 
 
-def scope_totals(data, scope, label):
-    """One version's totals for one scope as a stat row, or one line when the scope has no values."""
-    values = data["variants"][0].get(scope) or {}
-    if all(values.get(key) is None for key, _ in RESOURCES):
+def has_values(variant, scope):
+    values = variant.get(scope) or {}
+    return any(values.get(key) is not None for key, _ in RESOURCES)
+
+
+def scope_totals(data, scope, label, captioned):
+    """One version's totals for one scope as a stat row, or one line when the scope has no values. Each total
+    carries a constant info tooltip that says what it adds up."""
+    variant = data["variants"][0]
+    if not has_values(variant, scope):
         return f'<p class="totals-missing" data-scope="{scope}">{label}: not recorded.</p>'
+    values = variant[scope]
     stats = "".join(
-        f'<div class="stat" data-scope="{scope}" data-resource="{key}"><dt>{name}</dt>'
+        f'<div class="stat" data-scope="{scope}" data-resource="{key}">'
+        f'{stat_label(name, TOTAL_TIPS[key], f"total-{scope}-{key}")}'
         f'<dd class="stat-value">{value_html("seconds" if key == "seconds" else "tokens", values.get(key))}</dd></div>'
         for key, name in RESOURCES)
-    return f'<p class="stat-caption">{label}, over all trials</p><dl class="stat-grid totals-grid">{stats}</dl>'
+    caption = f'<p class="stat-caption">{label}</p>' if captioned else ""
+    return f'{caption}<dl class="stat-grid totals-grid">{stats}</dl>'
 
 
 def one_arm_totals(data):
-    """A one-arm run: the four totals as a stat row, no table and no version column.
+    """A one-arm run: the four totals as a stat row, with no table, no version column and no note under it.
 
-    A scope with no values is one line, such as `Eval setup and grading: not recorded.`
+    A scope with no values is one line, such as `Setup and grading overhead: not recorded.` A scope row has a
+    caption only when both scopes have values; otherwise the group heading names the only row.
     """
-    scopes = "".join(scope_totals(data, scope, label) for scope, label in SCOPES)
-    return (f'<div class="results-group" id="usage"><h3>Run totals</h3>{scopes}'
-            f'<p class="note">{TOTALS_NOTE}</p></div>')
+    variant = data["variants"][0]
+    captioned = all(has_values(variant, scope) for scope, _ in SCOPES)
+    scopes = "".join(scope_totals(data, scope, label, captioned) for scope, label in SCOPES)
+    return f'<div class="results-group" id="usage"><h3>{TOTALS_TITLE}</h3>{scopes}</div>'
 
 
 def run_totals(data):
@@ -284,7 +334,7 @@ def run_totals(data):
     classes = ("totals-table stack-table" + (" pair" if len(variants) == 2 else "")) if stack else "totals-table"
     group = role("rowgroup", stack)
     note = TOTALS_NOTE + (" " + DELTA_NOTE if stack else "")
-    return (f'<div class="results-group" id="usage"><h3>Run totals</h3><div class="totals-body">'
+    return (f'<div class="results-group" id="usage"><h3>{TOTALS_TITLE}</h3><div class="totals-body">'
             f'<div class="table-wrap"><table class="{classes}"{role("table", stack)} style="--variant-count:{len(variants)}">'
             f'<caption>Totals over all trials</caption><thead{group}><tr{row}>'
             f'{column_heads(["Resource"] + [arm_label(data, v) for v in variants], stack)}</tr></thead>'
@@ -292,22 +342,38 @@ def run_totals(data):
 
 
 def methods(data):
-    """How the numbers were counted: the author's note, the comparison caveat and the eval's rules, once each.
+    """How the numbers were counted, on a comparison: the author's note, the comparison caveat and the eval's
+    rules, once each. A one-arm page has no such disclosure: its stats carry their own tooltips, and the
+    author's note ends its Results section.
 
     A planned run shows the rules openly in the setup section, so they are left out here.
     """
+    if is_one_arm(data):
+        return ""
     rules = [] if data["run"]["status"] == "planned" else data.get("guardrails") or []
     count = f' · {len(rules)} rule{"" if len(rules) == 1 else "s"}' if rules else ""
-    note = f'<p>{esc(data["results_note"])}</p>' if "results_note" in data else ""
-    caveat = "" if is_one_arm(data) else f"<p>{COMPARISON_NOTE}</p>"
+    note = f'<p>{prose(data, data["results_note"])}</p>' if "results_note" in data else ""
+    caveat = f"<p>{COMPARISON_NOTE}</p>"
     listed = f'<h4>Rules this eval follows</h4>{list_html(rules, "guardrails")}' if rules else ""
     return (f'<details class="methods" id="methods"><summary>How these results were measured{count}</summary>'
             f'<div class="methods-body">{note}{caveat}<p>Parallel trial times cannot be added to get elapsed time.</p>'
             f'{listed}</div></details>')
 
 
+def results_note(data):
+    """The author's results note, as a quiet paragraph at the end of a one-arm page's Results; a comparison
+    keeps it in the methods disclosure."""
+    if not is_one_arm(data) or "results_note" not in data:
+        return ""
+    return f'<p class="results-note">{prose(data, data["results_note"])}</p>'
+
+
 def results_section(data):
-    groups = {ident: [m for m in data["metrics"] if metric_group(m) == ident] for ident, _ in GROUPS}
+    # A one-arm page does not repeat a number that a summary tile already shows. A comparison table needs every
+    # metric, so it keeps them all.
+    shown = tile_metrics(data) if is_one_arm(data) else []
+    groups = {ident: [m for m in data["metrics"] if metric_group(m) == ident and m not in shown]
+              for ident, _ in GROUPS}
     quality, cost = (group_block(data, groups[ident], ident, title) for ident, title in GROUPS)
-    return (f'<section id="scores">{heading("Results")}{quality}{grader_validation(data)}{cost}'
-            f'{run_totals(data)}{methods(data)}</section>')
+    return (f'<section id="scores">{heading("Results")}{quality}{grader_validation(data)}'
+            f'{cost}{run_totals(data)}{results_note(data)}{methods(data)}</section>')

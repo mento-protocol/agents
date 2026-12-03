@@ -48,9 +48,56 @@ class ReportResultsTests(unittest.TestCase):
         self.assertIn('<dl class="stat-grid">', scores)
         self.assertNotIn("comparison-table", scores)
         self.assertNotIn(">Best possible</th>", scores)
-        self.assertIn("3 of 4 graded trials · best <span class=\"numeric\">100%</span>", scores)
-        self.assertIn("Sum over 4 graded trials · best <span class=\"numeric\">2</span>", scores)
+        self.assertIn('<dd class="stat-meta">3 of 4 trials</dd>', scores)
+        self.assertIn('<dd class="stat-meta">Sum over 4 trials</dd>', scores)
         self.assertNotIn("Each cell names its difference", scores)
+        # No target text: the reader meets the direction in the tooltip, not "best 100%".
+        self.assertNotRegex(scores, r"(?i)\bbest\b")
+        self.assertNotIn("What these numbers mean", scores)
+        self.assertNotIn("metric-definitions", scores)
+        self.assertIn('id="tip-stat-correct">Test cases where the review reaches the expected conclusion. '
+                      'Higher is better. ', scores)
+
+    def test_one_arm_results_leave_out_the_headline_tiles(self):
+        """The demo's tiles show missed and unsupported, so Results lists only the other two metrics."""
+        output = render(self.one_arm(), "digest")
+        scores = section(output, "scores")
+        self.assertEqual(re.findall(r'data-metric="([^"]+)"', scores), ["correct", "found"])
+        for ident in ("missed", "unsupported"):
+            self.assertIn(f'id="tip-tile-{ident}"', section(output, "summary"))
+        # A comparison table needs every metric, so it keeps the headline metrics too.
+        rows = re.findall(r'<tr role="row"><th scope="row" role="rowheader"><strong>([^<]+)', section(
+            render(self.data, "digest"), "scores"))
+        self.assertEqual(rows, [m["label"] for m in self.data["metrics"]])
+
+    def test_group_titles_say_what_the_group_counts(self):
+        data = self.add_tokens_metric(self.one_arm())
+        scores = section(render(data, "digest"), "scores")
+        self.assertIn('<div class="results-group" id="quality"><h3>Quality of the solutions</h3>', scores)
+        self.assertIn('<div class="results-group" id="cost"><h3>Cost per trial</h3>', scores)
+        self.assertIn('<div class="results-group" id="usage"><h3>Totals for the whole run</h3>', scores)
+        # A cost metric that is not a per-trial mean makes the group plain "Cost".
+        data["metrics"][-1]["aggregation"] = "sum"
+        self.assertIn('<div class="results-group" id="cost"><h3>Cost</h3>',
+                      section(render(data, "digest"), "scores"))
+
+    def test_stat_tip_says_what_is_measured_and_the_direction(self):
+        data = self.one_arm()
+        found = next(m for m in data["metrics"] if m["id"] == "found")
+        found["summary"] = "Known defects the review reported, over all trials."
+        scores = section(render(data, "digest"), "scores")
+        self.assertIn('<dt>Known defects found<span class="has-info"><span class="info" tabindex="0" '
+                      'aria-describedby="tip-stat-found">', scores)
+        self.assertIn('id="tip-stat-found">Known defects the review reported, over all trials. '
+                      'Higher is better. Known defects found among', scores)
+        # A context-only metric with no short summary and no note says nothing, so it has no icon.
+        found.update(direction="context", definition="x" * 200)
+        found.pop("summary")
+        next(r for r in data["variants"][0]["summary"] if r["metric_id"] == "found").pop("note")
+        data["metrics"][0]["comparison_eligible"] = False
+        scores = section(render(data, "digest"), "scores")
+        self.assertIn("<dt>Known defects found</dt>", scores)
+        self.assertNotIn("tip-stat-found", scores)
 
     def test_time_label_drops_unit_and_mean_stat_says_per_trial(self):
         """A seconds value reads as time words, so the label loses '(seconds)'; a mean says it is per trial."""
@@ -64,18 +111,23 @@ class ReportResultsTests(unittest.TestCase):
         output = render(data, "digest")
         self.assertNotIn("(seconds)", output)
         self.assertIn("<dt>Time to answer<span class=\"has-info\">", section(output, "summary"))
-        stat = block(section(output, "scores"), 'data-metric="answer_seconds"', "</div>")
-        self.assertIn("<dt>Time to answer</dt>", stat)
-        self.assertIn("3 min 7 s", stat)
-        tokens = block(section(output, "scores"), 'data-metric="tokens"', "</div>")
-        # Both cost stats share these words, so they show once above the grid and not under each value.
-        cost = block(section(output, "scores"), 'id="cost"', "</dl>")
-        self.assertIn('<p class="stat-caption">Each value: mean per trial · 4 trials · lower is better</p>', cost)
-        self.assertEqual(cost.count("mean per trial"), 1)
-        self.assertIn('<dd class="stat-meta"></dd>', tokens)
-        self.assertIn("1.73M", tokens)
+        self.assertIn("3 min 7 s", section(output, "summary"))
         self.assertIn("1.73M", block(section(output, "summary"), "<dt>Tokens per trial", "</div>"))
-        counted = block(section(output, "scores"), 'data-metric="correct"', "</div>")
+        # The tiles show the three headline metrics, so Results does not repeat them.
+        self.assertNotIn('data-metric="answer_seconds"', section(output, "scores"))
+        data["headline_metric_ids"] = ["correct"]
+        scores = section(render(data, "digest"), "scores")
+        stat = block(scores, 'data-metric="answer_seconds"', "</dd>")
+        self.assertIn("<dt>Time to answer<span class=\"has-info\">", stat)
+        self.assertIn("3 min 7 s", block(scores, 'data-metric="answer_seconds"', '<dd class="stat-meta">'))
+        tokens = block(scores, 'data-metric="tokens"', '<dd class="stat-meta">')
+        # Both cost stats share these words, so they show once above the grid and not under each value.
+        cost = block(scores, 'id="cost"', "</dl>")
+        self.assertIn('<p class="stat-caption">Each value: mean per trial · 4 trials</p>', cost)
+        self.assertEqual(cost.count("mean per trial"), 1)
+        self.assertEqual(cost.count('<dd class="stat-meta"></dd>'), 2)
+        self.assertIn("1.73M", tokens)
+        counted = block(scores, 'data-metric="found"', "</dd></div>")
         self.assertNotIn("mean per trial", counted)
 
     def test_multi_arm_keeps_comparison_and_best_possible_column(self):
@@ -96,12 +148,12 @@ class ReportResultsTests(unittest.TestCase):
     def test_metric_group_default_and_override(self):
         data = self.add_tokens_metric(self.one_arm())
         scores = section(render(data, "digest"), "scores")
-        self.assertIn('data-metric="tokens"', block(scores, 'id="cost"', "</details>"))
-        self.assertNotIn('data-metric="tokens"', block(scores, 'id="quality"', "</details>"))
+        self.assertIn('data-metric="tokens"', block(scores, 'id="cost"', '<div class="results-group" id="usage"'))
+        self.assertNotIn('data-metric="tokens"', block(scores, 'id="quality"', '<div class="results-group" id="cost"'))
         data["metrics"][-1]["group"] = "quality"
         scores = section(render(data, "digest"), "scores")
         self.assertNotIn('id="cost"', scores)
-        self.assertIn('data-metric="tokens"', block(scores, 'id="quality"', "</details>"))
+        self.assertIn('data-metric="tokens"', block(scores, 'id="quality"', '<div class="results-group" id="usage"'))
         self.assertEqual(metric_group({"unit": " USD "}), "cost")
         self.assertEqual(metric_group({"unit": "percent"}), "quality")
         for bad in ("speed", None, 1, ""):
@@ -207,7 +259,10 @@ class ReportResultsTests(unittest.TestCase):
                 self.assertEqual(shown[1:], ["98.86%", "98.9%"] if pair[1] == 98.9 else ["98.9%", "99.4%"])
 
     def test_definitions_live_in_disclosure_once(self):
-        for data in (self.data, self.one_arm()):
+        """A comparison keeps each definition once, in its disclosure; a one-arm page has no disclosure, since
+        each stat's tooltip says what it measures."""
+        self.assertNotIn("metric-definitions", section(render(self.one_arm(), "digest"), "scores"))
+        for data in (self.data,):
             # A headline tile's info tooltip may quote the definition's first sentence; that is not a repeat.
             output = re.sub(r'<span class="tip[^"]*" role="tooltip"[^>]*>.*?</span>', "", render(data, "digest"))
             for metric in data["metrics"]:
@@ -220,13 +275,12 @@ class ReportResultsTests(unittest.TestCase):
                 for metric in data["metrics"]:
                     self.assertNotIn(metric["definition"], cell)
 
-    def test_one_arm_summary_notes_move_into_definitions(self):
+    def test_one_arm_summary_note_ends_its_stat_tip(self):
         output = render(self.one_arm(), "digest")
         note = self.data["variants"][0]["summary"][0]["note"]
         self.assertEqual(output.count(note), 1)
-        self.assertIn(f'<dd class="metric-note">{note}</dd>', block(output, '<details class="metric-definitions">',
-                                                                      "</details>"))
-        self.assertIn("Percent · higher is better · best possible", output)
+        self.assertIn(f'id="tip-stat-correct">Test cases where the review reaches the expected conclusion. '
+                      f'Higher is better. {note}</span>', section(output, "scores"))
 
     def test_methods_disclosure_counts_rules_and_omits_an_empty_list(self):
         output = render(self.data, "digest")
@@ -234,7 +288,14 @@ class ReportResultsTests(unittest.TestCase):
         self.assertIn("How these results were measured · 3 rules</summary>", methods)
         self.assertIn("Colours repeat each cell's label.", methods)
         self.assertIn("Parallel trial times cannot be added to get elapsed time.", methods)
-        self.assertNotIn("Colours repeat", block(render(self.one_arm(), "digest"), 'id="methods"', "</details>"))
+        # A one-arm page has no methods disclosure; its results note ends the Results section instead.
+        one_arm = self.one_arm()
+        one_arm["results_note"] = "A fictional counting rule for scope-leak."
+        scores = section(render(one_arm, "digest"), "scores")
+        self.assertNotIn('id="methods"', scores)
+        self.assertNotIn("How these results were measured", scores)
+        self.assertTrue(scores.endswith('<p class="results-note">A fictional counting rule for '
+                                        '<a class="case-ref" href="#case-scope-leak">scope-leak</a>.</p>'))
         self.data["guardrails"] = self.data["guardrails"][:1]
         self.assertIn("measured · 1 rule</summary>", render(self.data, "digest"))
 
@@ -244,7 +305,8 @@ class ReportResultsTests(unittest.TestCase):
         row["scores"]["unsupported"] = None
         next(r for r in data["variants"][0]["summary"] if r["metric_id"] == "unsupported")["denominator"] = 3
         validate(data)
-        stat = block(render(data, "digest"), 'data-metric="unsupported"', "</div>")
+        data["headline_metric_ids"] = ["correct"]
+        stat = block(render(data, "digest"), 'data-metric="unsupported"', '</dd></div>')
         self.assertIn("Sum over 3 graded trials", stat)
         self.assertIn('<span class="partial">1 trial without a value · test case '
                       '<a href="#case-missing-check">missing-check</a></span>', stat)
@@ -255,8 +317,8 @@ class ReportResultsTests(unittest.TestCase):
         self.assertIn('<th scope="row" role="rowheader">Summed trial time</th>', totals)
         self.assertIn('<span class="numeric" title="8,400">8.4K</span>', totals)
         self.assertNotIn("best-possible", totals)
-        self.assertIn("Summed trial time adds up each trial's own time", scores)
-        self.assertIn("wall-clock time from the start to the end of the whole run", scores)
+        self.assertIn("Summed trial time adds up each trial's own time; when trials run in parallel, it is more "
+                      "than the elapsed time of the run.", scores)
         self.assertNotIn("subscription usage", scores)
         for variant in self.data["variants"]:
             del variant["overhead"]
@@ -276,7 +338,7 @@ class ReportResultsTests(unittest.TestCase):
         order = [scores.index(marker) for marker in ('id="quality"', 'id="grader-agreement"', 'id="cost"',
                                                      'id="usage"', 'id="methods"')]
         self.assertEqual(order, sorted(order))
-        self.assertIn("<caption>Cost metrics for each version</caption>", scores)
+        self.assertIn("<caption>Cost per trial for each version</caption>", scores)
         cost = block(scores, 'id="cost"', "</table>")
         self.assertNotIn("best-possible", cost)
 
@@ -460,18 +522,30 @@ class ReportResultsTests(unittest.TestCase):
         for variant in data["variants"]:
             variant.pop("overhead", None)
         scores = section(render(data, "digest"), "scores")
-        totals = block(scores, 'id="usage"', '<p class="note">')
+        totals = scores[scores.index('id="usage"'):]
         self.assertNotIn("<table", totals)
         self.assertNotIn("scope-row", totals)
         self.assertNotIn("delta", totals)
-        self.assertIn('<p class="stat-caption">Evaluated workflow, over all trials</p><dl class="stat-grid totals-grid">',
-                      totals)
-        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", totals),
+        # One scope has values, so the group heading names the row and no caption repeats it.
+        self.assertIn('<h3>Totals for the whole run</h3><dl class="stat-grid totals-grid">', totals)
+        self.assertEqual(re.findall(r"<dt>([^<]+)<", totals),
                          ["Summed trial time", "Input tokens", "Cached input (part of input)", "Output tokens"])
-        self.assertIn('<p class="totals-missing" data-scope="overhead">Eval setup and grading: not recorded.</p>', totals)
+        self.assertIn('<p class="totals-missing" data-scope="overhead">Setup and grading overhead: not recorded.</p>',
+                      totals)
         self.assertEqual(totals.count("not recorded"), 1)
-        self.assertIn("Summed trial time adds up each trial's own time", scores)
+        # Each total says what it adds up in its tooltip; no note sits under the totals.
+        self.assertIn('id="tip-total-usage-seconds">Each trial&#x27;s own time added together. When trials run in '
+                      'parallel, this is more than the elapsed time of the run.</span>', totals)
+        self.assertEqual(totals.count('role="tooltip"'), 4)
+        self.assertNotIn('class="note"', totals)
+        self.assertNotIn("Summed trial time adds up", scores)
         self.assertNotIn("Each candidate cell names its difference", scores)
+        # With values in both scopes, each row is captioned by its scope.
+        data["variants"][0]["overhead"] = {"input_tokens": 10, "output_tokens": 5}
+        totals = section(render(data, "digest"), "scores")
+        self.assertIn('<p class="stat-caption">Evaluated workflow</p>', totals)
+        self.assertIn('<p class="stat-caption">Setup and grading overhead</p>', totals)
+        self.assertIn('id="tip-total-overhead-input_tokens"', totals)
 
     def test_viewport_allows_safe_area_padding(self):
         self.assertIn('<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',

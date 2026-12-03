@@ -235,7 +235,7 @@ class ReportTests(unittest.TestCase):
                 summary.pop("note", None)
         self.data["variants"][0]["summary"][0]["note"] = None
         output = render(self.data, "digest")
-        self.assertIn('<caption>Quality metrics for each version</caption>', output)
+        self.assertIn('<caption>Quality of the solutions for each version</caption>', output)
         self.assertNotIn("No interpretation supplied.", output)
         self.assertNotIn('<div class="metric-note">None</div>', output)
 

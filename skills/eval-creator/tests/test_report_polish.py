@@ -102,7 +102,8 @@ class LabelTests(unittest.TestCase):
         """A complete run shows no wall-clock line; the summary tests cover its basis for an unfinished run."""
         output = render(one_arm(demo()), "digest")
         self.assertNotIn("wall clock", output)
-        self.assertIn('data-resource="seconds"><dt>Summed trial time</dt>', output)
+        self.assertIn('data-resource="seconds"><dt>Summed trial time<span class="has-info">', output)
+        self.assertIn("When trials run in parallel, this is more than the elapsed time of the run.", output)
         self.assertNotIn("Recorded time", output)
 
     def test_answer_box_carries_no_author_line(self):
