@@ -1228,6 +1228,7 @@ footer {
   gap: var(--space-2);
 }
 .outcome-cells {
+  position: relative;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -1235,7 +1236,22 @@ footer {
   flex-wrap: wrap;
   gap: 3px;
 }
-/* A large run: 24 px glyph squares in a dense grid. The id is in the title and the row the cell links to. */
+/* A cell's tip opens under the whole row of cells at its left edge, so it stays on the screen at any width. */
+.cell-tip {
+  top: calc(100% + 2px);
+  max-width: min(28rem, 100%);
+}
+.outcome-cell:is(:hover, :focus-visible) > .cell-tip {
+  display: block;
+}
+.cell-tip-head,
+.cell-tip-line {
+  display: block;
+}
+.cell-tip-head {
+  font-weight: 700;
+}
+/* A large run: 24 px glyph squares in a dense grid. The ID is in the tip and the row the cell links to. */
 .outcome-cells-compact .outcome-cell {
   min-width: 24px;
   width: 24px;

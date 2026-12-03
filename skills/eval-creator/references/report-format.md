@@ -193,7 +193,11 @@ lower-is-better rate such as an error rate is never picked. A report with no
 such metric has no test case outcomes, and `conclusion.failures` is rejected.
 Each row of the outcome strip counts graded test cases only: `3 of 4 pass`, or
 `Not graded` when no trial was graded, so an unrun test case never reads as a fail.
-Above 60 test cases each cell is a 24 px square with a glyph only; the cell's title
+Hovering over a cell or focusing it with the keyboard shows a tip with the test
+case ID, its outcome, its title and, when `conclusion.failures` reviews it, the
+cause; no click and no script are needed. On a comparison, a line under the strip
+names the review words and the change words; a one-version strip has no caption.
+Above 60 test cases each cell is a 24 px square with a glyph only; the cell's tip
 and the row it links to show the test case ID. When the strip holds more than 240
 cells across its rows, each row sits behind a `Show all N test cases` disclosure,
 which works without the script. The failed-only filter writes its state to a

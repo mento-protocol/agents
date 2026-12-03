@@ -237,7 +237,8 @@ class EdgeCaseTests(unittest.TestCase):
         self.assertNotIn("outcome-cell-id", large)
         self.assertNotIn("<details", large)
         self.assertIn('<span class="visually-hidden">case-000: Fail</span>', large)
-        self.assertIn('title="case-000 · Fail · Fictional case 0"', large)
+        self.assertIn('<span class="cell-tip-head">case-000 · Fail</span>'
+                      '<span class="cell-tip-line">Fictional case 0</span>', large)
         huge = strip(241)
         self.assertIn('<details class="outcome-all"><summary>Show all 241 test cases</summary>'
                       '<ol class="outcome-cells outcome-cells-compact">', huge)

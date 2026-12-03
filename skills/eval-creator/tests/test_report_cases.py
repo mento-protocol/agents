@@ -99,9 +99,34 @@ class ReportCasesTests(unittest.TestCase):
             self.assertIn(f'id="case-{ident}"', output)
         legend = re.findall(r'<span class="legend-item outcome-([a-z-]+)"><svg[^>]*>.*?</svg>([^<]+)</span>', strip(output))
         self.assertEqual(legend, [("pass", "Pass 3"), ("fail", "Fail 1")])
-        self.assertIn("Pass and fail come from each trial's saved Correct case verdicts score.</p>", strip(output))
+        # A one-version strip has no caption: the legend and the terms row say what each mark means.
+        self.assertNotIn("outcome-source", strip(output))
+        self.assertNotIn("score.", strip(output))
         self.assertLess(output.index('class="outcome-strip"'), output.index('id="conclusion"'))
         self.assertIn('class="outcome-strip"', section(output, "summary"))
+
+    def test_cell_tip_shows_id_outcome_title_and_reviewed_cause_without_a_title_attribute(self):
+        data = self.one_arm(failures=True)
+        output = strip(render(data, "digest"))
+        self.assertNotIn("title=", output)
+        failure = data["conclusion"]["failures"][0]
+        cell = output[output.index(f'href="#case-{failure["case_id"]}"'):]
+        cell = cell[:cell.index("</a>")]
+        self.assertIn('aria-describedby="tip-cell-0-0"', cell)
+        self.assertIn('<span class="tip cell-tip" role="tooltip" id="tip-cell-0-0">'
+                      f'<span class="cell-tip-head">{failure["case_id"]} · Fair failure</span>', cell)
+        self.assertIn(f'<span class="cell-tip-line">{failure["cause"]}</span></span>', cell)
+        # The link's own name keeps the ID and the outcome in hidden text; the tip only describes it.
+        self.assertIn(f'<span class="outcome-cell-id">{failure["case_id"]}</span>'
+                      '<span class="visually-hidden">: Fair failure</span>', cell)
+        passed = output[output.index('href="#case-missing-check"'):]
+        passed = passed[:passed.index("</a>")]
+        self.assertEqual(passed.count('class="cell-tip-line"'), 1)
+        ids = re.findall(r'id="(tip-cell-[^"]+)"', strip(render(self.data, "digest")))
+        self.assertEqual(len(ids), 2 * len(self.data["dataset"]["cases"]))
+        self.assertEqual(len(set(ids)), len(ids))
+        css = (ROOT / "assets/report.css").read_text(encoding="utf-8")
+        self.assertIn(".outcome-cell:is(:hover, :focus-visible) > .cell-tip {\n  display: block;", css)
 
     def test_multi_arm_strip_rows_and_marks_keep_the_baseline_first(self):
         output = render(self.data, "digest")
@@ -255,7 +280,8 @@ class ReportCasesTests(unittest.TestCase):
         self.assertEqual(output.split("<script>", 1)[1].split("</script>", 1)[0], REPORT_SCRIPT)
         self.assertNotIn('onmouseover="y', output)
         escaped = "&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;&quot;x&quot; onmouseover=&quot;y"
-        self.assertIn(f'title="scope-leak · Fair failure · {escaped}"', strip(output))
+        self.assertIn(f'<span class="cell-tip-head">scope-leak · Fair failure</span>'
+                      f'<span class="cell-tip-line">{escaped}</span>', strip(output))
         self.assertIn(f'<span class="outcome-arm">{escaped}</span>', section(output, "dataset"))
 
     def test_lower_is_better_rate_never_decides_the_outcome(self):
@@ -335,7 +361,7 @@ class ReportCasesTests(unittest.TestCase):
         data["dataset"]["cases"][0]["id"] = longest
         validate(data)
         self.assertIn(f'<span class="outcome-cell-id">{longest}</span>', strip(render(data, "digest")))
-        # A 30-character id stays whole in the markup and in the hover title.
+        # A 30-character id stays whole in the markup and in the tip.
         data = self.one_arm()
         long_id = "renamed-keyword-caller-check-1"
         self.assertEqual(len(long_id), 30)
@@ -344,7 +370,7 @@ class ReportCasesTests(unittest.TestCase):
         validate(data)
         output = render(data, "digest")
         self.assertIn(f'<span class="outcome-cell-id">{long_id}</span>', strip(output))
-        self.assertIn(f'title="{long_id} · ', strip(output))
+        self.assertIn(f'<span class="cell-tip-head">{long_id} · ', strip(output))
 
     def test_action_outcomes_carry_the_strongest_weight(self):
         """A case defect (repair it) and an unreviewed failure or regression are solid fills; a fair failure,

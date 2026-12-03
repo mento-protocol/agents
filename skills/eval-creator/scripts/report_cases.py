@@ -134,18 +134,32 @@ def legend(data, outcomes, variant_id=None):
     return f'<p class="outcome-legend">{"".join(items)}</p>'
 
 
+def cell_tip(case, outcome, tip_id):
+    """What is behind a cell, shown on hover and keyboard focus without a click: the ID and outcome, the test
+    case title, and the cause from the author's failure review when there is one."""
+    review = outcome.get("review")
+    cause = f'<span class="cell-tip-line">{esc(review["cause"])}</span>' if review else ""
+    return (f'<span class="tip cell-tip" role="tooltip" id="{tip_id}">'
+            f'<span class="cell-tip-head">{esc(case["id"])} · {esc(outcome["label"])}</span>'
+            f'<span class="cell-tip-line">{esc(case["title"])}</span>{cause}</span>')
+
+
 def cells(data, outcomes, variant_id):
-    """One linked cell per case. Above COMPACT_LIMIT cases a cell is a 24 px glyph square; its id is in the
-    title and in hidden text, and the row it links to shows it."""
+    """One linked cell per test case. Above COMPACT_LIMIT test cases a cell is a 24 px glyph square; its ID is in
+    hidden text and in the tip, and the row it links to shows it. The link's name holds the ID and the outcome."""
     compact = len(data["dataset"]["cases"]) > COMPACT_LIMIT
+    arm = [v["id"] for v in ordered_variants(data)].index(variant_id)
     found = []
-    for case in data["dataset"]["cases"]:
+    for index, case in enumerate(data["dataset"]["cases"]):
         outcome = outcomes[variant_id, case["id"]]
         ident, word = esc(case["id"]), esc(outcome["label"])
         name = (f'<span class="visually-hidden">{ident}: {word}</span>' if compact else
                 f'<span class="outcome-cell-id">{ident}</span><span class="visually-hidden">: {word}</span>')
+        # Positions, not IDs, name the tip: an ID may hold any character, and two ID pairs never collide this way.
+        tip_id = f"tip-cell-{arm}-{index}"
         found.append(f'<li><a class="outcome-cell outcome-{outcome["shown"]}" href="#case-{ident}" '
-                     f'title="{ident} · {word} · {esc(case["title"])}">{glyph(outcome["shown"])}{name}</a></li>')
+                     f'aria-describedby="{tip_id}">{glyph(outcome["shown"])}{name}'
+                     f'{cell_tip(case, outcome, tip_id)}</a></li>')
     kind = " outcome-cells-compact" if compact else ""
     return f'<ol class="outcome-cells{kind}">{"".join(found)}</ol>'
 
@@ -186,12 +200,17 @@ def outcome_strip(data):
             f'<span class="outcome-row-count">{row_count(data, outcomes, v["id"])}</span></p>'
             f'{cell_block(data, outcomes, v)}</div>'
             for v in variants) + legend(data, outcomes)
-    label = next(m["label"] for m in data["metrics"] if m["id"] == outcome_metric_id(data))
-    note = f" {review_note(data)}" if review_note(data) else ""
-    if shown_kinds(outcomes) & set(CHANGES):
-        note += f" {CHANGE_NOTE}"
-    return (f'<nav class="outcome-strip" aria-label="Outcome of each test case">{rows}'
-            f'<p class="outcome-source">Pass and fail come from each trial\'s saved {esc(label)} score.{note}</p></nav>')
+    return f'<nav class="outcome-strip" aria-label="Outcome of each test case">{rows}{strip_note(data, outcomes)}</nav>'
+
+
+def strip_note(data, outcomes):
+    """On a comparison, the review words and the change words under the strip; a one-version page needs neither,
+    since its terms row defines the review words and it shows no change."""
+    if is_one_arm(data):
+        return ""
+    notes = [review_note(data)] + ([CHANGE_NOTE] if shown_kinds(outcomes) & set(CHANGES) else [])
+    text = " ".join(n for n in notes if n)
+    return f'<p class="outcome-source">{text}</p>' if text else ""
 
 
 def review_note(data):
