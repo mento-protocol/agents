@@ -54,12 +54,17 @@ def reviews(data):
     return {(f.get("variant_id", sole), f["case_id"]): f for f in failures}
 
 
-def planned_per_case(data, variant):
-    """The trials each test case should have: the version's planned trials over the test cases when they divide
-    evenly, else 0 (unknown), so only the saved trials count."""
+def planned_per_case(data, variant, by_case):
+    """The trials each test case should have while the version is still running: its planned trials over the test
+    cases when they divide evenly, else 0 (unknown), so only the saved trials count. A complete version, or one
+    where a test case already has more saved trials than that share, has no even share: its plan is uneven, so a
+    test case with fewer trials than the share is not missing any."""
     count = len(data["dataset"]["cases"])
     planned = variant.get("planned") or 0
-    return planned // count if count and planned % count == 0 else 0
+    if variant.get("status") == "complete" or not count or planned % count:
+        return 0
+    share = planned // count
+    return 0 if any(len(trials) > share for trials in by_case.values()) else share
 
 
 def case_outcomes(data):
@@ -77,7 +82,7 @@ def case_outcomes(data):
         by_case = {}
         for result in variant["results"]:
             by_case.setdefault(result["case_id"], []).append(result)
-        per_case = planned_per_case(data, variant)
+        per_case = planned_per_case(data, variant, by_case)
         for case in data["dataset"]["cases"]:
             trials = sorted(by_case.get(case["id"], []), key=lambda r: r["trial"])
             graded = [r for r in trials if r["status"] == "completed" and (r.get("scores") or {}).get(metric) is not None]

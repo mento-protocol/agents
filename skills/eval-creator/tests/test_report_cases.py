@@ -277,6 +277,46 @@ class ReportCasesTests(unittest.TestCase):
         self.assertIn("<li><strong>Trial 1</strong> · Pass</li>", row)
         self.assertIn("<li><strong>Trial 2</strong> · Not graded (error)</li>", row)
 
+    def uneven_trials(self, status):
+        """The one-arm demo with 8 planned trials spread unevenly: scope-leak 3, missing-check 1, the others 2."""
+        data = self.one_arm()
+        variant = data["variants"][0]
+        for case_id, extra_trials in (("scope-leak", 2), ("plausible-noise", 1), ("clean-change", 1)):
+            first = next(r for r in variant["results"] if r["case_id"] == case_id)
+            for trial in range(2, 2 + extra_trials):
+                variant["results"].append(dict(copy.deepcopy(first), trial=trial))
+        done = sum(1 for r in variant["results"] if r["status"] == "completed")
+        variant.update(status=status, planned=8, completed=done)
+        data["run"]["status"] = status
+        data["conclusion"]["status"] = "baseline-only" if status == "complete" else "incomplete"
+        for summary in variant["summary"]:
+            summary.update(value=None, numerator=None, denominator=None)
+        validate(data)
+        return data
+
+    def test_an_uneven_plan_never_counts_a_fully_graded_test_case_as_partly_graded(self):
+        """8 trials over 4 test cases divide evenly, but this plan is uneven: missing-check's one trial is all it
+        has, so it passes. That holds for a complete run and for a run whose saved trials already show the plan
+        is uneven (scope-leak has 3, more than the even share of 2)."""
+        for status in ("complete", "incomplete"):
+            with self.subTest(status=status):
+                data = self.uneven_trials(status)
+                found = case_outcomes(data)["baseline", "missing-check"]
+                self.assertEqual((found["kind"], found["label"]), ("pass", "Pass"))
+                self.assertIn("missing-check", row_ids(group(render(data, "digest"), "passed")))
+                self.assertEqual(case_outcomes(data)["baseline", "clean-change"]["label"], "Pass · 2 of 2")
+
+    def test_a_running_even_plan_counts_the_trials_still_to_come(self):
+        """While a run goes on and its saved trials fit the even share, a passed test case with fewer trials
+        than its share is only partly graded."""
+        data = self.one_arm()
+        variant = data["variants"][0]
+        variant.update(status="running", planned=8)
+        data["run"]["status"] = "running"
+        data["conclusion"]["status"] = "incomplete"
+        found = case_outcomes(data)["baseline", "missing-check"]
+        self.assertEqual((found["kind"], found["label"]), ("not-run", "Partly graded · 1 of 2"))
+
     def test_a_fail_with_an_ungraded_repeat_stays_a_failure(self):
         data = self.repeat_of_missing_check()
         first = next(r for r in data["variants"][0]["results"] if r["case_id"] == "missing-check")
