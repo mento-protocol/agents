@@ -714,7 +714,7 @@ class ReportSummaryTests(unittest.TestCase):
         return output, facts[facts.index('<p class="hint run-facts">'):facts.index("</p>", facts.index("run-facts"))]
 
     def test_one_arm_run_facts_are_one_short_line_that_says_each_fact_once(self):
-        """The version's changes and the runtime, once; no provenance, revision, hash or path without Raw results."""
+        """The version's changes, the runtime and the revision, once; no provenance, full hash or path."""
         one_arm = self.one_arm()
         variant = one_arm["variants"][0]
         variant["changes"] = ["Baseline of this report.", "Current /review", "plain: no project notes, no skills"]
@@ -725,8 +725,9 @@ class ReportSummaryTests(unittest.TestCase):
         output, facts = self.run_facts(one_arm)
         self.assertNotIn("What ran", output[output.index("<body>"):])
         text = re.sub(r"<[^>]+>", "", facts)
+        # A revision that is a long hash shows as its first 8 characters, and never in full without a link.
         self.assertEqual(text, "Version plain: no project notes, no skills · "
-                               "Runtime Fictional runner 2.4.1, model-x high")
+                               "Runtime Fictional runner 2.4.1, model-x high · Revision abababab")
         self.assertIn('<span class="run-facts-label">Version</span> plain:', facts)
         self.assertLessEqual(len(text), 160)
         self.assertNotIn("/", text)
@@ -738,8 +739,11 @@ class ReportSummaryTests(unittest.TestCase):
             self.assertEqual(body.count(fact), 1, fact)
         # The subtitle already counts the test cases, so the facts line does not.
         self.assertNotIn("test cases", text)
-        # Without changes or a runtime there is no line.
+        # Without changes or a runtime the line names the revision alone; with Raw results, which list the
+        # revision, there is no line.
         variant["changes"], variant["runtime"] = ["Baseline of this report."], None
+        self.assertEqual(re.sub(r"<[^>]+>", "", self.run_facts(one_arm)[1]), "Revision abababab")
+        one_arm["artifacts"] = [{"label": "Fictional results", "path": "results.json"}]
         self.assertNotIn('class="hint run-facts"', render(one_arm, "digest"))
 
     def test_run_facts_enforce_their_bounds_in_code(self):
@@ -751,15 +755,18 @@ class ReportSummaryTests(unittest.TestCase):
         variant["runtime"] = "Fictional runner 2.4 · /opt/fictional/runner · sha " + "0123456789abcdef" * 3
         _, facts = self.run_facts(one_arm)
         text = re.sub(r"<[^>]+>", "", facts)
-        self.assertEqual(text, "Version Reference version before any fictional change · Runtime Fictional runner 2.4")
+        self.assertEqual(text, "Version Reference version before any fictional change · Runtime Fictional runner 2.4"
+                               " · Revision Fictional baseline revision")
         self.assertNotIn("::", text)
         for runtime in ("Runner in ~/fictional", "Runner in ./bin", "Priced from fictional/prices.json"):
             variant["runtime"] = f"Fictional runner 2.4 · {runtime}"
             with self.subTest(runtime=runtime):
-                self.assertTrue(self.run_facts(one_arm)[1].endswith("Fictional runner 2.4"))
+                self.assertIn("Fictional runner 2.4 · <span class=\"run-facts-label\">Revision</span>",
+                              self.run_facts(one_arm)[1])
         # A command name with one slash is not a path.
         variant["runtime"] = "Fictional runner 2.4 · the /review skill"
-        self.assertTrue(self.run_facts(one_arm)[1].endswith("Fictional runner 2.4, the /review skill"))
+        self.assertIn("Fictional runner 2.4, the /review skill · <span class=\"run-facts-label\">Revision</span>",
+                      self.run_facts(one_arm)[1])
         # A long line is cut at a word, with an ellipsis, to about 160 characters.
         variant["changes"] = [" ".join(["fictional"] * 12), " ".join(["change"] * 12)]
         variant["runtime"] = " ".join(["runtime"] * 10)
@@ -768,6 +775,43 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertGreater(len(text), 140)
         self.assertTrue(text.endswith("\u2026"))
         self.assertRegex(text, r"(?:change|runtime)\u2026$")
+
+    def test_one_arm_run_line_names_the_revision_without_raw_results(self):
+        """A started one-arm run without linked files still says which exact version produced the result."""
+        one_arm = self.one_arm()
+        variant = one_arm["variants"][0]
+        variant["changes"], variant["runtime"] = ["Fictional change set"], "Fictional runner 2.4"
+        variant["revision"] = "fictional release 3"
+        variant.pop("revision_url", None)
+        validate(one_arm)
+        _, facts = self.run_facts(one_arm)
+        self.assertEqual(re.sub(r"<[^>]+>", "", facts),
+                         "Version Fictional change set · Runtime Fictional runner 2.4 · Revision fictional release 3")
+        self.assertIn('<span class="run-facts-label">Revision</span> fictional release 3', facts)
+        self.assertNotIn("<a ", facts)
+        # A long hash with a source link: its first 8 characters link there; the title holds the full value.
+        full = "0123456789abcdef" * 2 + "01234567"
+        variant["revision"], variant["revision_url"] = full, "https://example.invalid/fictional/commit/1"
+        validate(one_arm)
+        output, facts = self.run_facts(one_arm)
+        self.assertIn('<span class="run-facts-label">Revision</span> '
+                      f'<a href="https://example.invalid/fictional/commit/1" title="{full}">01234567</a>', facts)
+        self.assertEqual(re.sub(r"<[^>]+>", "", facts)[-17:], "Revision 01234567")
+        # Neither a label nor a link to show: a revision that is a path stays in the JSON.
+        variant["revision"] = "fictional/build/out.txt"
+        variant.pop("revision_url")
+        _, facts = self.run_facts(one_arm)
+        self.assertNotIn("Revision", facts)
+        self.assertNotIn("out.txt", facts)
+        # A revision the line already says is not said twice.
+        variant["revision"] = "Fictional change set"
+        _, facts = self.run_facts(one_arm)
+        self.assertNotIn("Revision", facts)
+        # A long revision is cut with the rest of the line, at about 160 characters.
+        variant["revision"] = " ".join(["revision"] * 30)
+        text = re.sub(r"<[^>]+>", "", self.run_facts(one_arm)[1])
+        self.assertLessEqual(len(text), 160)
+        self.assertTrue(text.endswith("revision…"))
 
     def test_one_arm_raw_results_keep_the_dataset_provenance_and_revision(self):
         one_arm = self.one_arm()

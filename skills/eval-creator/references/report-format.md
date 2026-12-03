@@ -106,11 +106,15 @@ One template renders every run. The page has these parts, in order:
    line under the Test cases heading says what the version is (its `changes`,
    without an entry that only names the baseline or repeats the subtitle) and
    the runtime, each part of the runtime once, such as `Version plain: no
-   skills · Runtime Fictional runner 2.4, model-x high`. The renderer drops a
+   skills · Runtime Fictional runner 2.4, model-x high`. Without `artifacts`
+   the line also names the revision that produced the result, as
+   `Revision fictional release 3`; a revision that is a long hash shows its
+   first 8 characters, and a valid `revision_url` makes it a link whose title
+   holds the full revision. The renderer drops a
    repeated entry, a final period, and a part that holds a path or a hash of
    32 or more hex digits, and cuts the line at a word near 160 characters. No
-   fact shows twice. The dataset version and provenance and the revision show
-   only in Raw results.
+   fact shows twice. The dataset version and provenance show only in Raw
+   results, which also list the revision when `artifacts` link files.
 7. Raw results, only when `artifacts` link framework files. It lists them and
    holds the import provenance; on a one-arm run that has started it also
    lists the dataset, its provenance and the revision. The nav link follows
@@ -143,10 +147,12 @@ the page shows. The setup and grading overhead row has its own labels, such as
 "Setup and grading time", and its own tips. A complete run's totals open with
 "Elapsed time", such as `2 h 5 min`, from `run.elapsed_seconds`, when it is
 known: "Time on the clock from the start to the end of the run, including
-setup and grading." When both scopes have values, each row has a caption,
+setup and grading." When `budget.max_seconds` is known, the limit stays beside
+it as the line `of a 20 min limit`, and the tip adds "The run's time limit
+shows under it."; an unknown limit adds nothing. When both scopes have values, each row has a caption,
 "Trials" or "Setup and grading overhead", and the elapsed time sits in a row
 of its own. A
-comparison states it once in its totals note. A run with two or more
+comparison states it once in its totals note, with the limit when it is known. A run with two or more
 variants shows a comparison table per group, with a Best possible column only
 when a metric in that table supplies a target. A comparison row shows the
 metric name, its direction and one value per version. Coverage and notes that

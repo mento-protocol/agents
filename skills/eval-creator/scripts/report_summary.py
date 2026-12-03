@@ -329,11 +329,16 @@ def article(spoken_number):
     return "an" if re.match(r"8|1[18](\D|$)", spoken_number) else "a"
 
 
+def time_limit_text(budget):
+    """` of a 3 h limit` from `budget.max_seconds`, or empty when the limit is unknown."""
+    limit = budget.get("max_seconds")
+    if limit is None:
+        return ""
+    return f" of {article(format_duration(limit))} {format_duration(limit)} limit"
+
+
 def time_text(run, budget):
-    elapsed, limit = run.get("elapsed_seconds"), budget.get("max_seconds")
-    limit_text = ""
-    if limit is not None:
-        limit_text = f" of {article(format_duration(limit))} {format_duration(limit)} limit"
+    elapsed, limit_text = run.get("elapsed_seconds"), time_limit_text(budget)
     if elapsed is None:
         return f'Wall-clock time {display(None)}{limit_text}'
     return f"{format_duration(elapsed)} wall clock{limit_text} (includes setup and grading)"

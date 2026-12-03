@@ -10,7 +10,7 @@ from report_format import (DIRECTION_WORDS, check_note, counts_trials, coverage_
                            format_duration, is_binary_rate, metric_group, metric_tip, partial_text,
                            per_trial_text, rate_value, row_step, scope_text, unit_label, value_html)
 from report_html import arm_label, display, esc, heading, is_one_arm, label_info, list_html, ordered_variants, prose
-from report_summary import tile_metrics, trials_text
+from report_summary import tile_metrics, time_limit_text, trials_text
 
 GROUPS = (("quality", "Quality of the solutions"), ("cost", "Cost per trial"))
 # A cost group that holds any metric other than a per-trial mean is not "per trial".
@@ -52,6 +52,7 @@ TOTAL_TIPS = {
 PARALLEL_TIP = " Trials ran in parallel, so this is more than the elapsed time of the run."
 ELAPSED_LABEL = "Elapsed time"
 ELAPSED_TIP = "Time on the clock from the start to the end of the run, including setup and grading."
+LIMIT_TIP = " The run's time limit shows under it."
 
 
 def role(name, on=True):
@@ -314,11 +315,15 @@ def run_elapsed(data):
 
 
 def elapsed_stat(data):
+    """A complete run's elapsed time; the time limit, when known, stays beside it as `of a 3 h limit`."""
     seconds = run_elapsed(data)
     if seconds is None:
         return ""
-    return (f'<div class="stat" data-resource="elapsed">{stat_label(ELAPSED_LABEL, ELAPSED_TIP, "total-elapsed")}'
-            f'<dd class="stat-value">{value_html("seconds", seconds)}</dd></div>')
+    limit = time_limit_text(data["budget"]).strip()
+    tip = ELAPSED_TIP + (LIMIT_TIP if limit else "")
+    meta = f'<dd class="stat-meta">{esc(limit)}</dd>' if limit else ""
+    return (f'<div class="stat" data-resource="elapsed">{stat_label(ELAPSED_LABEL, tip, "total-elapsed")}'
+            f'<dd class="stat-value">{value_html("seconds", seconds)}</dd>{meta}</div>')
 
 
 def one_arm_totals(data):
@@ -370,7 +375,8 @@ def run_totals(data):
     classes = ("totals-table stack-table" + (" pair" if len(variants) == 2 else "")) if stack else "totals-table"
     group = role("rowgroup", stack)
     elapsed = run_elapsed(data)
-    clock = (f"{ELAPSED_LABEL} of the whole run: {format_duration(elapsed)}, including setup and grading. "
+    clock = (f"{ELAPSED_LABEL} of the whole run: {format_duration(elapsed)}{time_limit_text(data['budget'])}, "
+             "including setup and grading. "
              if elapsed is not None else "")
     note = clock + TOTALS_NOTE + (" " + DELTA_NOTE if stack else "")
     return (f'<div class="results-group" id="usage"><h3>{TOTALS_TITLE}</h3><div class="totals-body">'

@@ -389,21 +389,43 @@ def cut(text, room):
     return f"{head}\u2026" if head else ""
 
 
+LONG_HASH = re.compile(r"[0-9a-fA-F]{12,}")
+
+
+def short_revision(variant):
+    """The revision for the run line: a long hash as its first 8 characters; a path or a hash inside other text
+    is for the machine and is left out (empty)."""
+    value = str(variant.get("revision") or "").strip()
+    if LONG_HASH.fullmatch(value):
+        return value[:8]
+    kept = clean_parts([value])
+    return kept[0] if kept else ""
+
+
 def run_facts(data, subtitle_text):
     """A one-arm run that has started has no setup section. One quiet line under the Test cases heading says what
-    the version is and what ran it; the subtitle already names the version and the test case count. The dataset
-    provenance, the revision and the dataset version stay in the JSON and in Raw results. The line holds about
-    RUN_FACTS_LIMIT characters at most, cut at a word."""
+    the version is, what ran it and, when no Raw results section lists it, which revision produced the result; the
+    subtitle already names the version and the test case count. The dataset provenance and version stay in the
+    JSON and in Raw results. The line holds about RUN_FACTS_LIMIT characters at most, cut at a word. A revision
+    links to its `revision_url`, whose title holds the full revision."""
     variant = data["variants"][0]
     facts = [("Version", "; ".join(version_changes(data, subtitle_text))),
              ("Runtime", short_runtime(variant.get("runtime") or ""))]
+    rev = short_revision(variant)
+    said = words(subtitle_text) | set().union(*(words(text) for _, text in facts))
+    # Raw results list the revision when files are linked; a revision whose words the line already holds is said.
+    if not data.get("artifacts") and not words(rev) <= said:
+        facts.append(("Revision", rev))
     parts, room = [], RUN_FACTS_LIMIT
     for label, text in facts:
         text = cut(text, room - len(label) - 1 - (3 if parts else 0))
         if not text:
             continue
         room -= len(label) + 1 + len(text) + (3 if parts else 0)
-        parts.append(f'<span class="run-facts-label">{label}</span> {esc(text)}')
+        shown = esc(text)
+        if label == "Revision" and variant.get("revision_url"):
+            shown = f'<a href="{esc(variant["revision_url"])}" title="{esc(variant["revision"])}">{shown}</a>'
+        parts.append(f'<span class="run-facts-label">{label}</span> {shown}')
     return f'<p class="hint run-facts">{" · ".join(parts)}</p>' if parts else ""
 
 

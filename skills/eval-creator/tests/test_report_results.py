@@ -547,7 +547,10 @@ class ReportResultsTests(unittest.TestCase):
                           "Output tokens"])
         self.assertIn('<dd class="stat-value"><span class="numeric" title="202 s">3 min 22 s</span></dd>', totals)
         self.assertIn('id="tip-total-elapsed">Time on the clock from the start to the end of the run, including '
-                      'setup and grading.</span>', totals)
+                      'setup and grading. The run&#x27;s time limit shows under it.</span>', totals)
+        # The time limit stays beside the elapsed time after a complete run.
+        self.assertIn('<dd class="stat-value"><span class="numeric" title="202 s">3 min 22 s</span></dd>'
+                      '<dd class="stat-meta">of a 20 min limit</dd></div>', totals)
         self.assertIn('<p class="totals-missing" data-scope="overhead">Setup and grading overhead: not recorded.</p>',
                       totals)
         self.assertEqual(totals.count("not recorded"), 1)
@@ -612,7 +615,22 @@ class ReportResultsTests(unittest.TestCase):
         self.assertIn("Trials: not recorded.", totals)
         # A comparison's totals table states the elapsed time once, in its note.
         output = section(render(self.data, "digest"), "scores")
+        self.assertIn("Elapsed time of the whole run: 3 min 22 s of a 20 min limit, including setup and grading.",
+                      output)
+        # Without a known limit, neither the stat nor the note names one, and the tip does not point to it.
+        self.data["budget"]["max_seconds"] = None
+        output = section(render(self.data, "digest"), "scores")
         self.assertIn("Elapsed time of the whole run: 3 min 22 s, including setup and grading.", output)
+        data = self.one_arm()
+        data["budget"]["max_seconds"] = None
+        totals = section(render(data, "digest"), "scores")
+        elapsed = totals[totals.index('data-resource="elapsed"'):]
+        elapsed = elapsed[:elapsed.index("</div>")]
+        self.assertNotIn("limit", elapsed)
+        self.assertNotIn("stat-meta", elapsed)
+        # An 8-hour or 11-minute limit reads with "an".
+        data["budget"]["max_seconds"] = 660
+        self.assertIn('<dd class="stat-meta">of an 11 min limit</dd>', render(data, "digest"))
 
     def test_viewport_allows_safe_area_padding(self):
         self.assertIn('<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
