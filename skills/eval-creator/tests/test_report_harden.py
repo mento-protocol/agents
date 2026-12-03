@@ -16,7 +16,7 @@ from report_cases import GLYPHS
 from report_schema import validate
 from report_script import REPORT_SCRIPT, content_security_policy, script_hash
 
-PINNED_SCRIPT_HASH = "sha256-2T/SzawnaO7JoCOI9C+Ozdm0FFN76Y8qGUTDQwbOgoQ="
+PINNED_SCRIPT_HASH = "sha256-WXUQrPDPAhrXXMY2RmnEx8qGnUZxCc6xGsIsBz5R5Xo="
 ATTACK = '</script><script>alert(1)</script><img src=x onerror="alert(2)">" onmouseover="alert(3)'
 ESCAPED = ("&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x onerror=&quot;alert(2)&quot;&gt;"
            "&quot; onmouseover=&quot;alert(3)")
@@ -136,6 +136,32 @@ class ScriptAndPolicyTests(unittest.TestCase):
         for listener in ("keydown", "focusout"):
             self.assertLess(REPORT_SCRIPT.index(f"document.addEventListener('{listener}'"),
                             REPORT_SCRIPT.index("if (!box) return;"))
+
+    def test_escape_hides_a_hovered_tooltip_until_the_pointer_leaves(self):
+        """WCAG 1.4.13: Escape also dismisses a tooltip that the pointer opened. It marks the wrapper under the
+        pointer, read from `:hover` and never from the address; the mark goes when the pointer leaves that
+        wrapper, so the tip shows again on the next hover."""
+        handler = REPORT_SCRIPT[REPORT_SCRIPT.index("document.addEventListener('keydown'"):]
+        handler = handler[:handler.index("});")]
+        self.assertIn("const hovered = document.querySelector(':hover > .tip');", handler)
+        self.assertIn("if (hovered) hovered.parentElement.dataset.tipHidden = '';", handler)
+        clear = REPORT_SCRIPT[REPORT_SCRIPT.index("document.addEventListener('mouseout'"):]
+        clear = clear[:clear.index("});")]
+        self.assertIn("const host = event.target.closest('[data-tip-hidden]');", clear)
+        self.assertIn("if (host && !host.contains(event.relatedTarget)) delete host.dataset.tipHidden;", clear)
+        self.assertLess(REPORT_SCRIPT.index("document.addEventListener('mouseout'"),
+                        REPORT_SCRIPT.index("if (!box) return;"))
+        # Every tip is a direct child of the wrapper the pointer opens it from: the info icon's span and the
+        # outcome cell's link. So the hovered parent of a tip is that wrapper, and one CSS rule hides both kinds.
+        output = render(json.loads((ROOT / "examples/review-demo.json").read_text()), "digest")
+        self.assertRegex(output, r'<span class="has-info"><button type="button" class="info"[^>]*>'
+                                 r'<span aria-hidden="true">i</span></button><span class="tip[ "]')
+        self.assertRegex(output, r'<a class="outcome-cell [^>]*>(?:(?!</a>).)*<span class="tip cell-tip"')
+        self.assertEqual(len(re.findall(r'class="tip[ "]', output)),
+                         len(re.findall(r'</button><span class="tip[ "]', output))
+                         + len(re.findall(r'<span class="tip cell-tip"', output)))
+        css = (ROOT / "assets/report.css").read_text(encoding="utf-8")
+        self.assertIn("[data-tip-hidden] .tip {\n  display: none !important;", css)
 
     def test_filter_status_is_a_polite_live_region_that_starts_empty_and_hidden(self):
         markup = body(render(one_arm(6, failed={2}), "digest"))

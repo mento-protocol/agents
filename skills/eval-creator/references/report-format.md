@@ -19,9 +19,10 @@ baseline version and candidate versions. Write `test case`, never a bare
 
 The output contains its CSS and one fixed inline script. The script only adds
 Expand all, Collapse all and a failed-only filter to the test case list, opens
-a test case row when a link to it is clicked, and hides the tooltip of a
-focused info button or outcome cell on Escape, with focus kept on it; the
-page reads in full without it. The Content Security Policy allows that script
+a test case row when a link to it is clicked, and hides on Escape the tooltip
+of a focused info button or outcome cell, with focus kept on it, and the
+tooltip under the pointer until the pointer leaves it; the page reads in full
+without it. The Content Security Policy allows that script
 by its SHA-256 hash and nothing else. Open the page in a browser. Test case outputs,
 grading reasons and search remain in the framework export. The page opens with
 a summary: what the eval is about, the question, headline numbers, the "How to
@@ -78,7 +79,8 @@ One template renders every run. The page has these parts, in order:
    as `1 trial without a value · test case scope-leak`. The repair tile and the
    comparison's time and tokens tile carry a constant tip. The info icon is a
    button named "About <label>"; its tip shows on hover and on keyboard
-   focus, and Escape hides it while focus stays on the button. The label's
+   focus. Escape hides it while focus stays on the button, or, for a tip that
+   the pointer opened, until the pointer leaves the icon. The label's
    last word and the icon never wrap apart. A complete run shows no run line; any other run
    puts it first, with its status in words, and keeps stage, budget and plan
    behind it. Below 700 px the answer and its `Next` line come right after the
