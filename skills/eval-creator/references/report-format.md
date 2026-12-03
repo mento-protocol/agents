@@ -105,8 +105,12 @@ One template renders every run. The page has these parts, in order:
    subtitle names the version and the test case count, and one short quiet
    line under the Test cases heading says what the version is (its `changes`,
    without an entry that only names the baseline or repeats the subtitle) and
-   the runtime, each part of the runtime once. No fact shows twice. The
-   dataset version and provenance and the revision show only in Raw results.
+   the runtime, each part of the runtime once, such as `Version plain: no
+   skills · Runtime Fictional runner 2.4, model-x high`. The renderer drops a
+   repeated entry, a final period, and a part that holds a path or a hash of
+   32 or more hex digits, and cuts the line at a word near 160 characters. No
+   fact shows twice. The dataset version and provenance and the revision show
+   only in Raw results.
 7. Raw results, only when `artifacts` link framework files. It lists them and
    holds the import provenance; on a one-arm run that has started it also
    lists the dataset, its provenance and the revision. The nav link follows
@@ -381,9 +385,10 @@ does not link. The match is case-sensitive and whole-word: a trailing sentence
 dot stays outside the link, and an ID inside a longer name stays plain text.
 Only an ID with at least one letter links, so the IDs of a dataset numbered
 `1` to `28` never turn the counts in the text into links. An ID right after
-`/`, `=`, `@`, `~`, `?`, `#` or a backslash stays plain, so a web address,
-path or query string is not linked; `scope-leak:` and `(scope-leak)` still
-link.
+`=`, `@`, `~`, `?`, `#` or a backslash stays plain, and so does an ID right
+after a slash unless a linked ID ends just before that slash. So a web
+address, path or query string is not linked, while `scope-leak/tax-id`,
+`scope-leak:` and `(scope-leak)` link.
 
 Write the answer so that it agrees with the tiles beside it. The reader
 compares the two. Follow these rules:

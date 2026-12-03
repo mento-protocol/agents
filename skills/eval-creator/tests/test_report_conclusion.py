@@ -300,13 +300,13 @@ class ProseLinkTests(unittest.TestCase):
         return f'<a class="case-ref" href="#case-{ident}">{ident}</a>'
 
     def test_text_is_escaped_before_ids_are_linked(self):
-        self.assertEqual(prose(self.data("H01"), "<b>H01</b> & more"),
-                         f"&lt;b&gt;{self.link('H01')}&lt;/b&gt; &amp; more")
+        self.assertEqual(prose(self.data("intake-7"), "<b>intake-7</b> & more"),
+                         f"&lt;b&gt;{self.link('intake-7')}&lt;/b&gt; &amp; more")
 
     def test_sentence_dot_and_neighbouring_punctuation_stay_outside_the_link(self):
-        self.assertEqual(prose(self.data("H01"), "Repair H01. Then (H01), 'H01'."),
-                         f"Repair {self.link('H01')}. Then ({self.link('H01')}), "
-                         f"&#x27;{self.link('H01')}&#x27;.")
+        self.assertEqual(prose(self.data("intake-7"), "Repair intake-7. Then (intake-7), 'intake-7'."),
+                         f"Repair {self.link('intake-7')}. Then ({self.link('intake-7')}), "
+                         f"&#x27;{self.link('intake-7')}&#x27;.")
 
     def test_longest_id_wins_and_ids_inside_other_names_stay_plain(self):
         data = self.data("H1", "H1-b", "v1.2")
@@ -325,20 +325,36 @@ class ProseLinkTests(unittest.TestCase):
 
     def test_an_id_of_digits_only_never_links(self):
         """A dataset numbered 1..28 would otherwise link every count in the text."""
-        data = self.data("1", "28", "H14")
-        self.assertEqual(prose(data, "Version 1 failed 1 of 28; see H14."),
-                         f"Version 1 failed 1 of 28; see {self.link('H14')}.")
+        data = self.data("1", "28", "scope-leak")
+        self.assertEqual(prose(data, "Version 1 failed 1 of 28; see scope-leak."),
+                         f"Version 1 failed 1 of 28; see {self.link('scope-leak')}.")
 
     def test_an_id_inside_an_address_path_or_query_stays_plain(self):
-        data = self.data("H14")
-        for text in ("https://x.test/H14", "a=H14", "me@H14", "~H14", "?H14", "page#H14", "dir\\H14"):
+        data = self.data("scope-leak")
+        for text in ("https://x.test/scope-leak", "a=scope-leak", "me@scope-leak", "~scope-leak", "?scope-leak",
+                     "page#scope-leak", "dir\\scope-leak", "dir/scope-leak", "a/b/scope-leak.json"):
             with self.subTest(text=text):
                 self.assertNotIn("case-ref", prose(data, text))
-        self.assertEqual(prose(data, "H14: see (H14)"), f"{self.link('H14')}: see ({self.link('H14')})")
+        self.assertEqual(prose(data, "scope-leak: see (scope-leak)"),
+                         f"{self.link('scope-leak')}: see ({self.link('scope-leak')})")
 
     def test_text_without_dataset_ids_is_only_escaped(self):
-        self.assertEqual(prose({}, "H01 <x>"), "H01 &lt;x&gt;")
-        self.assertEqual(prose(self.data(), "H01"), "H01")
+        self.assertEqual(prose({}, "intake-7 <x>"), "intake-7 &lt;x&gt;")
+        self.assertEqual(prose(self.data(), "intake-7"), "intake-7")
+
+    def test_ids_in_a_slash_list_all_link(self):
+        """A slash right after a linked ID joins a list; a slash after any other text starts a path."""
+        data = self.data("scope-leak", "tax-id", "intake-7")
+        self.assertEqual(prose(data, "See scope-leak/tax-id/intake-7."),
+                         f"See {self.link('scope-leak')}/{self.link('tax-id')}/{self.link('intake-7')}.")
+        self.assertEqual(prose(data, "x/tax-id and https://x.test/scope-leak/tax-id"),
+                         "x/tax-id and https://x.test/scope-leak/tax-id")
+
+    def test_a_longer_id_ending_in_a_dot_wins_over_its_prefix(self):
+        """The schema allows an ID that ends in a dot; the longest ID is tried first."""
+        data = self.data("H1", "H1.")
+        self.assertEqual(prose(data, "See H1. now"), f"See {self.link('H1.')} now")
+        self.assertEqual(prose(self.data("H1"), "See H1. now"), f"See {self.link('H1')}. now")
 
     def test_every_author_prose_field_links_and_each_link_resolves(self):
         """Each field's link is found inside that field's own place on the page, so a copy elsewhere (the Next

@@ -4,6 +4,8 @@ Every outcome is built at render time from saved trial scores and the author's
 failure review. The page shows them with scripts off. Glyphs are constant SVG;
 no data reaches them.
 """
+import re
+
 from report_comparison import comparison
 from report_html import arm_label, cases_text, esc, heading, is_one_arm, ordered_variants
 from report_schema_extras import outcome_metric_id
@@ -320,6 +322,10 @@ def case_list(data):
 
 
 RUN_FACTS_FILLER = {"this", "report", "the", "a", "an", "of", "run"}
+RUN_FACTS_LIMIT = 160
+# A part that holds a path (`~/` or `./`, two slashes, or a file name after a slash) or a long hex run, such as a
+# hash, is for the machine; the JSON and Raw results keep it. A command such as `/review` stays.
+MACHINE_PART = re.compile(r"(?:^|[\s(])(?:~|\.{1,2})/|/[\w.-]+/|\w/[\w-]+\.\w{1,5}\b|[0-9a-fA-F]{32,}")
 
 
 def words(text):
@@ -327,14 +333,24 @@ def words(text):
     return {w.strip(".,;()[]").lower() for w in str(text).split() if not w.endswith(":")} - {""}
 
 
+def clean_parts(parts):
+    """Each part once, without a final period, and without a part written for the machine."""
+    kept = []
+    for part in parts:
+        part = str(part).strip().rstrip(".").strip()
+        if part and part not in kept and not MACHINE_PART.search(part):
+            kept.append(part)
+    return kept
+
+
 def short_runtime(runtime):
     """The runtime once, its ` · ` parts joined by commas: a part whose words all appeared in an earlier part, such
     as a `measured: 2.1` echo of the runner version, is left out."""
     kept, seen = [], set()
-    for part in str(runtime).split(" · "):
+    for part in clean_parts(str(runtime).split(" · ")):
         found = words(part)
         if found and not found <= seen:
-            kept.append(part.strip())
+            kept.append(part)
         seen |= found
     return ", ".join(kept)
 
@@ -343,20 +359,32 @@ def version_changes(data, subtitle_text):
     """What the version is, from its `changes`: an entry that only names the baseline or repeats the subtitle,
     such as `Baseline of this report.`, says nothing new and is left out."""
     said = words(subtitle_text) | RUN_FACTS_FILLER
-    return [c for c in data["variants"][0]["changes"] if not words(c) <= said]
+    return [c for c in clean_parts(data["variants"][0]["changes"]) if not words(c) <= said]
+
+
+def cut(text, room):
+    """`text` cut at a word boundary to fit `room` characters, with an ellipsis when cut."""
+    if len(text) <= room:
+        return text
+    head = text[:max(0, room - 1)].rsplit(" ", 1)[0].rstrip(" ,;:")
+    return f"{head}\u2026" if head else ""
 
 
 def run_facts(data, subtitle_text):
     """A one-arm run that has started has no setup section. One quiet line under the Test cases heading says what
     the version is and what ran it; the subtitle already names the version and the test case count. The dataset
-    provenance, the revision and the dataset version stay in the JSON and in Raw results."""
+    provenance, the revision and the dataset version stay in the JSON and in Raw results. The line holds about
+    RUN_FACTS_LIMIT characters at most, cut at a word."""
     variant = data["variants"][0]
-    parts = []
-    changes = version_changes(data, subtitle_text)
-    if changes:
-        parts.append(f'Version: {esc("; ".join(changes))}')
-    if variant.get("runtime"):
-        parts.append(f'Runtime: {esc(short_runtime(variant["runtime"]))}')
+    facts = [("Version", "; ".join(version_changes(data, subtitle_text))),
+             ("Runtime", short_runtime(variant.get("runtime") or ""))]
+    parts, room = [], RUN_FACTS_LIMIT
+    for label, text in facts:
+        text = cut(text, room - len(label) - 1 - (3 if parts else 0))
+        if not text:
+            continue
+        room -= len(label) + 1 + len(text) + (3 if parts else 0)
+        parts.append(f'<span class="run-facts-label">{label}</span> {esc(text)}')
     return f'<p class="hint run-facts">{" · ".join(parts)}</p>' if parts else ""
 
 

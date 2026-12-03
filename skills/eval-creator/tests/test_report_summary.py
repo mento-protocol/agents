@@ -725,8 +725,9 @@ class ReportSummaryTests(unittest.TestCase):
         output, facts = self.run_facts(one_arm)
         self.assertNotIn("What ran", output[output.index("<body>"):])
         text = re.sub(r"<[^>]+>", "", facts)
-        self.assertEqual(text, "Version: plain: no project notes, no skills · "
-                               "Runtime: Fictional runner 2.4.1, model-x high")
+        self.assertEqual(text, "Version plain: no project notes, no skills · "
+                               "Runtime Fictional runner 2.4.1, model-x high")
+        self.assertIn('<span class="run-facts-label">Version</span> plain:', facts)
         self.assertLessEqual(len(text), 160)
         self.assertNotIn("/", text)
         self.assertIsNone(re.search(r"[0-9a-fA-F]{32,}", text))
@@ -740,6 +741,33 @@ class ReportSummaryTests(unittest.TestCase):
         # Without changes or a runtime there is no line.
         variant["changes"], variant["runtime"] = ["Baseline of this report."], None
         self.assertNotIn('class="hint run-facts"', render(one_arm, "digest"))
+
+    def test_run_facts_enforce_their_bounds_in_code(self):
+        """No final period, no double colon, each entry once, no path or hash, and about 160 characters."""
+        one_arm = self.one_arm()
+        variant = one_arm["variants"][0]
+        variant["changes"] = ["Reference version before any fictional change.",
+                              "Reference version before any fictional change."]
+        variant["runtime"] = "Fictional runner 2.4 · /opt/fictional/runner · sha " + "0123456789abcdef" * 3
+        _, facts = self.run_facts(one_arm)
+        text = re.sub(r"<[^>]+>", "", facts)
+        self.assertEqual(text, "Version Reference version before any fictional change · Runtime Fictional runner 2.4")
+        self.assertNotIn("::", text)
+        for runtime in ("Runner in ~/fictional", "Runner in ./bin", "Priced from fictional/prices.json"):
+            variant["runtime"] = f"Fictional runner 2.4 · {runtime}"
+            with self.subTest(runtime=runtime):
+                self.assertTrue(self.run_facts(one_arm)[1].endswith("Fictional runner 2.4"))
+        # A command name with one slash is not a path.
+        variant["runtime"] = "Fictional runner 2.4 · the /review skill"
+        self.assertTrue(self.run_facts(one_arm)[1].endswith("Fictional runner 2.4, the /review skill"))
+        # A long line is cut at a word, with an ellipsis, to about 160 characters.
+        variant["changes"] = [" ".join(["fictional"] * 12), " ".join(["change"] * 12)]
+        variant["runtime"] = " ".join(["runtime"] * 10)
+        text = re.sub(r"<[^>]+>", "", self.run_facts(one_arm)[1])
+        self.assertLessEqual(len(text), 160)
+        self.assertGreater(len(text), 140)
+        self.assertTrue(text.endswith("\u2026"))
+        self.assertRegex(text, r"(?:change|runtime)\u2026$")
 
     def test_one_arm_raw_results_keep_the_dataset_provenance_and_revision(self):
         one_arm = self.one_arm()

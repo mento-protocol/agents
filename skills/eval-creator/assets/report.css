@@ -1717,6 +1717,10 @@ section > .hint {
 section > .run-facts {
   max-width: none;
 }
+.run-facts-label {
+  color: var(--ink);
+  font-weight: 600;
+}
 
 /* A comparison wider than its frame scrolls inside it; the metric name stays pinned left. */
 .comparison-table thead th:first-child,
