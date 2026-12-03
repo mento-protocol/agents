@@ -18,7 +18,7 @@ TERMS = (
     ("Test case", "One task for the agent, with the checks that decide whether it passes."),
     ("Trial", "One attempt at one test case."),
 )
-FAIR_ACTION = "none. The test case is fair; keep it."
+FAIR_ACTION = "none. The test case is fair and stays."
 REPORTED_NOTE = "Reported checks only: they are not part of the required-check count or the grade."
 NO_ACTION = "none supplied."
 CHECK_TERMS = (
@@ -43,7 +43,8 @@ def next_line(data, conclusion):
     if not steps:
         return ""
     first = prose(data, steps[0])
-    more = f' <a href="#next-steps">All {len(steps)} next steps</a>' if len(steps) >= 2 else ""
+    count = "Both" if len(steps) == 2 else f"All {len(steps)}"
+    more = f' <a href="#next-steps">{count} next steps</a>' if len(steps) >= 2 else ""
     return f'<p class="verdict-next"><span class="verdict-key">Next</span> {first}{more}</p>'
 
 

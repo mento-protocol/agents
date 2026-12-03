@@ -9,9 +9,10 @@ python3 <skill-dir>/scripts/render_report.py \
   --output /tmp/eval-creator-review-demo.html
 ```
 
-The page and this format use one set of terms. A **test case** is one task
-for the agent, with the checks that decide whether it passes; its name is
-always "test case", never task, sample or candidate.
+The page and this format use one set of terms. A **test case** is one input
+for the agent, with the checks that decide whether a trial passes. The page's
+"How to read this" row defines a test case as "One input for the agent"; in
+every field you write, the name is "test case", never task, sample or candidate.
 A **trial** is one attempt at one test case. State
 **trials per test case** for repetitions. An **eval run** executes the selected
 test cases once. A **version** is the thing under test; a comparison holds one
@@ -185,7 +186,8 @@ red below 0.40. Colour is never the only signal. Visually hidden words name
 the band, such as "Fairly close to the best possible.", and a group with a bar
 has one caption under its heading: "Colour shows how close each value is to
 the best possible: green is close, red is far." Counts, tokens, time, money,
-context metrics and unknown values have no bar. Comparison tables and their
+context metrics and unknown values have no bar. A `best_possible` that leaves
+no room (0 when higher is better, 100% when lower is better) also gives no bar. Comparison tables and their
 difference colours do not change. On a one-arm page the
 only disclosure in Results is the grader agreement table's "How to read this
 table", when `grader_validation` is supplied. Each run total has a constant
@@ -197,7 +199,7 @@ the page shows. The setup and grading overhead row has its own labels, such as
 known: "Time on the clock from the start to the end of the run, including
 setup and grading." When `budget.max_seconds` is known, the limit stays beside
 it as the line `of a 20 min limit`, and the tip adds "The run's time limit
-shows under it."; an unknown limit adds nothing. When both scopes have values, each row has a caption,
+shows under the elapsed time."; an unknown limit adds nothing. When both scopes have values, each row has a caption,
 "Trials" or "Setup and grading overhead", and the elapsed time sits in a row
 of its own. A
 comparison states it once in its totals note, with the limit when it is known. A run with two or more
@@ -336,7 +338,7 @@ Every failure in What we learned has the same shape. The test case title leads,
 with the ID link, the mark and, on a comparison, the version behind it on the same
 line. The cause follows on its own line in regular weight, then an `Action:` line.
 Without an `action`, a fair
-failure reads `Action: none. The test case is fair; keep it.` and a case defect reads
+failure reads `Action: none. The test case is fair and stays.` and a case defect reads
 `Action: none supplied.` The "How to read this" row defines each word the page shows. It
 adds `Required check` and `Reported check` when a metric or a finding names
 them. A tile whose metric label names required checks carries the constant note
@@ -408,7 +410,8 @@ as well; the block holds only this agreement summary.
 Optional `conclusion` contains `status`, `text`, optional `answer`, and the
 optional structured keys in the table above. Status is
 `baseline-only`, `improvement`, `regression`, `inconclusive`, or `incomplete`.
-`answer` gives a direct answer to `decision` in one or two sentences. The viewer
+`answer` gives a direct answer to `decision`, or to `questions` when supplied,
+in one or two sentences. The viewer
 shows it in the summary at the top, below the question, with the first next step.
 A different `text` leads the "What we learned" section, which follows the
 summary, as a one-paragraph intro. Without `answer`, the summary shows `text`.
@@ -526,7 +529,8 @@ URLs or read linked file contents. The output is one HTML file at the selected p
 Each test case has `id`, `title`, `input`, `expected`, and optional `tags` (text array).
 Tags are internal labels, such as `group: hard`: the collapsed test case row
 shows none, and the opened row lists every tag.
-Include enough input and grading criteria for the reader to inspect the test case.
+Include enough input and enough of the checks that decide a pass (`expected`) for
+the reader to inspect the test case.
 Only include data the reader is authorized to see. This viewer has no separate
 access boundary for sealed test cases or private gold labels.
 

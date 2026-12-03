@@ -120,7 +120,7 @@ class ConclusionTests(unittest.TestCase):
         self.assertIn(f'<span class="failure-action-label">Action:</span> {failure["action"]}', output)
         no_action = section(output, "conclusion").split('href="#case-scope-leak"', 1)[1].split("</li>", 1)[0]
         self.assertIn('<p class="failure-action failure-action-default"><span class="failure-action-label">Action:</span>'
-                      ' none. The test case is fair; keep it.</p>', no_action)
+                      ' none. The test case is fair and stays.</p>', no_action)
         self.assertIn('<p class="failure-head"><span class="failure-title">A parameter rename breaks a keyword caller'
                       '</span>', output)
 
@@ -141,7 +141,7 @@ class ConclusionTests(unittest.TestCase):
 
     def test_next_line_and_next_steps_row(self):
         conclusion = self.data["conclusion"]
-        self.assertIn('<a href="#next-steps">All 2 next steps</a>', next_line(self.data, conclusion))
+        self.assertIn('<a href="#next-steps">Both next steps</a>', next_line(self.data, conclusion))
         conclusion["next_steps"] = ["One fictional step."]
         self.assertNotIn("<a ", next_line(self.data, conclusion))
         output = render(self.data, "digest")

@@ -1678,7 +1678,7 @@ pre {
   min-height: 24px;
   padding-block: 2px;
 }
-/* Grading criteria wrap near 90 characters. A token too long to wrap scrolls inside the block. */
+/* The checks that decide a pass wrap near 90 characters. A token too long to wrap scrolls inside the block. */
 .case-content pre {
   max-width: 90ch;
 }

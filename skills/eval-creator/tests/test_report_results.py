@@ -398,8 +398,8 @@ class ReportResultsTests(unittest.TestCase):
         self.assertIn('<th scope="row" role="rowheader">Summed trial time</th>', totals)
         self.assertIn('<span class="numeric" title="8,400">8.4K</span>', totals)
         self.assertNotIn("best-possible", totals)
-        self.assertIn("Summed trial time adds up each trial's own time; when trials run in parallel, it is more "
-                      "than the elapsed time of the run.", scores)
+        self.assertIn("Summed trial time adds up each trial's own time; when trials run in parallel, the summed "
+                      "trial time is more than the elapsed time of the run.", scores)
         self.assertNotIn("subscription usage", scores)
         for variant in self.data["variants"]:
             del variant["overhead"]
@@ -660,7 +660,7 @@ class ReportResultsTests(unittest.TestCase):
         self.assertIn('<dd class="stat-value"><span class="numeric" title="202 s">3 min 22 s</span></dd>', totals)
         self.assertEqual(tips_in(totals)["total-elapsed"],
                          ["Time on the clock from the start to the end of the run, including setup and grading.",
-                          "The run&#x27;s time limit shows under it."])
+                          "The run&#x27;s time limit shows under the elapsed time."])
         # The time limit stays beside the elapsed time after a complete run.
         self.assertIn('<dd class="stat-value"><span class="numeric" title="202 s">3 min 22 s</span></dd>'
                       '<dd class="stat-meta">of a 20 min limit</dd></div>', totals)
@@ -676,7 +676,8 @@ class ReportResultsTests(unittest.TestCase):
             with self.subTest(summed=summed, elapsed=elapsed):
                 tip = tips_in(render(data, "digest"))["total-usage-seconds"]
                 self.assertEqual(tip, ["Each trial&#x27;s own time added together."] + (
-                    ["Trials ran in parallel, so this is more than the elapsed time of the run."] if parallel else []))
+                    ["Trials ran in parallel, so the summed trial time is more than the elapsed time "
+                     "of the run."] if parallel else []))
         data["variants"][0]["usage"]["seconds"], data["run"]["elapsed_seconds"] = 84, 202
         self.assertEqual(totals.count('role="tooltip"'), 5)
         self.assertNotIn('class="note"', totals)

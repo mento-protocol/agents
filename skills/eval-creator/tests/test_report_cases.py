@@ -173,7 +173,8 @@ class ReportCasesTests(unittest.TestCase):
         output = render(data, "digest")
         self.assertIn('class="outcome-cell outcome-fair-failure" href="#case-scope-leak"', output)
         body = section(output, "dataset")
-        self.assertIn('<p class="case-review">Reviewed as fair failure. <a href="#failures">Cause and action</a></p>', body)
+        self.assertIn('<p class="case-review">A review found a fair failure. '
+                      '<a href="#failures">Read the cause and action</a></p>', body)
         # The cause shows once in the collapsed row, under the title, so the reader sees why without opening it.
         cause = data["conclusion"]["failures"][0]["cause"]
         self.assertEqual(body.count(cause), 1)

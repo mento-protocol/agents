@@ -19,7 +19,8 @@ ARROWS = {True: GLYPHS["fixed"], False: GLYPHS["regressed"]}
 DIRECTED = {("usage", "seconds"), ("usage", "input_tokens"), ("usage", "output_tokens"),
             ("usage", "list_price_usd")}
 TILE_RESOURCES = (("seconds", ""), ("input_tokens", " input tokens"))
-TILE_NOTE = "Summed over all trials. Each difference is against the baseline; more counts as worse."
+TILE_NOTE = ("Each value adds up all trials of one version. Each difference is against the baseline; "
+             "more counts as worse.")
 TILE_LABEL = "Time and input tokens"
 # Generated tiles name their tips with `gen-`, metric tiles with `tile-`, so a metric called `cost` never
 # shares an ID with this tile.

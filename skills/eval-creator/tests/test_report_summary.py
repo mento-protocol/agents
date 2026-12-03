@@ -641,7 +641,7 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertIn('class="answer answer-regression"', summary)
         self.assertIn('<span class="answer-status">Regression</span>', summary)
         self.assertIn('<span class="verdict-key">Next</span> Keep the current /review skill.'
-                      ' <a href="#next-steps">All 2 next steps</a></p>', summary)
+                      ' <a href="#next-steps">Both next steps</a></p>', summary)
         self.assertLess(summary.index("verdict-question"), summary.index('class="answer '))
         self.assertNotIn("The eval author wrote this answer.", output)
         del self.data["conclusion"]["next_steps"]

@@ -24,7 +24,7 @@ COMPARISON_NOTE = ("Colours repeat each cell's label. They show measured differe
                    "metric's direction. They do not show statistical significance or an overall winner. Partial or "
                    "differently scoped results stay neutral. Unknown means no value was supplied.")
 TOTALS_NOTE = ("Input includes cached input. Summed trial time adds up each trial's own time; when trials run in "
-               "parallel, it is more than the elapsed time of the run.")
+               "parallel, the summed trial time is more than the elapsed time of the run.")
 DELTA_NOTE = ("Each candidate cell names its difference from the baseline. More time, more tokens or a higher "
               "list price in the trials counts as worse. Cached input and the setup and grading overhead stay "
               "neutral. A version that did not complete the same trials as the baseline shows no difference.")
@@ -46,7 +46,7 @@ TOTAL_TIPS = {
         "input_tokens": Tip("Tokens sent to the model, added over every trial.",
                             lines=("Cached input is part of this number.",)),
         "cached_input_tokens": Tip("The part of the input tokens read from the cache.",
-                                   lines=("Input tokens already count it.",)),
+                                   lines=("Input tokens already count the cached part.",)),
         "output_tokens": Tip("Tokens the model wrote, added over every trial."),
         "list_price_usd": Tip("What all trials would cost at API list prices.", "Lower is better."),
     },
@@ -59,10 +59,11 @@ TOTAL_TIPS = {
         "list_price_usd": Tip("What setup and grading would cost at API list prices."),
     },
 }
-PARALLEL_TIP = "Trials ran in parallel, so this is more than the elapsed time of the run."
+PARALLEL_TIP = ("Trials ran in parallel, so the summed trial time is more than the elapsed time "
+                "of the run.")
 ELAPSED_LABEL = "Elapsed time"
 ELAPSED_TIP = "Time on the clock from the start to the end of the run, including setup and grading."
-LIMIT_TIP = "The run's time limit shows under it."
+LIMIT_TIP = "The run's time limit shows under the elapsed time."
 
 
 def role(name, on=True):

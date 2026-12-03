@@ -266,8 +266,8 @@ def result_block(outcome, metric, label, heading_text):
     lines = "".join(trial_line(t, metric, label) for t in outcome["trials"]) or "<li>No trial ran.</li>"
     review = ""
     if outcome["review"]:
-        review = (f'<p class="case-review">Reviewed as {WORDS[outcome["review"]["kind"]].lower()}. '
-                  '<a href="#failures">Cause and action</a></p>')
+        review = (f'<p class="case-review">A review found a {WORDS[outcome["review"]["kind"]].lower()}. '
+                  '<a href="#failures">Read the cause and action</a></p>')
     return f'<p class="case-result-title">{esc(heading_text)}</p><ul class="trial-list">{lines}</ul>{review}'
 
 

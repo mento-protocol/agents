@@ -67,10 +67,10 @@ passing scores, and split ratios are not universal requirements.
 Use one plan sized for the decision. Do not impose a mandatory light/full ladder
 or schedule a larger run automatically after a small one.
 
-Use consistent terms. A **test case** defines one input and its success
-criteria; never call it a task, sample or candidate. A **trial** is one attempt
-at one test case under one configuration; it passes or fails, and it can contain
-many model and tool calls. An **eval run** executes the selected test cases and
+Use consistent terms. A **test case** is one input for the agent, with the
+checks that decide whether a trial passes; never call a test case a task, sample
+or candidate. A **trial** is one attempt at one test case under one
+configuration, and a trial can contain many model and tool calls. An **eval run** executes the selected test cases and
 planned trials under a recorded configuration. A **version** is the thing under
 test. A comparison contains the baseline version and candidate versions. State
 **trials per test case** when describing repetitions.
@@ -144,7 +144,7 @@ directly after the summary. Supply `subject` (what is under test), `purpose`
 `dataset.provenance` and `guardrails`. The summary shows `subject` and
 `purpose` first, so a reader who knows nothing sees both in the first screen.
 
-Link inspectable test cases, including inputs and expected behavior, through the
+Link inspectable test cases, including inputs and the checks that decide a pass, through the
 framework export or a suitable existing artifact. Explain each candidate's
 relevant change in plain words. Give the page a concrete
 title and state the decision it supports. Show a baseline-only plan
