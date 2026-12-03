@@ -499,12 +499,6 @@ pre {
   color: var(--muted);
   font-size: var(--fs-2);
 }
-footer {
-  border-top: 1px solid var(--line);
-  padding: var(--space-5) 0 var(--space-6);
-  color: var(--muted);
-  font-size: var(--fs-1);
-}
 [hidden] {
   display: none !important;
 }
@@ -1802,7 +1796,7 @@ section > .run-facts {
 
   /* Nav: every link visible, no sideways scroll. Two rows of equal 44 px cells on a six-column grid: five
      links sit three over two, four links two over two, and each row fills the width. It stays static: the
-     footer's "Back to the summary" link returns here, and nothing covers a focused element. */
+     end navigation's "Back to the summary" link returns here, and nothing covers a focused element. */
   header nav {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));

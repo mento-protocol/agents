@@ -37,8 +37,15 @@ collapses too, so it shows as `~/x.log`. A link target (`href`) never changes, s
 address keeps its full path. A home folder that follows a letter, digit, dot,
 tilde, slash or dash also stays: it is part of a longer path or a web address,
 such as `https://example.com` followed by the folder. One that follows another
-character, such as `=` or `#`, collapses. When the title, the header or the body changes,
-the footer says so. The JSON keeps the full path.
+character, such as `=` or `#`, collapses. The JSON keeps the full path.
+
+The page has no visible footer. Two `meta` tags in the page head keep the
+facts for agents and tools: `source-sha256` holds the SHA-256 digest of the
+input JSON file, and `report-notice` says "Offline report with no provider
+calls or external resources. It renders supplied evidence and does not verify
+it." When the renderer collapsed a home folder in the title, the header or the
+body, the notice adds "Paths in a home folder show as ~." The page ends with
+the `Back to the summary` link.
 For multiple experiments, use the [experiment history contract](experiment-history.md)
 and its static history renderer. Keep this per-run report linked from that history;
 do not replace the native runner's records with a manually edited leaderboard.
@@ -207,7 +214,7 @@ comparison table, the repeated baseline block and any proposed-change wording.
 Below 700 px each table row becomes a card, so no value needs sideways scroll.
 The section links then sit in one or two rows of equal cells, each at least 44 px
 tall, so every link shows without sideways scroll. The links do not stick to
-the top; the footer's `Back to the summary` link returns to them.
+the top; the `Back to the summary` link at the end of the page returns to them.
 With scripts off, the controls stay hidden and everything else reads the same.
 
 ## Required fields

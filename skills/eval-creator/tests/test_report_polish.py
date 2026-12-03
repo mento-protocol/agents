@@ -16,6 +16,9 @@ from report_script import REPORT_SCRIPT, content_security_policy
 MAC_HOME = "/" + "Users" + "/example-user"
 LINUX_HOME = "/" + "home" + "/example-user"
 CSS = (ROOT / "assets" / "report.css").read_text(encoding="utf-8")
+NOTICE = ("Offline report with no provider calls or external resources. It renders supplied evidence and does "
+          "not verify it.")
+HOME_META = f'<meta name="report-notice" content="{NOTICE} Paths in a home folder show as ~.">'
 
 
 def demo():
@@ -48,7 +51,7 @@ class HomePathTests(unittest.TestCase):
         self.assertNotIn(LINUX_HOME, output)
         self.assertIn("Fictional build at ~/bin/agent", output)
         self.assertIn("~/plans/plan.json", output)
-        self.assertIn("Paths in a home folder show as ~.", output)
+        self.assertIn(HOME_META, output)
 
     def test_end_of_path_file_urls_and_names_with_ampersand_collapse(self):
         alice, bob = "/" + "Users" + "/alice", "/" + "home" + "/bob"
@@ -69,13 +72,13 @@ class HomePathTests(unittest.TestCase):
         self.assertIn(f'href="{esc(url)}"', output)
         self.assertNotIn("Paths in a home folder show as ~.", output)
 
-    def test_title_only_path_collapses_and_the_footer_says_so(self):
+    def test_title_only_path_collapses_and_the_head_notice_says_so(self):
         data = demo()
         data["title"] = "Run of " + "/" + "Users" + "/bob/bin/agent"
         output = render(data, "digest")
         self.assertNotIn("/" + "Users" + "/bob", output)
         self.assertIn("<h1>Run of ~/bin/agent", output)
-        self.assertIn("Paths in a home folder show as ~.", output)
+        self.assertIn(HOME_META, output)
 
     def test_page_without_home_paths_has_no_note_and_keeps_the_script(self):
         output = render(demo(), "digest")
@@ -85,11 +88,25 @@ class HomePathTests(unittest.TestCase):
 
 
 class PageEndTests(unittest.TestCase):
+    def test_page_has_no_visible_footer_and_keeps_its_facts_in_the_head(self):
+        """The source digest and the notice are metadata for agents; no wall of small text ends the page."""
+        output = render(demo(), "0123abcd" * 8)
+        head = output[:output.index("</head>")]
+        self.assertIn('<meta name="source-sha256" content="' + "0123abcd" * 8 + '">', head)
+        self.assertIn(f'<meta name="report-notice" content="{NOTICE}">', head)
+        page = output[output.index("<body>"):]
+        self.assertNotIn("<footer", page)
+        for text in ("Offline report", "Source JSON SHA-256", "renders supplied evidence", "show as ~",
+                     "0123abcd"):
+            self.assertNotIn(text, page)
+        self.assertNotRegex(CSS, r"(?m)^footer\b")
+        self.assertTrue(output.index('<nav class="page-end"') < output.index("</main>"))
+
     def test_page_ends_with_a_way_back(self):
         data = demo()
         data["artifacts"] = [{"label": "Fictional results", "path": "results.json"}]
         output = render(data, "digest")
-        end = output[output.index('<nav class="page-end"'):output.index("<footer>")]
+        end = output[output.index('<nav class="page-end"'):output.index("</main>")]
         self.assertIn('<a href="#summary">Back to the summary</a>', end)
         self.assertLess(output.index('<section id="evidence">'), output.index('<nav class="page-end"'))
 

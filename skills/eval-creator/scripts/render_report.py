@@ -66,26 +66,33 @@ def page_end(data):
     return f'<nav class="page-end" aria-label="End of report"><a href="#summary">Back to the summary</a>{more}</nav>'
 
 
+REPORT_NOTICE = ("Offline report with no provider calls or external resources. It renders supplied evidence and "
+                 "does not verify it.")
+HOME_NOTICE = " Paths in a home folder show as ~."
+
+
 def page(data, digest, css, body):
     """The document shell. The one script is constant text, allowed by its hash.
 
-    Home folder paths in the data show as ~; the CSS and the script hold none, so the script hash is unchanged.
+    The page has no visible footer. The source digest and the notice about what the page is stay in the head as
+    metadata for agents and tools. Home folder paths in the data show as ~, and the notice says so only when a
+    path was collapsed; the CSS and the script hold none, so the script hash is unchanged.
     """
     title, in_title = collapse_home(esc(heading_title(data)))
     # A one-version page has no subtitle: its title and the About block already say what ran.
     sub = "" if is_one_arm(data) else f'<p class="subtitle">{subtitle(data)}</p>\n'
     head, in_head = collapse_home(f'<header><h1>{esc(heading_title(data))}</h1>\n{sub}{nav(data)}</header>')
     body, in_body = collapse_home(body)
-    home_note = "<br>Paths in a home folder show as ~." if in_title + in_head + in_body else ""
+    notice = REPORT_NOTICE + (HOME_NOTICE if in_title + in_head + in_body else "")
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="{content_security_policy()}">
+<meta name="source-sha256" content="{esc(digest)}">
+<meta name="report-notice" content="{esc(notice)}">
 <title>{title} · Eval report</title><style>{css}</style></head><body>
 <a class="skip-link" href="#summary">Skip to summary</a>
 {head}
-<main>{body}{page_end(data)}<footer>Offline report · No provider calls or external resources.<br>
-Source JSON SHA-256: <span class="revision">{esc(digest)}</span><br>
-This report renders supplied evidence. It does not verify the source's truth or certify readiness.{home_note}</footer></main>
+<main>{body}{page_end(data)}</main>
 <script>{REPORT_SCRIPT}</script></body></html>'''
 
 
