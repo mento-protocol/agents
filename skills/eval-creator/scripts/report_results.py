@@ -18,7 +18,8 @@ GROUPS = (("quality", "Quality of the solutions"), ("cost", "Cost per trial"))
 COST_TITLE = "Cost"
 TOTALS_TITLE = "Totals for the whole run"
 BEST_POSSIBLE_NOTE = ("Best possible is the ideal result for the full planned dataset and repetitions. "
-                      "It comes from the grading criteria, not from the measured scores.")
+                      "It comes from the checks that decide whether a trial passes, not from the measured "
+                      "scores.")
 COMPARISON_NOTE = ("Colours repeat each cell's label. They show measured differences from the baseline in each "
                    "metric's direction. They do not show statistical significance or an overall winner. Partial or "
                    "differently scoped results stay neutral. Unknown means no value was supplied.")

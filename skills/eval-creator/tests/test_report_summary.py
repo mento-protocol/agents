@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from render_report import render
 from report_html import arm_labels
 from report_schema import validate
-from report_summary import shared_sub
+from report_summary import shared_sub, subtitle
 from report_script import REPORT_SCRIPT, content_security_policy
 
 
@@ -74,13 +74,19 @@ class ReportSummaryTests(unittest.TestCase):
                       render(self.data, "digest"))
         data = self.one_arm()
         data["variants"][0]["label"] = "Current <b>review</b>"
-        self.assertIn('<p class="subtitle">Baseline run of Current &lt;b&gt;review&lt;/b&gt; on 4 test cases.</p>',
-                      render(data, "digest"))
+        # A one-version page has no subtitle: the title and the About block say what ran. The sentence still
+        # exists for the Test cases line, which leaves out the words it holds.
+        output = render(data, "digest")
+        self.assertNotIn('class="subtitle"', output)
+        self.assertEqual(subtitle(data), "Baseline run of Current &lt;b&gt;review&lt;/b&gt; on 4 test cases.")
+        header = output[output.index("<header>"):output.index("</header>")]
+        self.assertRegex(header, r"^<header><h1>[^<]+</h1>\n<nav ")
 
     def heading_and_subtitle(self, data):
         output = render(data, "digest")
         h1 = re.search(r"<h1>(.*?)</h1>", output).group(1)
-        sub = re.search(r'<p class="subtitle">(.*?)</p>', output).group(1)
+        found = re.search(r'<p class="subtitle">(.*?)</p>', output)
+        sub = found.group(1) if found else None
         title = re.search(r"<title>(.*?) · Eval report</title>", output).group(1)
         return h1, sub, title
 
@@ -92,11 +98,12 @@ class ReportSummaryTests(unittest.TestCase):
         for failure in data["conclusion"]["failures"]:
             failure["variant_id"] = "A"
         h1, sub, title = self.heading_and_subtitle(data)
-        for text in (h1, sub):
+        self.assertIsNone(sub)
+        for text in (h1, subtitle(data)):
             self.assertIsNone(re.search(r"(?<!\w)A(?!\w)", text), text)
         self.assertEqual(h1, title)
         self.assertEqual(h1, "Plain passed 3 of 4 trials")
-        self.assertEqual(sub, "Baseline run of plain on 4 test cases.")
+        self.assertEqual(subtitle(data), "Baseline run of plain on 4 test cases.")
         # A first headline metric that is not the outcome metric keeps its label in the title.
         data["metrics"][0]["direction"] = "lower"
         del data["conclusion"]["failures"]
@@ -369,6 +376,52 @@ class ReportSummaryTests(unittest.TestCase):
         css = (ROOT / "assets" / "report.css").read_text(encoding="utf-8")
         rule = css[css.index(".question-text {"):]
         self.assertIn("font-size: var(--fs-6);", rule[:rule.index("}")])
+
+    def test_questions_replace_the_decision_one_per_line_at_full_width(self):
+        data = self.one_arm()
+        data["questions"] = ["Does the fictional review find the defect in missing-check?",
+                             "Which fictional checks decide a pass?", "What does a later comparison compare?"]
+        validate(data)
+        output = render(data, "digest")
+        summary = section(output, "summary")
+        link = '<a class="case-ref" href="#case-missing-check">missing-check</a>'
+        self.assertIn('<div class="verdict-question"><p class="label">Questions</p><ul class="question-list">'
+                      '<li class="question-text">Does the fictional review find the defect in '
+                      f'{link}?</li><li class="question-text">Which fictional checks decide a pass?</li>'
+                      '<li class="question-text">What does a later comparison compare?</li></ul></div>', summary)
+        # The decision is not shown twice.
+        self.assertNotIn(data["decision"], output)
+        # One question reads like the decision did: one line, the singular label.
+        data["questions"] = data["questions"][1:2]
+        self.assertIn('<p class="label">Question</p><ul class="question-list"><li class="question-text">Which '
+                      'fictional checks decide a pass?</li></ul>', section(render(data, "digest"), "summary"))
+        css = (ROOT / "assets" / "report.css").read_text(encoding="utf-8")
+        rule = css[css.index(".question-text {"):]
+        self.assertNotIn("max-width", rule[:rule.index("}")])
+        listing = css[css.index(".question-list {"):]
+        listing = listing[:listing.index("}")]
+        self.assertIn("list-style: none;", listing)
+        self.assertNotIn("max-width", listing)
+        for bad in ([], ["x"] * 5, ["x" * 201], [""], ["ok", 7], "One question?"):
+            data["questions"] = bad
+            with self.subTest(questions=bad), self.assertRaisesRegex(ValueError, r"^questions"):
+                validate(data)
+
+    def test_repair_tip_names_each_case_defect_and_its_cause_on_its_own_line(self):
+        """One line per case defect, `ID: cause`, cut at a word near 120 characters; six at most, then a count."""
+        data = self.one_arm()
+        failure = data["conclusion"]["failures"][0]
+        failure.update(kind="case-defect", cause="The fictional checker " + "word " * 40 + "ends here.")
+        tip = tips_in(section(render(data, "digest"), "summary"))["gen-repair"]
+        self.assertEqual(len(tip), 2)
+        self.assertTrue(tip[1].startswith(f'{failure["case_id"]}: The fictional checker word'), tip[1])
+        self.assertTrue(tip[1].endswith("word\u2026"), tip[1])
+        self.assertLessEqual(len(tip[1]), 120)
+        from report_summary import repair_lines
+        many = {"conclusion": {"failures": [{"case_id": f"f{i}", "kind": "case-defect", "cause": f"Cause {i}."}
+                                            for i in range(8)]}, "variants": [{"id": "v"}]}
+        self.assertEqual(repair_lines(many, [f"f{i}" for i in range(8)]),
+                         tuple(f"f{i}: Cause {i}." for i in range(6)) + ("And 2 more.",))
 
     def test_tile_label_carries_the_metric_summary_in_an_info_tooltip(self):
         """The author's summary, else a short first sentence of the definition; a long one draws no icon."""

@@ -7,6 +7,8 @@ STRUCTURED_KEYS = ("learnings", "failures", "findings", "limits", "next_steps")
 STRUCTURED_TEXT_LIMIT = 600
 SUBJECT_LIMIT = 300
 METRIC_SUMMARY_LIMIT = 160
+QUESTION_COUNT = 4
+QUESTION_LIMIT = 200
 
 
 def is_outcome_candidate(metric):
@@ -31,10 +33,16 @@ def bounded_text(value, path, limit):
 
 
 def validate_presentation(data, metrics, case_ids):
-    """Check subject, headline_metric_ids, outcome_metric, metric.group and metric.summary. `metrics` maps id to
-    metric; a metric error names its id, as in `metrics[solved].summary`."""
+    """Check subject, questions, headline_metric_ids, outcome_metric, metric.group and metric.summary. `metrics`
+    maps id to metric; a metric error names its id, as in `metrics[solved].summary`."""
     if "subject" in data:
         bounded_text(data["subject"], "subject", SUBJECT_LIMIT)
+    if "questions" in data:
+        items = data["questions"]
+        require(isinstance(items, list) and 1 <= len(items) <= QUESTION_COUNT,
+                f"questions: expected 1 to {QUESTION_COUNT} items")
+        for index, item in enumerate(items):
+            bounded_text(item, f"questions[{index}]", QUESTION_LIMIT)
     for ident, metric in metrics.items():
         if "group" in metric:
             require(metric["group"] in METRIC_GROUPS, f"metrics[{ident}].group: use quality or cost")

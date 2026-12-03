@@ -185,7 +185,7 @@ class ReportCasesTests(unittest.TestCase):
         self.assertRegex(group(output, "failed"), r'outcome-case-defect"><svg[^>]*>.*?</svg>Case defect</span>')
         self.assertIn("Case defect 1</span>", strip(output))
         # The opened row names the test case's `expected` the pass rule, the term the page defines.
-        self.assertIn('<p class="label">Pass rule</p><pre>', body)
+        self.assertIn('<p class="label">Checks that decide a pass</p><pre>', body)
         self.assertNotIn("grading criteria", output)
         # On a comparison, each cause line in a collapsed row names the version that failed.
         compared = section(render(self.data, "digest"), "dataset")

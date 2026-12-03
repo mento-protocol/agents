@@ -72,8 +72,9 @@ def page(data, digest, css, body):
     Home folder paths in the data show as ~; the CSS and the script hold none, so the script hash is unchanged.
     """
     title, in_title = collapse_home(esc(heading_title(data)))
-    head, in_head = collapse_home(f'<header><h1>{esc(heading_title(data))}</h1>\n<p class="subtitle">{subtitle(data)}</p>\n'
-                                  f'{nav(data)}</header>')
+    # A one-version page has no subtitle: its title and the About block already say what ran.
+    sub = "" if is_one_arm(data) else f'<p class="subtitle">{subtitle(data)}</p>\n'
+    head, in_head = collapse_home(f'<header><h1>{esc(heading_title(data))}</h1>\n{sub}{nav(data)}</header>')
     body, in_body = collapse_home(body)
     home_note = "<br>Paths in a home folder show as ~." if in_title + in_head + in_body else ""
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8">

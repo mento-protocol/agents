@@ -9,9 +9,10 @@ python3 <skill-dir>/scripts/render_report.py \
   --output /tmp/eval-creator-review-demo.html
 ```
 
-The page and this format use one set of terms. A **test case** is one input
-from the dataset with its pass rule; never call it a task, sample or candidate.
-A **trial** is one attempt at one test case, and it passes or fails. State
+The page and this format use one set of terms. A **test case** is one task
+for the agent, with the checks that decide whether it passes; its name is
+always "test case", never task, sample or candidate.
+A **trial** is one attempt at one test case. State
 **trials per test case** for repetitions. An **eval run** executes the selected
 test cases once. A **version** is the thing under test; a comparison holds one
 baseline version and candidate versions. Write `test case`, never a bare
@@ -56,14 +57,18 @@ the supplied evidence. It does not certify that evidence is true.
 
 One template renders every run. The page has these parts, in order:
 
-1. Header: the title, a generated subtitle and the section links. The
-   subtitle names the run's shape: `Baseline run of <version> on N test cases.`
-   or `<baseline> compared with <candidates> on N test cases.` The author does
-   not write it.
+1. Header: the title, a generated subtitle on a comparison only, and the
+   section links. The subtitle names the comparison:
+   `<baseline> compared with <candidates> on N test cases.` The author does
+   not write it. A one-version page has no subtitle, because the title and the
+   About block already say what ran.
 2. Summary: the run line (only for a run that is not complete), "About this
    eval" (`subject`, then `purpose`), the question, the tiles, the "How to
    read this" row, the answer with its `Next` line, and the outcome strip. The
-   question shows large, with its label above it. The tiles are up to 4
+   question shows large, with its label above it. With `questions`, each
+   question shows on a line of its own at the same size, without bullets,
+   across the full width of the card, and the label reads "Questions" for two
+   or more; `decision` is then not shown. The tiles are up to 4
    headline numbers, then the cost tile (described below) and the repair tile
    when they apply. The summary holds at most 5 tiles; when both extra tiles
    apply, the last headline number drops. The "How to read this" row defines
@@ -103,25 +108,29 @@ One template renders every run. The page has these parts, in order:
    Expand all and Collapse all; the three need the script), then the test case
    list in groups: "Failed · N", "Not graded · N" and "Passed · N". A failed
    row with a review shows its cause under the title. The opened row shows the
-   result, the tags, the input and the "Pass rule" (the test case's
-   `expected`).
+   result, the tags, the input and "Checks that decide a pass" (the test
+   case's `expected`).
 6. The setup section, on a comparison or a briefing only: each version with its
    changes, and the dataset with its provenance. Its heading is
    "Versions compared" for a comparison and "What will run" for a one-arm
-   briefing. A one-arm run that has started has no setup section: the
-   subtitle names the version and the test case count, and one short quiet
-   line under the Test cases heading says what the version is (its `changes`,
-   without an entry that only names the baseline or repeats the subtitle) and
+   briefing. A one-arm run that has started has no setup section: the title
+   and the About block say what ran, and one short quiet line under the Test
+   cases heading says what the version is (its `changes`, without an entry
+   that only names the baseline or the version and its test case count) and
    the runtime, each part of the runtime once, such as `Version plain: no
    skills · Runtime Fictional runner 2.4, model-x high`. Without `artifacts`
    the line also names the revision that produced the result, as
-   `Revision fictional release 3`; a revision that is a long hash shows its
-   first 8 characters, and a valid `revision_url` makes it a link whose title
-   holds the full revision. The renderer drops a
+   `Revision fictional release 3`. A valid `revision_url` makes the revision
+   a link whose title holds the full revision. The renderer drops a
    repeated entry, a final period, and a part that holds a path or a hash of
    32 or more hex digits, and cuts the line at a word near 160 characters. No
    fact shows twice. The dataset version and provenance show only in Raw
-   results, which also list the revision when `artifacts` link files.
+   results, which also list the revision when `artifacts` link files. Both
+   places shorten a revision by one rule: a revision of 12 or more hex
+   digits with at least one letter, such as a commit hash, shows its first 8
+   characters, and the page drops the rest; the JSON and a link's title keep
+   it. A revision of digits only, such as the date stamp `202612031200`, and
+   any shorter revision show in full.
 7. Raw results, only when `artifacts` link framework files. It lists them and
    holds the import provenance; on a one-arm run that has started it also
    lists the dataset, its provenance and the revision. The nav link follows
@@ -246,6 +255,7 @@ All of these are optional. A report without them stays valid.
 | Field                   | Meaning                                                                                                                                                                                                              |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `subject`               | 1 to 300 characters: what is under test, in plain words, such as the app or skill and the kind of work it does. Shown first under "About this eval", before `purpose`.                                                       |
+| `questions`             | 1 to 4 questions (200 characters each), one question of the decision per item. Shown under "Question" (or "Questions") instead of `decision`, one per line; `decision` stays required for older readers.             |
 | `headline_metric_ids`   | 1 to 4 unique IDs from `metrics`: the numbers to show first.                                                                                                                                                         |
 | `outcome_metric`        | ID of the metric that decides pass or fail for each test case. It must be a `percent` or `fraction` metric with `aggregation: "binary_mean"` and direction `higher`. Default: the first metric that meets this rule. |
 | `metrics[].group`       | `quality` or `cost`. Default from the unit: tokens, dollars, time, requests, calls and turns are `cost`; every other unit is `quality`.                                                                              |
@@ -291,8 +301,10 @@ green. In the strip, a test case with no graded trial has a dashed edge. Up to 6
 test cases, a strip cell shows the whole test case ID, wrapped onto more lines when it
 is long.
 
-Every failure in What we learned has the same rows: the version, test case and mark,
-the test case title, the cause and an `Action:` line. Without an `action`, a fair
+Every failure in What we learned has the same shape. The test case title leads,
+with the ID link, the mark and, on a comparison, the version behind it on the same
+line. The cause follows on its own line in regular weight, then an `Action:` line.
+Without an `action`, a fair
 failure reads `Action: none. The test case is fair; keep it.` and a case defect reads
 `Action: none supplied.` The "How to read this" row defines each word the page shows. It
 adds `Required check` and `Reported check` when a metric or a finding names
@@ -378,8 +390,9 @@ keys) still renders as one paragraph. The section is left out when
 it would repeat the answer box. The summary's "How to read this" row, between
 the tiles and the answer, defines test case and trial, and each of these that
 the page shows: required check, reported check, each failure kind, Regressed
-and Fixed. Each definition has at most 14 words, so the row fits the first
-screen. Define any other
+and Fixed. Each definition is one or two complete sentences of at most 17
+words, so the row fits the first screen. A reported check is an extra check:
+its result shows as a warning signal and never changes pass or fail. Define any other
 harness-specific word where it first appears, in `answer`, `text`, a learning
 or a finding.
 
@@ -434,7 +447,8 @@ reference. A manual review accepted 1 more solution than the grade.`
 The answer box uses green for improvement, red for regression, amber for
 inconclusive, blue for baseline-only, and gray for incomplete. Improvement,
 Regression, Inconclusive and Incomplete also show a status chip; baseline-only
-shows none, because the subtitle already names a baseline run. The box holds
+shows none, because a one-version page is a baseline run and its title and
+About block say what ran. The box holds
 the answer and, when `next_steps` exist, a `Next` line with the first step; it
 shows nothing for a missing next step. A planned briefing can omit the conclusion.
 An improvement or baseline-only claim requires a complete run. Baseline-only

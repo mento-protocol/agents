@@ -882,15 +882,23 @@ footer {
   max-width: var(--measure);
   text-wrap: pretty;
 }
-/* The question is the page's second voice: one step below the h1, as large as a tile value. */
+/* The question is the page's second voice: one step below the h1, as large as a tile value. It uses the card's
+   full width; a balanced wrap would end every line short of the edge. */
 .question-text {
   margin: 0;
-  max-width: 62ch;
   font-size: var(--fs-6);
   font-weight: 600;
   line-height: 1.25;
   letter-spacing: -0.015em;
-  text-wrap: balance;
+  text-wrap: pretty;
+}
+/* Several questions: one per line, no bullets, a small gap between them. */
+.question-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
 }
 .verdict-key {
   font-weight: 700;
@@ -1104,11 +1112,10 @@ footer {
 .failure p {
   margin: 0 0 var(--space-1);
 }
-.failure-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
+/* The title leads; the ID link, the mark and, on a comparison, the version follow it on the same line and wrap
+   with the text. */
+.failure-head > * + * {
+  margin-left: var(--space-2);
 }
 .failure-variant {
   font-size: var(--fs-2);
@@ -1118,10 +1125,9 @@ footer {
 .case-ref {
   white-space: nowrap;
 }
+/* Inline, so its padding widens the hit area without making the title's line taller. */
 .failure-head .case-ref {
-  display: inline-block;
-  min-height: 24px;
-  padding: 2px 0;
+  padding-block: 4px;
   font:
     650 var(--fs-2)/1.5 ui-monospace,
     SFMono-Regular,
@@ -1129,10 +1135,10 @@ footer {
     monospace;
 }
 .failure-head .outcome {
-  align-self: center;
+  vertical-align: 0.0625rem;
 }
 .failure-title {
-  font-weight: 600;
+  font-weight: 650;
   overflow-wrap: anywhere;
 }
 .failure-action-default {
@@ -2101,12 +2107,9 @@ section > .run-facts {
     min-width: 44px;
   }
   /* An inline ID link gets a taller hit area that does not move the text. */
-  .case-ref {
-    padding-block: 10px;
-  }
+  .case-ref,
   .failure-head .case-ref {
-    min-width: 44px;
-    min-height: 44px;
+    padding-block: 10px;
   }
   /* Inline id links in a tile: a taller hit area that does not move the text. */
   .tile-sub a {

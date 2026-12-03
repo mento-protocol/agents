@@ -121,7 +121,8 @@ class ConclusionTests(unittest.TestCase):
         no_action = section(output, "conclusion").split('href="#case-scope-leak"', 1)[1].split("</li>", 1)[0]
         self.assertIn('<p class="failure-action failure-action-default"><span class="failure-action-label">Action:</span>'
                       ' none. The test case is fair; keep it.</p>', no_action)
-        self.assertIn('<p class="failure-title">A parameter rename breaks a keyword caller</p>', output)
+        self.assertIn('<p class="failure-head"><span class="failure-title">A parameter rename breaks a keyword caller'
+                      '</span>', output)
 
     def test_variant_label_only_on_a_multi_arm_page(self):
         learned = section(render(self.data, "digest"), "conclusion")
@@ -177,11 +178,22 @@ class ConclusionTests(unittest.TestCase):
         self.assertNotIn("Terms used in this report", output)
         self.assertNotIn('class="terms"', section(output, "conclusion"))
 
-    def test_each_term_definition_has_at_most_fourteen_words(self):
+    def test_each_term_definition_is_short_and_complete(self):
+        """The owner's wordings: complete sentences of at most 17 words, so the row fits the first screen."""
         definitions = [m for _, m in TERMS] + [m for _, _, m in CHECK_TERMS]
         definitions += list(KIND_TERMS.values()) + list(CHANGE_TERMS.values())
         for meaning in definitions:
-            self.assertLessEqual(len(meaning.split()), 14, meaning)
+            self.assertLessEqual(len(meaning.split()), 17, meaning)
+            self.assertTrue(meaning[0].isupper() and meaning.endswith("."), meaning)
+        self.assertEqual(dict((t, m) for t, _, m in CHECK_TERMS), {
+            "Required check": "A check that belongs to the test case. A trial passes only when every required "
+                              "check passes.",
+            "Reported check": "An extra check. Its result is shown as a warning signal and never changes pass or "
+                              "fail."})
+        self.assertEqual(KIND_TERMS, {
+            "fair-failure": "The version really failed what the test case asks. The test case stays.",
+            "case-defect": "The test case itself is wrong, so its failures say nothing about the version. "
+                           "Repair it first."})
 
     def test_old_conclusions_render_without_new_fields(self):
         self.data["conclusion"] = {"status": "regression", "text": "A fictional explanation."}
@@ -230,8 +242,8 @@ class ConclusionTests(unittest.TestCase):
         terms = terms_row(output)
         self.assertEqual(term_names(output),
                          ["Test case", "Trial", "Required check", "Reported check", "Fair failure"])
-        self.assertIn("<dd>A check that decides pass or fail.</dd>", terms)
-        self.assertIn("<dd>A check that is recorded only. It never changes pass or fail.</dd>", terms)
+        self.assertIn(f"<dd>{CHECK_TERMS[0][2]}</dd>", terms)
+        self.assertIn(f"<dd>{CHECK_TERMS[1][2]}</dd>", terms)
         # The author's labels stay as supplied.
         self.assertIn('<dt>Failed required <span class="label-end">checks<', output)
         self.assertIn("<dt>Reported checks</dt>", learned)
@@ -283,8 +295,11 @@ class ConclusionTests(unittest.TestCase):
             self.assertTrue(items)
             for item in items:
                 parts = re.findall(r'<p class="([a-z -]+)"', item)
-                self.assertEqual([p.split()[0] for p in parts],
-                                 ["failure-head", "failure-title", "failure-cause", "failure-action"], item)
+                self.assertEqual([p.split()[0] for p in parts], ["failure-head", "failure-cause", "failure-action"],
+                                 item)
+                # The title leads the head; the ID link and the mark follow it on the same line.
+                self.assertRegex(item, r'^<p class="failure-head"><span class="failure-title">[^<]+</span>'
+                                       r'<a class="case-ref" href="#case-[^"]+">[^<]+</a><span class="outcome ')
         defect = re.findall(r'<li class="failure">(.*?)</li>', section(render(data, "digest"), "conclusion"))[0]
         self.assertIn('<span class="failure-action-label">Action:</span> none supplied.</p>', defect)
         self.assertNotIn("is fair; keep it", defect)

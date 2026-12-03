@@ -4,7 +4,8 @@ import re
 from report_cases import WORDS, case_outcomes, glyph
 from report_html import arm_labels, esc, heading, is_one_arm, ordered_variants, prose
 
-# A baseline-only answer has no status chip: the subtitle already says the run is a baseline run.
+# A baseline-only answer has no status chip: a one-version page is a baseline run, and its title and About block
+# say what ran.
 STATUS_LABELS = {
     "improvement": "Improvement",
     "regression": "Regression",
@@ -14,24 +15,25 @@ STATUS_LABELS = {
 KIND_LABELS = {"case-defect": "Case defect", "fair-failure": "Fair failure"}
 KIND_ORDER = ("case-defect", "fair-failure")
 TERMS = (
-    ("Test case", "One input from the dataset with its pass rule."),
-    ("Trial", "One attempt at one test case. A trial passes or fails."),
+    ("Test case", "One task for the agent, with the checks that decide whether it passes."),
+    ("Trial", "One attempt at one test case."),
 )
 FAIR_ACTION = "none. The test case is fair; keep it."
 REPORTED_NOTE = "Reported checks only: they are not part of the required-check count or the grade."
 NO_ACTION = "none supplied."
 CHECK_TERMS = (
-    ("Required check", re.compile(r"\brequired checks?\b", re.IGNORECASE), "A check that decides pass or fail."),
+    ("Required check", re.compile(r"\brequired checks?\b", re.IGNORECASE),
+     "A check that belongs to the test case. A trial passes only when every required check passes."),
     ("Reported check", re.compile(r"\breported checks?\b", re.IGNORECASE),
-     "A check that is recorded only. It never changes pass or fail."),
+     "An extra check. Its result is shown as a warning signal and never changes pass or fail."),
 )
 CHANGE_TERMS = {
     "regressed": "The test case passed in the baseline and failed in this version.",
     "fixed": "The test case failed in the baseline and passed in this version.",
 }
 KIND_TERMS = {
-    "fair-failure": "The version failed at what the test case tests. Keep the test case.",
-    "case-defect": "The test case or its pass rule is wrong. Repair it before you compare.",
+    "fair-failure": "The version really failed what the test case asks. The test case stays.",
+    "case-defect": "The test case itself is wrong, so its failures say nothing about the version. Repair it first.",
 }
 
 
@@ -95,7 +97,8 @@ def action_line(data, failure):
 
 
 def failure_item(data, failure, outcomes):
-    """One shape for every failure: the head (version, case, mark), the title line, the cause, the action."""
+    """One shape for every failure: the title with the ID link and the mark behind it (and the version on a
+    comparison), then the cause, then the action."""
     titles = {c["id"]: c["title"] for c in data["dataset"]["cases"]}
     labels = arm_labels(data)
     case_id = failure["case_id"]
@@ -105,10 +108,9 @@ def failure_item(data, failure, outcomes):
     shown = "regressed" if outcome.get("shown") == "regressed" else failure["kind"]
     word = WORDS[shown] if shown == "regressed" else KIND_LABELS[shown]
     variant = "" if is_one_arm(data) else f'<span class="failure-variant">{esc(labels[variant_id])}</span>'
-    return (f'<li class="failure"><p class="failure-head">{variant}'
+    return (f'<li class="failure"><p class="failure-head"><span class="failure-title">{esc(titles[case_id])}</span>'
             f'<a class="case-ref" href="#case-{esc(case_id)}">{esc(case_id)}</a>'
-            f'<span class="outcome outcome-{shown}">{glyph(shown)}{word}</span></p>'
-            f'<p class="failure-title">{esc(titles[case_id])}</p>'
+            f'<span class="outcome outcome-{shown}">{glyph(shown)}{word}</span>{variant}</p>'
             f'<p class="failure-cause">{prose(data, failure["cause"])}</p>{action_line(data, failure)}</li>')
 
 

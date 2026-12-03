@@ -88,7 +88,9 @@ def heading_title(data):
 
 
 def subtitle(data):
-    """One sentence that names the run's shape: a baseline run or a comparison."""
+    """One sentence that names the run's shape: a baseline run or a comparison. The header shows it only on a
+    comparison; a one-version page's title and About block already say what ran, and the Test cases line uses
+    this sentence to leave out words it already holds."""
     variants = ordered_variants(data)
     base, others = esc(arm_label(data, variants[0])), [esc(arm_label(data, v)) for v in variants[1:]]
     count = cases_text(len(data["dataset"]["cases"]))
@@ -389,9 +391,16 @@ def about_block(data):
 
 
 def question_block(data):
-    """The decision the run informs, large, with its label above it as in the tiles."""
-    return (f'<div class="verdict-question"><p class="label">Question</p>'
-            f'<p class="question-text">{prose(data, data["decision"])}</p></div>')
+    """The decision the run informs, large, with its label above it as in the tiles. `questions`, when supplied,
+    replaces `decision`: one question per line, so a decision made of several questions reads as a list."""
+    questions = data.get("questions")
+    if not questions:
+        return (f'<div class="verdict-question"><p class="label">Question</p>'
+                f'<p class="question-text">{prose(data, data["decision"])}</p></div>')
+    label = "Question" if len(questions) == 1 else "Questions"
+    items = "".join(f'<li class="question-text">{prose(data, q)}</li>' for q in questions)
+    return (f'<div class="verdict-question"><p class="label">{label}</p>'
+            f'<ul class="question-list">{items}</ul></div>')
 
 
 def summary_section(data, outcome_strip=""):
@@ -432,8 +441,8 @@ def is_briefing(data):
 
 
 def has_setup_section(data):
-    """A comparison and a briefing show the setup section. A one-arm run that has started does not: the subtitle
-    names its version and test case count, and the Test cases heading carries the rest."""
+    """A comparison and a briefing show the setup section. A one-arm run that has started does not: the title and
+    the About block say what ran, and the Test cases heading carries the rest."""
     return not is_one_arm(data) or is_briefing(data)
 
 

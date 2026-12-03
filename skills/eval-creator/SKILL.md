@@ -250,9 +250,10 @@ python3 <skill-dir>/scripts/render_report.py \
 ```
 
 Lead the results title with the one or two main findings. The renderer
-writes the subtitle from the run's shape; do not put findings there. Keep the
-original question visible and put a visually highlighted answer directly below
-it. Use the terms test case, trial, trials per test case, eval run and
+writes a comparison's subtitle from the run's shape; a one-version page has
+none. Keep the original question visible and put a visually highlighted answer
+directly below it. Put each question of the decision into `questions`, one per
+item. Use the terms test case, trial, trials per test case, eval run and
 version; never call a test case a task, sample or candidate. Supply `subject`
 (what is under test) and `purpose` (why this run exists and which decision it
 feeds) so a reader who knows nothing sees both in the first screen.
@@ -283,8 +284,8 @@ and its main result in about 80 characters; do not start with `Results:` or use
 arm IDs such as `A`. Color the answer by its conclusion: green for improvement, red for regression,
 amber for inconclusive, blue for baseline-only, and gray for incomplete. Each
 status except baseline-only also shows its label, so color is not the only
-signal; a baseline-only answer shows no status chip, because the subtitle
-already names a baseline run. State what the evidence
+signal; a baseline-only answer shows no status chip, because a one-version
+page is a baseline run. State what the evidence
 supports and the main limit; do not infer a winner from execution completion. Use the same briefing so the reader can compare
 intent with evidence. State the conclusion as supported improvement, regression,
 baseline only, inconclusive, or incomplete, with the reason.

@@ -8,6 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from render_report import render
+from report_conclusion import TERMS
 from report_html import collapse_home, esc
 from report_script import REPORT_SCRIPT, content_security_policy
 
@@ -265,15 +266,14 @@ class VocabularyTests(unittest.TestCase):
             self.assertIn("test case", words)
             bare = re.findall(r".{0,30}(?<!test )(?<!Test )\b[Cc]ases?\b(?! defect).{0,30}", words)
             self.assertEqual(bare, [])
+            # The owner's definition of a test case says what one is ("One task for the agent"); no other renderer
+            # text uses those words.
+            words = words.replace(dict(TERMS)["Test case"], " ")
             self.assertIsNone(re.search(r"\b(?:task|sample|instance)s?\b", words, re.IGNORECASE))
 
     def test_terms_define_test_case_and_trial_without_task(self):
-        from report_conclusion import TERMS
-        self.assertEqual([term for term, _ in TERMS], ["Test case", "Trial"])
-        for _, meaning in TERMS:
-            self.assertNotIn("task", meaning)
-            self.assertLessEqual(len(meaning.split()), 14)
-        self.assertIn("passes or fails", dict(TERMS)["Trial"])
+        self.assertEqual(TERMS, (("Test case", "One task for the agent, with the checks that decide whether it passes."),
+                                 ("Trial", "One attempt at one test case.")))
 
 
 def rule(css, selector):

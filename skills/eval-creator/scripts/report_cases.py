@@ -317,7 +317,7 @@ def case_row(data, outcomes, case):
     return (f'<details class="case" id="case-{ident}"><summary>{mark}<strong class="case-id">{ident}</strong>'
             f'<span class="case-title">{esc(case["title"])}</span>{cause}</summary>'
             f'<div class="case-content">{result}{all_tags}<p class="label">Input</p><pre>{esc(case["input"])}</pre>'
-            f'<p class="label">Pass rule</p><pre>{esc(case["expected"])}</pre></div></details>')
+            f'<p class="label">Checks that decide a pass</p><pre>{esc(case["expected"])}</pre></div></details>')
 
 
 def case_list(data):
@@ -381,8 +381,8 @@ def short_runtime(runtime):
 
 
 def version_changes(data, subtitle_text):
-    """What the version is, from its `changes`: an entry that only names the baseline or repeats the subtitle,
-    such as `Baseline of this report.`, says nothing new and is left out."""
+    """What the version is, from its `changes`: an entry that only names the baseline or repeats the run-shape
+    sentence (`subtitle`), such as `Baseline of this report.`, says nothing new and is left out."""
     said = words(subtitle_text) | RUN_FACTS_FILLER
     return [c for c in clean_parts(data["variants"][0]["changes"]) if not words(c) <= said]
 
@@ -408,7 +408,8 @@ def short_revision(variant):
 def run_facts(data, subtitle_text):
     """A one-arm run that has started has no setup section. One quiet line under the Test cases heading says what
     the version is, what ran it and, when no Raw results section lists it, which revision produced the result; the
-    subtitle already names the version and the test case count. The dataset provenance and version stay in the
+    title and the About block say what ran, so the line leaves out the words of the run-shape sentence
+    (`subtitle`), which names the version and the test case count. The dataset provenance and version stay in the
     JSON and in Raw results. The line holds about RUN_FACTS_LIMIT characters at most, cut at a word. A revision
     links to its `revision_url`, whose title holds the full revision."""
     variant = data["variants"][0]
