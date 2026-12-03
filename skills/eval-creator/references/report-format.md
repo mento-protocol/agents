@@ -23,9 +23,10 @@ opens a test case row when a link to it is clicked; the page reads in full
 without it. The Content Security Policy allows that script by its
 SHA-256 hash and nothing else. Open the page in a browser. Test case outputs,
 grading reasons and search remain in the framework export. The page opens with
-a summary: the question, headline numbers, the author's answer, the next step,
-the outcome strip and one line of run progress. The sections below it follow
-the order in "Page layout".
+a summary: what the eval is about, the question, headline numbers, the
+author's answer, the next step and the outcome strip; a run that is not complete
+also shows one line of run progress. The sections below it follow the order in
+"Page layout".
 In visible text and in hover titles, the page shows a macOS or Linux home
 folder (the user's folder under `Users` or `home` at the root, with or without
 a path after it) as `~`. A `file://` address of a home folder in text
@@ -57,15 +58,20 @@ One template renders every run. The page has these parts, in order:
    subtitle names the run's shape: `Baseline run of <version> on N test cases.`
    or `<baseline> compared with <candidates> on N test cases.` The author does
    not write it.
-2. Summary: the run line, the question, the tiles, the answer with its `Next`
-   line, and the outcome strip. The tiles are up to 4 headline numbers, then
-   the cost tile (described below) and the repair tile when they apply. The
-   strip holds at most 5 tiles; when both extra tiles apply, the last headline
-   number drops. A complete run puts the run line last; any other run
-   puts it first, with its status in words. Below 700 px the answer and its
-   `Next` line come right after the question, before the tiles, so they fit
-   the first screen. Stage, budget and plan sit behind
-   the run line.
+2. Summary: the run line (only for a run that is not complete), "About this
+   eval" (`subject`, then `purpose`), the question, the tiles, the answer with
+   its `Next` line, and the outcome strip. The question shows large, with its
+   label above it. The tiles are up to 4 headline numbers, then the cost tile
+   (described below) and the repair tile when they apply. The strip holds at
+   most 5 tiles; when both extra tiles apply, the last headline number drops.
+   The outcome metric's tile is labelled `Passed`, with a value such as `24/28`
+   and the sub-label `85.7% of 28 trials`; it says `graded trials` only when
+   some planned trials have no grade. A tile whose metric says what it
+   measures (`summary`, or a short first sentence of `definition`) carries an
+   info icon with that text. A complete run shows no run line; any other run
+   puts it first, with its status in words, and keeps stage, budget and plan
+   behind it. Below 700 px the answer and its `Next` line come right after the
+   question, before the tiles, so they fit the first screen.
 3. What we learned: the lead text, the labelled rows (Failures, findings,
    Limits, Next steps) and the closed "Terms used in this report" list.
 4. Results: quality and cost metrics in separate groups, grader agreement,
@@ -74,8 +80,8 @@ One template renders every run. The page has these parts, in order:
 5. Test cases: the controls (a failed-only filter with its status line, and
    Expand all and Collapse all; the three need the script), then the test case list
    grouped by outcome, failures first.
-6. The setup section: the purpose, each version with its changes, and the
-   dataset with its provenance. Its heading is "What ran" for one arm and
+6. The setup section: each version with its changes, and the dataset with its
+   provenance. The purpose shows once, in the summary. Its heading is "What ran" for one arm and
    "Versions compared" otherwise.
 7. Supporting evidence.
 
@@ -152,8 +158,9 @@ that starts with `Results:` and the ID, or the ID followed by a verb such as
 `A faster prompt` and the `A/B` in `A/B test` do not count. A comparison page
 always keeps its title. The run title is a sentence: the arm label, the first
 headline metric's counts, and the number of case defects in
-`conclusion.failures`, for example `Vanilla solved 14 of 16 graded trials; 1
-test case needs repair`.
+`conclusion.failures`, for example `Vanilla passed 14 of 16 trials; 1 test case
+needs repair`. The outcome metric always reads `passed`, whatever its label.
+The title says `graded trials` only when some planned trials have no grade.
 
 The page names each version by one label everywhere: header, tiles, tables,
 outcome strip, test case rows and failures. When a label starts with a letter code
@@ -170,9 +177,11 @@ All of these are optional. A report without them stays valid.
 
 | Field                   | Meaning                                                                                                                                                                                                         |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subject`               | 1 to 300 characters: what is under test, in plain words, such as the app or skill and the kind of task. Shown first under "About this eval", before `purpose`.                                                  |
 | `headline_metric_ids`   | 1 to 4 unique IDs from `metrics`: the numbers to show first.                                                                                                                                                    |
 | `outcome_metric`        | ID of the metric that decides pass or fail for each test case. It must be a `percent` or `fraction` metric with `aggregation: "binary_mean"` and direction `higher`. Default: the first metric that meets this rule. |
 | `metrics[].group`       | `quality` or `cost`. Default from the unit: tokens, dollars, time, requests, calls and turns are `cost`; every other unit is `quality`.                                                                         |
+| `metrics[].summary`     | 1 to 160 characters: what the number measures, in plain words, shown in the metric's info tooltip. For a time metric, say what is timed and per what. Default: the first sentence of `definition` when it fits. |
 | `conclusion.failures`   | One entry per failed test case. See below.                                                                                                                                                                           |
 | `conclusion.findings`   | 1 to 6 labelled results, each `label` (40 characters at most, unique) and `text` (480 at most).                                                                                                                 |
 | `conclusion.limits`     | 1 to 5 sentences (240 characters each) on what the run cannot show.                                                                                                                                             |
@@ -487,8 +496,8 @@ not infer comparable scope or derive confidence intervals.
 Both `usage` (evaluated system) and `overhead` (evaluation and grading) accept
 nullable `input_tokens`, `cached_input_tokens`, `output_tokens`, `seconds`, and
 `cost_usd`. Run totals in the results section show time (as
-"Summed trial time") and tokens; the run line shows wall-clock time for the whole
-run. On a comparison they form a table, and a scope with no value in any version
+"Summed trial time") and tokens; for a run that is not complete, the run line
+shows wall-clock time for the whole run. On a comparison they form a table, and a scope with no value in any version
 shows one "Not recorded." row. A one-arm run shows the four totals as a stat
 row, and a scope with no value is one line, such as "Eval setup and grading:
 not recorded."

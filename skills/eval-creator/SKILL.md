@@ -139,8 +139,10 @@ The first screen must answer:
 5. How many calls are planned, how long may they run, and what will they consume?
 
 The renderer answers 2 to 4 on a planned run: it puts the setup and the rules
-directly after the summary. Supply `purpose`, each version's `changes`,
-`dataset.provenance` and `guardrails`.
+directly after the summary. Supply `subject` (what is under test), `purpose`
+(why this run exists and which decision it feeds), each version's `changes`,
+`dataset.provenance` and `guardrails`. The summary shows `subject` and
+`purpose` first, so a reader who knows nothing sees both in the first screen.
 
 Link inspectable test cases, including inputs and expected behavior, through the
 framework export or a suitable existing artifact. Explain each candidate's

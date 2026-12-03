@@ -98,9 +98,10 @@ class PageEndTests(unittest.TestCase):
 
 
 class LabelTests(unittest.TestCase):
-    def test_both_times_carry_their_basis(self):
+    def test_summed_time_carries_its_basis(self):
+        """A complete run shows no wall-clock line; the summary tests cover its basis for an unfinished run."""
         output = render(one_arm(demo()), "digest")
-        self.assertIn("wall clock", output)
+        self.assertNotIn("wall clock", output)
         self.assertIn('data-resource="seconds"><dt>Summed trial time</dt>', output)
         self.assertNotIn("Recorded time", output)
 
@@ -198,9 +199,10 @@ class CssFloorTests(unittest.TestCase):
         self.assertIn("display: block", self.rule(".tile-arm"))
 
     def test_phone_puts_the_answer_after_the_question(self):
-        """Below 700 px the answer and its Next line move up; an unfinished-run line stays first."""
+        """Below 700 px the answer and its Next line move up; an unfinished-run line stays first, then About."""
         phone = CSS[CSS.index("@media (max-width: 700px)"):]
-        self.assertIn(".verdict > .run-line:first-child {\n    order: -3;", phone)
+        self.assertIn(".verdict > .run-line:first-child {\n    order: -4;", phone)
+        self.assertIn(".verdict > .verdict-about {\n    order: -3;", phone)
         self.assertIn(".verdict > .verdict-question {\n    order: -2;", phone)
         self.assertIn(".verdict > .answer {\n    order: -1;", phone)
         self.assertIn(".demo-more {\n    display: none;", phone)

@@ -38,6 +38,7 @@
     ]
   },
   "title": "Requiring a failure path cut false findings but missed a known bug",
+  "subject": "A code review skill reads a small fictional pull request in each test case and reports the defects it finds.",
   "purpose": "Compare the current /review skill with a candidate that must cite the changed code, trace an affected caller, and describe a triggering input before reporting a defect.",
   "decision": "Should /review require a traced failure path for every finding?",
   "headline_metric_ids": ["missed", "unsupported"],

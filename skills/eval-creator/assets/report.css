@@ -828,7 +828,7 @@ footer {
   max-width: var(--measure);
 }
 
-/* Verdict strip: question, headline tiles, answer, run line. */
+/* Verdict strip: about, question, headline tiles, terms, answer, outcome strip. */
 .verdict {
   background: var(--white);
   border: 1px solid var(--line);
@@ -837,12 +837,29 @@ footer {
   display: grid;
   gap: var(--space-5);
 }
-.verdict-question {
+.verdict .label {
+  margin-bottom: var(--space-1);
+}
+/* What is under test and why the run exists: two short paragraphs side by side when there is room. */
+.about-text {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-2) var(--space-6);
+}
+.about-text p {
   margin: 0;
-  font-size: var(--fs-4);
-  line-height: 1.45;
-  font-weight: 600;
   max-width: var(--measure);
+  text-wrap: pretty;
+}
+/* The question is the page's second voice: one step below the h1, as large as a tile value. */
+.question-text {
+  margin: 0;
+  max-width: 62ch;
+  font-size: var(--fs-6);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 .verdict-key {
   font-weight: 700;
@@ -1113,10 +1130,6 @@ footer {
   font-size: var(--fs-2);
   color: var(--muted);
 }
-.verdict > .run-line:last-child {
-  border-top: 1px solid var(--line);
-  padding-top: var(--space-4);
-}
 .run-line > summary {
   display: flex;
   flex-wrap: wrap;
@@ -1170,12 +1183,7 @@ footer {
   font-weight: 600;
 }
 
-/* What ran: purpose, versions and dataset, each stated once. */
-.setup-purpose {
-  max-width: var(--measure);
-  font-size: var(--fs-3);
-  margin-bottom: var(--space-4);
-}
+/* What ran: versions and dataset, each stated once. */
 .setup-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1609,7 +1617,6 @@ th {
 }
 .note,
 .panel > p,
-.setup-purpose,
 section > .hint {
   max-width: var(--measure);
 }
@@ -1700,8 +1707,11 @@ section > .hint {
     padding: var(--space-4);
   }
   /* The takeaway and the next step come right after the question, inside the first screen. A run line that
-     reports an unfinished run stays on top. */
+     reports an unfinished run stays on top, then what the eval is about. */
   .verdict > .run-line:first-child {
+    order: -4;
+  }
+  .verdict > .verdict-about {
     order: -3;
   }
   .verdict > .verdict-question {

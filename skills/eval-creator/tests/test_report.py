@@ -36,9 +36,7 @@ class ReportTests(unittest.TestCase):
         output = render(self.data, "test-digest")
         self.assertIn("SYNTHETIC DEMONSTRATION", output)
         self.assertIn("4 of 4 trials completed", output)
-        self.assertIn("8 of 8 trials completed across 2 versions", output)
         self.assertIn("Sum over 4 graded trials", output)
-        self.assertIn("3 min 22 s wall clock of a 20 min limit", output)
         self.assertIn("Better vs baseline", output)
         self.assertIn("Worse vs baseline", output)
         self.assertIn("Keep the current /review skill", output)
@@ -46,6 +44,8 @@ class ReportTests(unittest.TestCase):
         self.make_incomplete()
         partial = render(self.data, "test-digest")
         self.assertIn("2 of 4 trials completed", partial)
+        self.assertIn("6 of 8 trials completed across 2 versions", partial)
+        self.assertIn("3 min 22 s wall clock of a 20 min limit", partial)
         self.assertIn("Candidate incomplete", partial)
         self.assertNotIn("Better vs baseline", partial)
 
@@ -61,6 +61,7 @@ class ReportTests(unittest.TestCase):
                 validate(self.data)
 
     def test_run_time_is_explicit_unknown_and_optional_conclusion_is_inert(self):
+        self.make_incomplete()
         self.data["run"]["elapsed_seconds"] = None
         self.data["conclusion"]["text"] = '<img src="x" onerror="alert(1)">'
         output = render(self.data, "digest")
@@ -112,7 +113,7 @@ class ReportTests(unittest.TestCase):
         self.data["conclusion"]["text"] = "The <em>candidate</em> missed the known defect."
         output = render(self.data, "digest")
         question, answer, setup = (output.index(marker) for marker in
-                                   ("Question</span>", 'answer-status">Regression', 'id="setup"'))
+                                   ('class="question-text"', 'answer-status">Regression', 'id="setup"'))
         self.assertLess(question, answer)
         self.assertLess(answer, setup)
         self.assertIn("Keep the baseline. &lt;b&gt;No&lt;/b&gt; candidate wins.", output)

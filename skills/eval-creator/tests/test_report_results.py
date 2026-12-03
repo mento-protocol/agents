@@ -63,7 +63,7 @@ class ReportResultsTests(unittest.TestCase):
         data["headline_metric_ids"] = ["correct", "tokens", "answer_seconds"]
         output = render(data, "digest")
         self.assertNotIn("(seconds)", output)
-        self.assertIn("<dt>Time to answer</dt>", section(output, "summary"))
+        self.assertIn("<dt>Time to answer<span class=\"has-info\">", section(output, "summary"))
         stat = block(section(output, "scores"), 'data-metric="answer_seconds"', "</div>")
         self.assertIn("<dt>Time to answer</dt>", stat)
         self.assertIn("3 min 7 s", stat)
@@ -74,7 +74,7 @@ class ReportResultsTests(unittest.TestCase):
         self.assertEqual(cost.count("mean per trial"), 1)
         self.assertIn('<dd class="stat-meta"></dd>', tokens)
         self.assertIn("1.73M", tokens)
-        self.assertIn("1.73M", block(section(output, "summary"), "<dt>Tokens per trial</dt>", "</div>"))
+        self.assertIn("1.73M", block(section(output, "summary"), "<dt>Tokens per trial", "</div>"))
         counted = block(section(output, "scores"), 'data-metric="correct"', "</div>")
         self.assertNotIn("mean per trial", counted)
 
@@ -208,7 +208,8 @@ class ReportResultsTests(unittest.TestCase):
 
     def test_definitions_live_in_disclosure_once(self):
         for data in (self.data, self.one_arm()):
-            output = render(data, "digest")
+            # A headline tile's info tooltip may quote the definition's first sentence; that is not a repeat.
+            output = re.sub(r'<span class="tip[^"]*" role="tooltip"[^>]*>.*?</span>', "", render(data, "digest"))
             for metric in data["metrics"]:
                 with self.subTest(metric=metric["id"], arms=len(data["variants"])):
                     self.assertEqual(output.count(metric["definition"]), 1)

@@ -8,6 +8,7 @@ import re
 
 from report_comparison import scoped_results
 from report_html import cases_text, display, esc
+from report_schema_extras import METRIC_SUMMARY_LIMIT
 
 COST_UNITS = {"tokens", "token", "usd", "dollars", "seconds", "second", "sec", "s",
               "milliseconds", "ms", "requests", "calls", "turns"}
@@ -53,6 +54,20 @@ def display_label(metric):
         rest = total.group(1)
         label = f"{rest[:1].upper()}{rest[1:]} per trial"
     return label
+
+
+FIRST_SENTENCE = re.compile(r"\S.*?[.!?](?=\s|\Z)", re.DOTALL)
+
+
+def metric_summary(metric):
+    """What the metric measures, in a few plain words, for its info tooltip; empty when there is nothing short.
+
+    The author's `summary`, else the first sentence of `definition` when it fits METRIC_SUMMARY_LIMIT."""
+    if metric.get("summary"):
+        return metric["summary"]
+    found = FIRST_SENTENCE.match(str(metric.get("definition", "")).strip())
+    sentence = found.group(0) if found else str(metric.get("definition", "")).strip()
+    return sentence if 0 < len(sentence) <= METRIC_SUMMARY_LIMIT else ""
 
 
 def per_trial_text(metric):
