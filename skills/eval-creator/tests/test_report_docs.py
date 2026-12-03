@@ -56,8 +56,9 @@ class ReportDocsTest(unittest.TestCase):
         for name in ("What we learned", "Results", "Test cases", "Versions compared",
                      "What will run", "Rules this eval follows", "How to read this",
                      "How these results were measured", "Quality of the solutions",
-                     "Totals for the whole run", "Raw results"):
-            self.assertIn(name, layout)
+                     "Totals for the whole run", "Raw results", "Back to the summary",
+                     "no visible footer", "colour bar", "Cost at API list prices"):
+            self.assertIn(name, " ".join(layout.split()))
         for name in ("What we learned", "Versions compared", "How to read this",
                      "How these results were measured", "Quality of the solutions",
                      "Totals for the whole run", "Raw results", "Failed · 2<"):
@@ -107,6 +108,14 @@ class ReportDocsTest(unittest.TestCase):
         for field in ("`variants[].usage.list_price_usd`", "`variants[].overhead.list_price_usd`"):
             self.assertIn(field, DOC)
         self.assertIn("Cost at API list prices", DOC)
+
+    def test_docs_give_the_author_writing_rules(self):
+        """Both documents give the rules for text a reader who knows nothing can follow."""
+        for text in (" ".join(SKILL.split()), " ".join(DOC.split())):
+            for phrase in ("what a later comparison compares", "instead of \"it\"", "the grader scores each trial",
+                           "burndown endpoint, a report of the work left in a list over time", "trial agent",
+                           "a fact without a consequence is not a learning", "the challenger"):
+                self.assertIn(phrase.lower(), text.lower(), phrase)
 
     def test_doc_answer_rules_are_present(self):
         rules = DOC[DOC.index("Write the answer so that it agrees"):DOC.index("The answer box uses")]

@@ -135,7 +135,9 @@ Token counts alone do not establish equal resource use across models. If a
 cross-model resource estimate helps the decision, preserve its units, dated rate
 source, formula, applicable service tier, and coverage. Label it as an estimate.
 Do not present a credit estimate as measured subscription allowance or an actual
-bill. Omit dollar amounts by default for subscription runs.
+bill. For a subscription run, show dollars only as the per-run report's
+"Cost at API list prices" total (`list_price_usd`), when the owner wants a
+proxy for spend.
 
 Keep quality, time, and resources in separate columns. Avoid a combined score
 that conceals a regression or an unknown. A slower, stronger candidate may suit

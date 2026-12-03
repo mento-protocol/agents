@@ -258,6 +258,16 @@ item. Use the terms test case, trial, trials per test case, eval run and
 version; never call a test case a task, sample or candidate. Supply `subject`
 (what is under test) and `purpose` (why this run exists and which decision it
 feeds) so a reader who knows nothing sees both in the first screen.
+Write `purpose` so that its first two sentences say what the eval finds out
+and why that matters, and one sentence says what a later comparison compares;
+do not write sentences about what the run does not do. Write complete
+sentences with a subject and a verb, repeat the noun instead of "it", and say
+who does what ("the grader scores each trial"). Explain each domain word in
+plain words the first time ("burndown endpoint, a report of the work left in
+a list over time"). Name each agent role once: the trial agent, the reviewer
+and the challenger. Start each learning with what it means and what to do,
+then the evidence; a fact without a consequence is not a learning. Start each
+failure `cause` with why the trial failed.
 Supply `conclusion.answer` as the verdict in plain words: do not repeat a
 number that a tile already shows, and do not contradict the tiles. Use `text`
 for a one-paragraph intro and `learnings` for what the run taught, one point

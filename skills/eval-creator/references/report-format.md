@@ -108,9 +108,12 @@ One template renders every run. The page has these parts, in order:
 4. Results: "Quality of the solutions" and "Cost per trial" (plain "Cost" when
    a cost metric is not a per-trial mean), grader agreement, and
    "Totals for the whole run", which a complete run opens with its elapsed
-   time. A comparison adds the closed "How these results were measured"
-   disclosure with the results note and the guardrails; a one-arm page shows
-   no results note.
+   time, and adds "Cost at API list prices" when `list_price_usd` is
+   supplied. On a one-arm page each rate carries a colour bar from green
+   (close to the best possible) to red (far from it), and a group with a bar
+   has one caption under its heading. A comparison adds the closed "How these
+   results were measured" disclosure with the results note and the
+   guardrails; a one-arm page shows no results note.
 5. Test cases: the controls (a failed-only filter with its status line, and
    Expand all and Collapse all; the three need the script), then the test case
    list in groups: "Failed · N", "Not graded · N" and "Passed · N". A failed
@@ -142,6 +145,9 @@ One template renders every run. The page has these parts, in order:
    holds the import provenance; on a one-arm run that has started it also
    lists the dataset, its provenance and the revision. The nav link follows
    the section.
+8. The end of the page: the `Back to the summary` link, and `Read the next
+   steps` when there are two or more next steps. There is no visible footer;
+   the source digest and the offline notice are `meta` tags in the head.
 
 A planned run (`run.status` is `planned`) is a briefing. It moves the setup
 section directly after the summary, before What we learned and Results, and
@@ -424,7 +430,24 @@ or a finding.
 Write `subject` (what is under test, such as the app or skill and the kind of
 work it does) and `purpose` (why this run exists and which decision it feeds) so that
 a reader who knows nothing sees both in the first screen, under "About this
-eval".
+eval". Write every text field for that reader:
+
+- Write `purpose` so that its first two sentences say what the eval finds out
+  and why that matters, and one sentence says what a later comparison
+  compares. Do not write sentences about what the run does not do, such as
+  "Nothing is compared in this run."
+- Put each question of the decision into `questions`, one question per item.
+- Write complete sentences with a subject and a verb. Repeat the noun instead
+  of "it". Say who does what, such as "the grader scores each trial".
+- Explain each domain word in plain words the first time it appears, such as
+  "burndown endpoint, a report of the work left in a list over time".
+- Name each agent role once, the first time it appears: the trial agent that
+  attempts the test case, the reviewer that judges a failure, and the
+  challenger that argues the other side.
+- Start each learning with what it means and what to do, then give the
+  evidence. A fact without a consequence is not a learning.
+- Start each failure `cause` with why the trial failed, then add detail. The
+  page shows the cause on its own line under the test case title.
 
 Write each metric `label` in plain words that say what is counted, such as
 `Trials that timed out`, not a bare word such as `Quality` or `Timed out`.
