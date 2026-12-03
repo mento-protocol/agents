@@ -25,8 +25,8 @@ COMPARISON_NOTE = ("Colours repeat each cell's label. They show measured differe
 TOTALS_NOTE = ("Input includes cached input. Summed trial time adds up each trial's own time; when trials run in "
                "parallel, it is more than the elapsed time of the run.")
 DELTA_NOTE = ("Each candidate cell names its difference from the baseline. More time or more tokens in the "
-              "evaluated workflow counts as worse. Cached input and eval setup stay neutral. A version that did "
-              "not complete the same trials as the baseline shows no difference.")
+              "evaluated workflow counts as worse. Cached input and the setup and grading overhead stay "
+              "neutral. A version that did not complete the same trials as the baseline shows no difference.")
 RESOURCES = (("seconds", "Summed trial time"), ("input_tokens", "Input tokens"),
              ("cached_input_tokens", "Cached input (part of input)"), ("output_tokens", "Output tokens"))
 SCOPES = (("usage", "Evaluated workflow"), ("overhead", "Setup and grading overhead"))

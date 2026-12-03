@@ -1704,6 +1704,13 @@ section > .hint {
     margin-top: var(--space-1);
     border-top: 0;
   }
+  /* A stat's tip already fits its label's width, so it floats there too and does not push the row's values. */
+  .stat .has-info:is(:hover, :focus-within) > .tip {
+    position: absolute;
+    width: 100cqi;
+    margin-top: 0;
+    border-top: 6px solid transparent;
+  }
   header {
     padding: var(--space-5) max(20px, env(safe-area-inset-right)) var(--space-4)
       max(20px, env(safe-area-inset-left));
