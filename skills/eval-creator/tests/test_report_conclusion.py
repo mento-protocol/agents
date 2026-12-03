@@ -179,21 +179,19 @@ class ConclusionTests(unittest.TestCase):
         self.assertNotIn('class="terms"', section(output, "conclusion"))
 
     def test_each_term_definition_is_short_and_complete(self):
-        """The owner's wordings: complete sentences of at most 17 words, so the row fits the first screen."""
+        """The owner's wordings: complete sentences of at most 16 words, so the row fits the first screen."""
         definitions = [m for _, m in TERMS] + [m for _, _, m in CHECK_TERMS]
         definitions += list(KIND_TERMS.values()) + list(CHANGE_TERMS.values())
         for meaning in definitions:
-            self.assertLessEqual(len(meaning.split()), 17, meaning)
+            self.assertLessEqual(len(meaning.split()), 16, meaning)
             self.assertTrue(meaning[0].isupper() and meaning.endswith("."), meaning)
         self.assertEqual(dict((t, m) for t, _, m in CHECK_TERMS), {
-            "Required check": "A check that belongs to the test case. A trial passes only when every required "
-                              "check passes.",
-            "Reported check": "An extra check. Its result is shown as a warning signal and never changes pass or "
-                              "fail."})
+            "Required check": "A check of the test case. A trial passes only when all its required checks pass.",
+            "Reported check": "An extra check. Its result is a warning signal and never changes pass or fail."})
         self.assertEqual(KIND_TERMS, {
             "fair-failure": "The version really failed what the test case asks. The test case stays.",
-            "case-defect": "The test case itself is wrong, so its failures say nothing about the version. "
-                           "Repair it first."})
+            "case-defect": "The test case is wrong. Its failures say nothing about the version. "
+                           "Repair the test case."})
 
     def test_old_conclusions_render_without_new_fields(self):
         self.data["conclusion"] = {"status": "regression", "text": "A fictional explanation."}

@@ -15,7 +15,7 @@ STATUS_LABELS = {
 KIND_LABELS = {"case-defect": "Case defect", "fair-failure": "Fair failure"}
 KIND_ORDER = ("case-defect", "fair-failure")
 TERMS = (
-    ("Test case", "One task for the agent, with the checks that decide whether it passes."),
+    ("Test case", "One input for the agent, with the checks that decide whether a trial passes."),
     ("Trial", "One attempt at one test case."),
 )
 FAIR_ACTION = "none. The test case is fair and stays."
@@ -23,9 +23,9 @@ REPORTED_NOTE = "Reported checks only: they are not part of the required-check c
 NO_ACTION = "none supplied."
 CHECK_TERMS = (
     ("Required check", re.compile(r"\brequired checks?\b", re.IGNORECASE),
-     "A check that belongs to the test case. A trial passes only when every required check passes."),
+     "A check of the test case. A trial passes only when all its required checks pass."),
     ("Reported check", re.compile(r"\breported checks?\b", re.IGNORECASE),
-     "An extra check. Its result is shown as a warning signal and never changes pass or fail."),
+     "An extra check. Its result is a warning signal and never changes pass or fail."),
 )
 CHANGE_TERMS = {
     "regressed": "The test case passed in the baseline and failed in this version.",
@@ -33,7 +33,7 @@ CHANGE_TERMS = {
 }
 KIND_TERMS = {
     "fair-failure": "The version really failed what the test case asks. The test case stays.",
-    "case-defect": "The test case itself is wrong, so its failures say nothing about the version. Repair it first.",
+    "case-defect": "The test case is wrong. Its failures say nothing about the version. Repair the test case.",
 }
 
 

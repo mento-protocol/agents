@@ -283,13 +283,11 @@ class VocabularyTests(unittest.TestCase):
             self.assertIn("test case", words)
             bare = re.findall(r".{0,30}(?<!test )(?<!Test )\b[Cc]ases?\b(?! defect).{0,30}", words)
             self.assertEqual(bare, [])
-            # The owner's definition of a test case says what one is ("One task for the agent"); no other renderer
-            # text uses those words.
-            words = words.replace(dict(TERMS)["Test case"], " ")
             self.assertIsNone(re.search(r"\b(?:task|sample|instance)s?\b", words, re.IGNORECASE))
 
     def test_terms_define_test_case_and_trial_without_task(self):
-        self.assertEqual(TERMS, (("Test case", "One task for the agent, with the checks that decide whether it passes."),
+        self.assertEqual(TERMS, (("Test case", "One input for the agent, with the checks that decide whether a trial "
+                                               "passes."),
                                  ("Trial", "One attempt at one test case.")))
 
 
