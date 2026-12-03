@@ -5,9 +5,10 @@ allows it only by the SHA-256 hash of this exact text. It adds Expand all,
 Collapse all and a failed-only filter to the test case list, a click on a
 link to a test case row opens that row, and Escape hides the tooltip of the
 focused info button or outcome cell while focus stays on it (a mark on its
-parent, cleared when it loses focus) and the tooltip under the pointer (a mark
-on its wrapper, cleared when the pointer leaves it); the page reads in full
-without it.
+parent, cleared when it loses focus) and the tooltip under the pointer (a
+separate hover mark on its wrapper, cleared only when the pointer leaves that
+wrapper, so leaving one wrapper never clears a mark that the keyboard set on
+another); the page reads in full without it.
 Expand all opens only the rows the filter shows; Collapse all closes
 every row, so no hidden row stays open when the filter is cleared. The filter's
 status line gets its text only from counts of test case rows on the page.
@@ -43,15 +44,15 @@ REPORT_SCRIPT = """(() => {
     const control = document.activeElement;
     if (control && control.matches('.info, .outcome-cell')) control.parentElement.dataset.tipHidden = '';
     const hovered = document.querySelector(':hover > .tip');
-    if (hovered) hovered.parentElement.dataset.tipHidden = '';
+    if (hovered) hovered.parentElement.dataset.tipHoverHidden = '';
   });
   document.addEventListener('focusout', (event) => {
     const host = event.target.parentElement;
     if (host && 'tipHidden' in host.dataset) delete host.dataset.tipHidden;
   });
   document.addEventListener('mouseout', (event) => {
-    const host = event.target.closest('[data-tip-hidden]');
-    if (host && !host.contains(event.relatedTarget)) delete host.dataset.tipHidden;
+    const host = event.target.closest('[data-tip-hover-hidden]');
+    if (host && !host.contains(event.relatedTarget)) delete host.dataset.tipHoverHidden;
   });
   if (!box) return;
   box.hidden = false;

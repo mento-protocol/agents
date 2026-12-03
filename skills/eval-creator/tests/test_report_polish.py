@@ -325,7 +325,7 @@ class InfoTipTests(unittest.TestCase):
                       REPORT_SCRIPT)
         self.assertNotIn("blur()", REPORT_SCRIPT)
         # The mark hides every kind of tip, over the hover, focus and phone rules.
-        self.assertIn("display: none !important;", rule(CSS, "[data-tip-hidden] .tip"))
+        self.assertIn("display: none !important;", rule(CSS, ":is([data-tip-hidden], [data-tip-hover-hidden]) .tip"))
 
     def test_label_last_word_and_icon_never_wrap_apart(self):
         from report_html import label_info

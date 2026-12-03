@@ -1322,9 +1322,9 @@ footer {
   display: block;
 }
 /* Escape on a focused info button or outcome cell marks its parent until focus leaves, and the wrapper under the
-   pointer until the pointer leaves; the tip hides and focus stays. It must win over every rule that shows a tip,
-   including the phone rules. */
-[data-tip-hidden] .tip {
+   pointer, with its own hover mark, until the pointer leaves it; the tip hides and focus stays. It must win over
+   every rule that shows a tip, including the phone rules. */
+:is([data-tip-hidden], [data-tip-hover-hidden]) .tip {
   display: none !important;
 }
 .cell-tip-head,
