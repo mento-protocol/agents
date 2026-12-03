@@ -158,7 +158,7 @@ class ReportResultsTests(unittest.TestCase):
         self.assertEqual(metric_group({"unit": "percent"}), "quality")
         for bad in ("speed", None, 1, ""):
             data["metrics"][-1]["group"] = bad
-            with self.subTest(group=bad), self.assertRaisesRegex(ValueError, "metric.group"):
+            with self.subTest(group=bad), self.assertRaisesRegex(ValueError, r"metrics\[tokens\]\.group: "):
                 validate(data)
 
     def test_format_value_rounding(self):

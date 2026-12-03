@@ -32,14 +32,14 @@ def bounded_text(value, path, limit):
 
 def validate_presentation(data, metrics, case_ids):
     """Check subject, headline_metric_ids, outcome_metric, metric.group and metric.summary. `metrics` maps id to
-    metric."""
+    metric; a metric error names its id, as in `metrics[solved].summary`."""
     if "subject" in data:
         bounded_text(data["subject"], "subject", SUBJECT_LIMIT)
-    for metric in metrics.values():
+    for ident, metric in metrics.items():
         if "group" in metric:
-            require(metric["group"] in METRIC_GROUPS, "metric.group: use quality or cost")
+            require(metric["group"] in METRIC_GROUPS, f"metrics[{ident}].group: use quality or cost")
         if "summary" in metric:
-            bounded_text(metric["summary"], "metric.summary", METRIC_SUMMARY_LIMIT)
+            bounded_text(metric["summary"], f"metrics[{ident}].summary", METRIC_SUMMARY_LIMIT)
     if "headline_metric_ids" in data:
         ids = data["headline_metric_ids"]
         require(isinstance(ids, list) and 1 <= len(ids) <= 4 and len(ids) == len(set(map(str, ids)))

@@ -382,8 +382,26 @@ class ReportSummaryTests(unittest.TestCase):
         data["variants"][0]["summary"][0].pop("note")
         self.assertNotIn("tip-tile-correct", render(data, "digest"))
         data["metrics"][0]["summary"] = "x" * 161
-        with self.assertRaisesRegex(ValueError, "metric.summary: expected at most 160 characters"):
+        with self.assertRaisesRegex(ValueError, r"^metrics\[correct\]\.summary: expected at most 160 characters"):
             validate(data)
+
+    def test_summary_fallback_takes_a_clean_first_sentence_of_at_most_160_characters(self):
+        from report_format import metric_summary
+        cases = {
+            "Mean tokens, e.g. input and output, per trial. More.": "Mean tokens, e.g. input and output, per trial.",
+            "Share of trials (see No. 5) that pass. More.": "Share of trials (see No. 5) that pass.",
+            "Prompt A vs. prompt B, i.e. the two versions. More.": "Prompt A vs. prompt B, i.e. the two versions.",
+            "Trials above 1.5 points, etc. and the rest. More.": "Trials above 1.5 points, etc. and the rest.",
+        }
+        for definition, expected in cases.items():
+            with self.subTest(definition=definition):
+                self.assertEqual(metric_summary({"definition": definition}), expected)
+        # Exactly 160 characters fits; 161 does not, and then there is no icon.
+        fits = "x" * 159 + "."
+        self.assertEqual(metric_summary({"definition": fits + " Second sentence."}), fits)
+        self.assertEqual(metric_summary({"definition": "x" + fits + " Second sentence."}), "")
+        # A first sentence that only an abbreviation would have cut short is too long as a whole: no icon.
+        self.assertEqual(metric_summary({"definition": "Share, e.g. " + "y" * 160 + ". More."}), "")
 
     def test_last_metric_tile_opens_its_tip_toward_the_left(self):
         tiles = section(render(self.with_cost_metrics(self.one_arm()), "digest"), "summary")

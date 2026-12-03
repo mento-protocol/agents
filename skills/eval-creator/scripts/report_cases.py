@@ -8,9 +8,8 @@ from report_comparison import comparison
 from report_html import arm_label, cases_text, esc, heading, is_one_arm, ordered_variants
 from report_schema_extras import outcome_metric_id
 
-# The fixed set of outcome kinds. `kind` decides the group and the filter; `shown` is what the page marks.
-# A candidate's change against the baseline shows as Regressed (passed there, failed here) or Fixed (the reverse).
-OUTCOMES = ("fail", "fair-failure", "case-defect", "not-run", "pass")
+# The outcome kinds: `kind` decides the group and the filter; `shown` is what the page marks. A candidate's
+# change against the baseline shows as Regressed (passed there, failed here) or Fixed (the reverse).
 CHANGES = ("regressed", "fixed")
 WORDS = {"fail": "Fail", "fair-failure": "Fair failure", "case-defect": "Case defect",
          "not-run": "Not graded", "pass": "Pass", "regressed": "Regressed", "fixed": "Fixed"}

@@ -45,15 +45,19 @@ def info(text, ident, label, end=False):
 def _case_id_pattern(ids):
     """Exact IDs as whole words in escaped text, longest first; case-sensitive, so an ID that is an English word
     links only when written exactly as the ID. The look-behind skips the inside of a character reference
-    (`&#x27;`, `&amp;`) and of a longer dotted or dashed name; the look-ahead keeps a sentence-final dot out."""
+    (`&#x27;`, `&amp;`), of a longer dotted or dashed name, and of a web address, path or query string (after
+    `/`, `=`, `@`, `~`, `?`, `#` or a backslash); the look-ahead keeps a sentence-final dot out."""
     alternatives = "|".join(re.escape(esc(i)) for i in sorted(ids, key=len, reverse=True))
-    return re.compile(rf"(?<![\w.#&-])(?:{alternatives})(?![\w-])(?!\.[\w-])")
+    return re.compile(rf"(?<![\w.#&/=@~?\\-])(?:{alternatives})(?![\w-])(?!\.[\w-])")
 
 
 def prose(data, value):
-    """The author's text, escaped, with each exact test case ID in it linked to that test case's row."""
+    """The author's text, escaped, with each exact test case ID in it linked to that test case's row.
+
+    Only an ID with at least one letter links: an ID of digits only, such as `1` or `28`, would link every
+    count in the text."""
     text = esc(value)
-    ids = tuple(c["id"] for c in (data.get("dataset") or {}).get("cases") or [])
+    ids = tuple(c["id"] for c in (data.get("dataset") or {}).get("cases") or [] if re.search(r"[A-Za-z]", c["id"]))
     if not ids:
         return text
     return _case_id_pattern(ids).sub(lambda m: f'<a class="case-ref" href="#case-{m.group(0)}">{m.group(0)}</a>', text)

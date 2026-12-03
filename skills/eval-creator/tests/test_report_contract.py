@@ -124,7 +124,7 @@ class ContractTests(unittest.TestCase):
     def test_metric_group(self):
         for bad in ("speed", None, 1, ""):
             self.data["metrics"][1]["group"] = bad
-            self.reject("metric.group: use quality or cost")
+            self.reject(rf"metrics\[{self.data['metrics'][1]['id']}\]\.group: use quality or cost")
         for good in ("quality", "cost"):
             self.data["metrics"][1]["group"] = good
             validate(self.data)

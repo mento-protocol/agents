@@ -56,7 +56,20 @@ def display_label(metric):
     return label
 
 
-FIRST_SENTENCE = re.compile(r"\S.*?[.!?](?=\s|\Z)", re.DOTALL)
+# A sentence ends at `.`, `!` or `?` before a space or the end. A dot between digits, as in `1.5`, is never
+# followed by a space, so it never ends one; an abbreviation's dot is skipped by name.
+SENTENCE_END = re.compile(r"[.!?](?=\s|\Z)")
+ABBREVIATIONS = {"e.g", "i.e", "vs", "no", "etc", "cf", "approx"}
+
+
+def first_sentence(text):
+    """The first sentence of `text`, or the whole text when no sentence end is found."""
+    for end in SENTENCE_END.finditer(text):
+        word = re.split(r"[\s(\[]", text[:end.start()])[-1].lower()
+        if text[end.start()] == "." and word in ABBREVIATIONS:
+            continue
+        return text[:end.end()]
+    return text
 
 
 def metric_summary(metric):
@@ -65,8 +78,7 @@ def metric_summary(metric):
     The author's `summary`, else the first sentence of `definition` when it fits METRIC_SUMMARY_LIMIT."""
     if metric.get("summary"):
         return metric["summary"]
-    found = FIRST_SENTENCE.match(str(metric.get("definition", "")).strip())
-    sentence = found.group(0) if found else str(metric.get("definition", "")).strip()
+    sentence = first_sentence(str(metric.get("definition", "")).strip())
     return sentence if 0 < len(sentence) <= METRIC_SUMMARY_LIMIT else ""
 
 

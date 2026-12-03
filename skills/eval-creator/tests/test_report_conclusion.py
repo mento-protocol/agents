@@ -319,6 +319,19 @@ class ProseLinkTests(unittest.TestCase):
         self.assertEqual(prose(self.data("plain"), "Plain text, PLAIN, plain."),
                          f"Plain text, PLAIN, {self.link('plain')}.")
 
+    def test_an_id_of_digits_only_never_links(self):
+        """A dataset numbered 1..28 would otherwise link every count in the text."""
+        data = self.data("1", "28", "H14")
+        self.assertEqual(prose(data, "Version 1 failed 1 of 28; see H14."),
+                         f"Version 1 failed 1 of 28; see {self.link('H14')}.")
+
+    def test_an_id_inside_an_address_path_or_query_stays_plain(self):
+        data = self.data("H14")
+        for text in ("https://x.test/H14", "a=H14", "me@H14", "~H14", "?H14", "page#H14", "dir\\H14"):
+            with self.subTest(text=text):
+                self.assertNotIn("case-ref", prose(data, text))
+        self.assertEqual(prose(data, "H14: see (H14)"), f"{self.link('H14')}: see ({self.link('H14')})")
+
     def test_text_without_dataset_ids_is_only_escaped(self):
         self.assertEqual(prose({}, "H01 <x>"), "H01 &lt;x&gt;")
         self.assertEqual(prose(self.data(), "H01"), "H01")
