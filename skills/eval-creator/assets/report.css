@@ -107,7 +107,7 @@ details[open] > summary::before {
 header {
   background: var(--ink);
   color: var(--white);
-  padding: var(--space-6) max(24px, calc((100vw - 1180px) / 2)) var(--space-4);
+  padding: var(--space-5) max(24px, calc((100vw - 1180px) / 2)) var(--space-4);
 }
 h1 {
   font-size: var(--fs-7);
@@ -138,7 +138,7 @@ header nav {
   display: flex;
   flex-wrap: wrap;
   column-gap: var(--space-5);
-  margin-top: var(--space-4);
+  margin-top: var(--space-3);
 }
 header nav a {
   display: inline-block;
@@ -246,7 +246,8 @@ header :focus-visible {
 main {
   max-width: 1228px;
   margin: auto;
-  padding: var(--space-5);
+  /* A short top padding keeps the answer box inside a 900 px first screen. */
+  padding: var(--space-4) var(--space-5) var(--space-5);
 }
 .demo {
   background: var(--amber-bg);
@@ -845,7 +846,7 @@ footer {
   background: var(--white);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: var(--space-5) var(--space-6);
+  padding: 20px var(--space-6) var(--space-5);
   display: grid;
   /* 16 px between the summary's parts keeps H1, About, Question, tiles, terms and answer in one 900 px screen. */
   gap: var(--space-4);
@@ -1699,6 +1700,11 @@ th {
 .panel > p,
 section > .hint {
   max-width: var(--measure);
+}
+/* The run facts are one short line of at most about 160 characters: no measure cap, so a wide screen keeps it
+   on one line. */
+section > .run-facts {
+  max-width: none;
 }
 
 /* A comparison wider than its frame scrolls inside it; the metric name stays pinned left. */
