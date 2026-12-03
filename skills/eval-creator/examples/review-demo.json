@@ -86,7 +86,7 @@
   "metrics": [
     {
       "id": "correct",
-      "label": "Correct case verdicts",
+      "label": "Correct test case verdicts",
       "definition": "Test cases where the review reaches the expected conclusion.",
       "unit": "percent",
       "aggregation": "binary_mean",
@@ -157,7 +157,7 @@
           "value": 75,
           "numerator": 3,
           "denominator": 4,
-          "note": "3 of 4 case verdicts match the expected conclusion."
+          "note": "3 of 4 test case verdicts match the expected conclusion."
         },
         {
           "metric_id": "found",
@@ -265,7 +265,7 @@
           "value": 75,
           "numerator": 3,
           "denominator": 4,
-          "note": "3 of 4 case verdicts match the expected conclusion."
+          "note": "3 of 4 test case verdicts match the expected conclusion."
         },
         {
           "metric_id": "found",

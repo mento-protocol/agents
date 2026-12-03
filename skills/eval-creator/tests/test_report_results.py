@@ -253,7 +253,7 @@ class ReportResultsTests(unittest.TestCase):
             for variant, value in zip(self.data["variants"], pair):
                 variant["summary"][0].update(value=value, numerator=None)
             with self.subTest(pair=pair):
-                row = re.search(r'<tr role="row"><th scope="row" role="rowheader"><strong>Correct case verdicts</strong>.*?</tr>',
+                row = re.search(r'<tr role="row"><th scope="row" role="rowheader"><strong>Correct test case verdicts</strong>.*?</tr>',
                                 render(self.data, "digest"), re.S).group()
                 shown = re.findall(r'data-label="[^"]*"><strong class="numeric"[^>]*>(.*?)</strong>', row)
                 self.assertEqual(shown[1:], ["98.86%", "98.9%"] if pair[1] == 98.9 else ["98.9%", "99.4%"])

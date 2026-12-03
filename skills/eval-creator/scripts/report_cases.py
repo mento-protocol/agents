@@ -32,10 +32,10 @@ CONTROLS = ('<div class="case-controls" data-case-controls hidden>'
             '{filter}</div>')
 FILTER = ('<label class="case-control case-filter"><input type="checkbox" data-case-filter> '
           'Show failed test cases only</label>'
-          # The script writes "Showing 2 failed of 16 cases" here; without the script the whole box stays hidden.
+          # The script writes "Showing 2 failed of 16 test cases" here; without the script the whole box stays hidden.
           '<p class="case-filter-status" role="status" aria-live="polite" data-case-status></p>')
 # Above COMPACT_LIMIT cases the strip shows glyph squares without ids. Above COLLAPSE_LIMIT cells in all its
-# rows it sits behind "Show all N cases", so a large run keeps the strip under about 700 px on a phone.
+# rows it sits behind "Show all N test cases", so a large run keeps the strip under about 700 px on a phone.
 COMPACT_LIMIT = 60
 COLLAPSE_LIMIT = 240
 
@@ -164,7 +164,7 @@ def cells(data, outcomes, variant_id):
 
 
 def cell_block(data, outcomes, variant):
-    """The cells of one version; behind a "Show all N cases" disclosure when the strip would pass COLLAPSE_LIMIT cells."""
+    """The cells of one version; behind a "Show all N test cases" disclosure when the strip would pass COLLAPSE_LIMIT cells."""
     found = cells(data, outcomes, variant["id"])
     count = len(data["dataset"]["cases"])
     if count * len(data["variants"]) <= COLLAPSE_LIMIT:
@@ -290,7 +290,7 @@ def case_row(data, outcomes, case):
     return (f'<details class="case" id="case-{ident}"><summary>{mark}<strong class="case-id">{ident}</strong>'
             f'<span class="case-title">{esc(case["title"])}</span>{cause}</summary>'
             f'<div class="case-content">{result}{all_tags}<p class="label">Input</p><pre>{esc(case["input"])}</pre>'
-            f'<p class="label">Expected behavior / grading criteria</p><pre>{esc(case["expected"])}</pre></div></details>')
+            f'<p class="label">Pass rule</p><pre>{esc(case["expected"])}</pre></div></details>')
 
 
 def case_list(data):

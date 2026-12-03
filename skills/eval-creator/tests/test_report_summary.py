@@ -91,7 +91,7 @@ class ReportSummaryTests(unittest.TestCase):
         data["metrics"][0]["direction"] = "lower"
         del data["conclusion"]["failures"]
         h1, _, _ = self.heading_and_subtitle(data)
-        self.assertEqual(h1, "Plain: Correct case verdicts in 3 of 4 trials")
+        self.assertEqual(h1, "Plain: Correct test case verdicts in 3 of 4 trials")
 
     def test_title_says_graded_only_when_some_planned_trials_have_no_grade(self):
         data = self.with_ids(self.unfinished_one_arm(), "A")

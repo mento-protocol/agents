@@ -544,7 +544,7 @@ class ReportTests(unittest.TestCase):
             data["variants"][1]["summary"][0]["value"] = supplied
             with self.subTest(unit=unit):
                 output = render(data, "digest")
-                row = re.search(r'<tr role="row"><th scope="row" role="rowheader"><strong>Correct case verdicts</strong>.*?</tr>', output, re.S)
+                row = re.search(r'<tr role="row"><th scope="row" role="rowheader"><strong>Correct test case verdicts</strong>.*?</tr>', output, re.S)
                 self.assertIsNotNone(row)
                 measured = re.findall(r'<td role="cell" class="comparison-[^"]+" data-label="[^"]*">(.*?)</td>', row.group(), re.S)
                 self.assertEqual([re.search(r'<strong class="numeric"[^>]*>(.*?)</strong>', cell).group(1) for cell in measured],
@@ -566,7 +566,7 @@ class ReportTests(unittest.TestCase):
                 variant["summary"][0].update(value=supplied, numerator=2, denominator=3)
             with self.subTest(unit=unit):
                 output = render(data, "digest")
-                row = re.search(r'<tr role="row"><th scope="row" role="rowheader"><strong>Correct case verdicts</strong>.*?</tr>', output, re.S).group()
+                row = re.search(r'<tr role="row"><th scope="row" role="rowheader"><strong>Correct test case verdicts</strong>.*?</tr>', output, re.S).group()
                 self.assertEqual(re.findall(r'<td role="cell" class="comparison-[^"]+" data-label="[^"]*"><strong class="numeric" '
                                             r'title="([^"]+)">(.*?)</strong>', row),
                                  [(exact, expected)] * 2)

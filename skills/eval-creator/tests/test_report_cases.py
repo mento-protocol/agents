@@ -184,6 +184,9 @@ class ReportCasesTests(unittest.TestCase):
         self.assertIn('class="outcome-cell outcome-case-defect" href="#case-scope-leak"', output)
         self.assertRegex(group(output, "failed"), r'outcome-case-defect"><svg[^>]*>.*?</svg>Case defect</span>')
         self.assertIn("Case defect 1</span>", strip(output))
+        # The opened row names the test case's `expected` the pass rule, the term the page defines.
+        self.assertIn('<p class="label">Pass rule</p><pre>', body)
+        self.assertNotIn("grading criteria", output)
         # On a comparison, each cause line in a collapsed row names the version that failed.
         compared = section(render(self.data, "digest"), "dataset")
         for variant_label, case_id in (("Current /review", "scope-leak"), ("Require a failure path", "plausible-noise")):
@@ -210,7 +213,7 @@ class ReportCasesTests(unittest.TestCase):
         validate(data)
         output = render(data, "digest")
         self.assertEqual(row_ids(group(output, "not-run")), ["missing-check", "plausible-noise"])
-        self.assertIn("· Not graded (no Correct case verdicts score)</li>", output)
+        self.assertIn("· Not graded (no Correct test case verdicts score)</li>", output)
         self.assertIn("· Not graded (error)</li>", output)
         self.assertIn("<h3 class=\"case-group-title\">Not graded · 2</h3>", output)
         self.assertIn("Not graded 2</span>", strip(output))
