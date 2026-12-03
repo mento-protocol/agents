@@ -107,7 +107,9 @@ class LabelTests(unittest.TestCase):
         output = render(one_arm(demo()), "digest")
         self.assertNotIn("wall clock", output)
         self.assertIn('data-resource="seconds"><dt>Summed trial time<span class="has-info">', output)
-        self.assertIn("When trials run in parallel, this is more than the elapsed time of the run.", output)
+        # The demo's 84 s of trials took 202 s on the clock, so the tip says only what the number is.
+        self.assertIn('id="tip-total-usage-seconds">Each trial&#x27;s own time added together.</span>', output)
+        self.assertNotIn("parallel", output[output.index('id="usage"'):])
         self.assertNotIn("Recorded time", output)
 
     def test_answer_box_carries_no_author_line(self):

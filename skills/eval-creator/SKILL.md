@@ -269,7 +269,9 @@ accepts". The report format lists these rules under `conclusion`. Always supply
 supports, at most five. The page shows nothing in its place when you do not.
 Write each metric `label` in plain words that say what is counted (no bare
 "Quality" or "Timed out"), and a `summary` of at most 160 characters for its
-info tooltip; for a time metric, say what is timed and per what. Phrase the
+info tooltip; for a time metric, say what is timed and per what. Write a
+`summary` for every metric: without one, a metric whose `definition` has no
+short first sentence free of code words has no tooltip. Phrase the
 labels of one group so that higher is better, or group the failure counts
 together. Put each
 failed test case in `failures` with its kind and cause. Repair a defective test
@@ -307,10 +309,10 @@ Ask for a concrete label decision only when the evidence and existing rubric
 cannot settle it. Apply corrections consistently across candidates and retain
 their source evidence. Preserve failures, original grades, and
 frozen aggregation rules when correcting a report. Avoid a single combined score
-that hides a failed guardrail. Put shared counting rules and table-wide notes
-once in `results_note`, in one or two sentences; a comparison shows it in the
-Results methods disclosure. A one-arm page does not show it: each stat's
-tooltip carries its counting rule.
+that hides a failed guardrail. Put the counting rule of each metric in its
+`summary` (at most 160 characters): a stat's tooltip shows only the summary and
+the direction. Put table-wide notes once in `results_note`, in one or two
+sentences; only a comparison shows it, in the Results methods disclosure.
 Reserve cell notes for facts specific to that metric and version. Report:
 
 - Counts, denominators, coverage, and per-test-case evidence for each metric.

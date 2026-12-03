@@ -4,7 +4,7 @@ A difference needs two known values. When either value is unknown, the page says
 A difference also needs comparable trials: both versions complete, every trial completed, and the same case and
 trial keys (the rule comparison() uses for metrics). Otherwise the cell says "Not comparable" and why, with no
 number and no Better or Worse.
-More time and more tokens count as worse for the evaluated workflow. Cached input is part of input, and eval
+More time and more tokens count as worse for the trials. Cached input is part of input, and eval
 setup and grading are not the version's own cost, so their differences stay neutral. The arrows are constant
 SVG; no data reaches them.
 """

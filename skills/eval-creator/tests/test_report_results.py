@@ -545,9 +545,17 @@ class ReportResultsTests(unittest.TestCase):
         self.assertIn('<p class="totals-missing" data-scope="overhead">Setup and grading overhead: not recorded.</p>',
                       totals)
         self.assertEqual(totals.count("not recorded"), 1)
-        # Each total says what it adds up in its tooltip; no note sits under the totals.
-        self.assertIn('id="tip-total-usage-seconds">Each trial&#x27;s own time added together. When trials run in '
-                      'parallel, this is more than the elapsed time of the run.</span>', totals)
+        # Each total says what it adds up in its tooltip; no note sits under the totals. Summed trial time names
+        # parallel trials only when it is more than the elapsed time on the page.
+        self.assertIn('id="tip-total-usage-seconds">Each trial&#x27;s own time added together.</span>', totals)
+        for summed, elapsed, parallel in ((84, 202, False), (202, 202, False), (500, 202, True), (500, None, False)):
+            data["variants"][0]["usage"]["seconds"] = summed
+            data["run"]["elapsed_seconds"] = elapsed
+            with self.subTest(summed=summed, elapsed=elapsed):
+                tip = re.search(r'id="tip-total-usage-seconds">([^<]+)<', render(data, "digest")).group(1)
+                self.assertEqual(tip, "Each trial&#x27;s own time added together." + (
+                    " Trials ran in parallel, so this is more than the elapsed time of the run." if parallel else ""))
+        data["variants"][0]["usage"]["seconds"], data["run"]["elapsed_seconds"] = 84, 202
         self.assertEqual(totals.count('role="tooltip"'), 5)
         self.assertNotIn('class="note"', totals)
         self.assertNotIn("Summed trial time adds up", scores)
@@ -555,10 +563,16 @@ class ReportResultsTests(unittest.TestCase):
         # With values in both scopes, each row is captioned by its scope.
         data["variants"][0]["overhead"] = {"input_tokens": 10, "output_tokens": 5}
         totals = section(render(data, "digest"), "scores")
-        self.assertIn('<p class="stat-caption">Evaluated workflow</p>', totals)
+        self.assertIn('<p class="stat-caption">Trials</p>', totals)
+        self.assertNotIn("Evaluated workflow", totals)
         self.assertIn('<p class="stat-caption">Setup and grading overhead</p>', totals)
         self.assertIn('id="tip-total-overhead-input_tokens"', totals)
-        # The overhead row says what setup and grading used, not the evaluated workflow's words.
+        # The overhead row names its own tiles and says what setup and grading used, not the trials' words.
+        overhead = totals[totals.index('data-scope="overhead"'):]
+        self.assertEqual(re.findall(r"<dt>([^<]+)<", overhead),
+                         ["Setup and grading time", "Setup and grading input tokens", "Setup and grading cached input",
+                          "Setup and grading output tokens"])
+        self.assertNotIn("Summed trial time", overhead)
         tips = dict(re.findall(r'id="tip-total-(\w+-\w+?)">([^<]+)</span>', totals))
         for key in ("seconds", "input_tokens", "cached_input_tokens", "output_tokens"):
             self.assertNotEqual(tips[f"overhead-{key}"], tips[f"usage-{key}"], key)
@@ -566,14 +580,14 @@ class ReportResultsTests(unittest.TestCase):
         # The elapsed time spans both scopes, so it gets a row of its own before the captioned rows.
         self.assertIn('<h3>Totals for the whole run</h3><dl class="stat-grid totals-grid totals-elapsed">'
                       '<div class="stat" data-resource="elapsed">', totals)
-        self.assertLess(totals.index('data-resource="elapsed"'), totals.index("Evaluated workflow"))
+        self.assertLess(totals.index('data-resource="elapsed"'), totals.index('<p class="stat-caption">Trials</p>'))
         self.assertEqual(totals.count("<dt>Elapsed time<"), 1)
 
     def test_elapsed_total_shows_only_for_a_complete_run_with_a_known_time(self):
         data = self.one_arm()
-        data["run"]["elapsed_seconds"] = 5880
+        data["run"]["elapsed_seconds"] = 7500
         totals = section(render(data, "digest"), "scores")
-        self.assertIn('<span class="numeric" title="5,880 s">1 h 38 min</span>', totals)
+        self.assertIn('<span class="numeric" title="7,500 s">2 h 5 min</span>', totals)
         data["run"]["elapsed_seconds"] = None
         self.assertNotIn("Elapsed time", render(data, "digest"))
         # A run that is not complete shows its wall clock in the run line, so the totals do not repeat it.
@@ -589,7 +603,7 @@ class ReportResultsTests(unittest.TestCase):
         totals = section(render(data, "digest"), "scores")
         self.assertIn('<dl class="stat-grid totals-grid totals-elapsed"><div class="stat" data-resource="elapsed">',
                       totals)
-        self.assertIn("Evaluated workflow: not recorded.", totals)
+        self.assertIn("Trials: not recorded.", totals)
         # A comparison's totals table states the elapsed time once, in its note.
         output = section(render(self.data, "digest"), "scores")
         self.assertIn("Elapsed time of the whole run: 3 min 22 s, including setup and grading.", output)

@@ -124,16 +124,22 @@ tile shows is not repeated there. Each stat shows its label, its value and a
 short coverage line, such as `0 of 16 trials`. Its info icon shows only the
 metric's `summary` (or a short first sentence of `definition`) and the
 direction in words ("Higher is better." or "Lower is better."): the coverage
-line already shows the coverage, so `summary[].note` stays out. With no short
-sentence there is no icon. Words that every stat in a group shares, such as
+line already shows the coverage, so `summary[].note` stays out. The fallback
+skips a sentence that holds a code word, such as a snake_case name, a file
+name or a path. With no summary and no such short sentence there is no icon,
+so write a `summary` for every metric. Words that every stat in a group shares, such as
 "mean per trial · 16 trials", show once above the grid. On a one-arm page the
 only disclosure in Results is the grader agreement table's "How to read this
 table", when `grader_validation` is supplied. Each run total has a constant
-info tooltip that says what it adds up; the setup and grading overhead row
-has its own tips. A complete run's totals open with "Elapsed time", such as
-`1 h 38 min`, from `run.elapsed_seconds`, when it is known: "Time on the
-clock from the start to the end of the run, including setup and grading."
-When both scopes have values, the elapsed time sits in a row of its own. A
+info tooltip that says what it adds up. The "Summed trial time" tip says that
+trials ran in parallel only when the summed time is more than the elapsed time
+the page shows. The setup and grading overhead row has its own labels, such as
+"Setup and grading time", and its own tips. A complete run's totals open with
+"Elapsed time", such as `2 h 5 min`, from `run.elapsed_seconds`, when it is
+known: "Time on the clock from the start to the end of the run, including
+setup and grading." When both scopes have values, each row has a caption,
+"Trials" or "Setup and grading overhead", and the elapsed time sits in a row
+of its own. A
 comparison states it once in its totals note. A run with two or more
 variants shows a comparison table per group, with a Best possible column only
 when a metric in that table supplies a target. A comparison row shows the
@@ -298,16 +304,19 @@ variants and zero or unknown elapsed time.
 Optional `results_note` is nonempty text shown once. On a comparison it sits
 in the results section's methods disclosure, "How these results were
 measured", with the `guardrails`, except on a planned run, where the rules
-show openly in the setup section. A one-arm page has no methods disclosure and
-does not show the note: each stat's tooltip carries its counting rule, and the
-note and the rules stay in the JSON and in the briefing. For a comparison,
-use the note for shared counting rules or context that applies to every
-metric, in one or two sentences.
+show openly in the setup section. Only a comparison shows the note: a one-arm
+page has no methods disclosure, and the note and the rules stay in the JSON
+and in the briefing. A stat's tooltip shows only the metric's `summary` and
+its direction, so put each metric's counting rule in its `summary`, in at
+most 160 characters. For a comparison, use the note for shared counting rules
+or context that applies to every metric, in one or two sentences.
 Keep `summary[].note` for caveats specific to one metric and version. Omitted
 cell notes render no placeholder. When every version has the same note, or the
 same trial coverage, the comparison shows it once in the "What these numbers
-mean" disclosure under that metric. A one-arm headline tile shows its note in
-its info tooltip; a one-arm stat does not show it. All notes are escaped as
+mean" disclosure under that metric. A one-arm headline tile adds its note to
+its info tooltip only when the note says more than the tile: a clause that
+only states coverage, or that repeats the tile's own counts, is left out. A
+one-arm stat does not show the note. All notes are escaped as
 inert text.
 
 Optional `grader_validation` is a nonempty array with one object per validated
@@ -594,9 +603,10 @@ shows wall-clock time for the whole run, and a complete run shows it as the
 shows one "Not recorded." row. A one-arm run shows the totals as a stat
 row, each total with an info tooltip that says what it adds up, and a scope
 with no value is one line, such as "Setup and grading overhead: not recorded."
+or "Trials: not recorded."
 On a comparison, each candidate cell names its difference from the baseline
 with an arrow and words, such as "Worse · 31% more than baseline". More time
-or tokens in the evaluated workflow counts as worse. Cached input and eval
+or tokens in the trials counts as worse. Cached input and eval
 setup differences stay neutral. An unknown candidate value reads Unknown, and
 when only the baseline value is unknown the cell says "Difference unknown";
 neither computes a difference. When the candidate or the baseline

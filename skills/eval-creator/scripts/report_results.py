@@ -24,16 +24,19 @@ COMPARISON_NOTE = ("Colours repeat each cell's label. They show measured differe
 TOTALS_NOTE = ("Input includes cached input. Summed trial time adds up each trial's own time; when trials run in "
                "parallel, it is more than the elapsed time of the run.")
 DELTA_NOTE = ("Each candidate cell names its difference from the baseline. More time or more tokens in the "
-              "evaluated workflow counts as worse. Cached input and the setup and grading overhead stay "
+              "trials counts as worse. Cached input and the setup and grading overhead stay "
               "neutral. A version that did not complete the same trials as the baseline shows no difference.")
 RESOURCES = (("seconds", "Summed trial time"), ("input_tokens", "Input tokens"),
              ("cached_input_tokens", "Cached input (part of input)"), ("output_tokens", "Output tokens"))
-SCOPES = (("usage", "Evaluated workflow"), ("overhead", "Setup and grading overhead"))
+SCOPES = (("usage", "Trials"), ("overhead", "Setup and grading overhead"))
+# The overhead row's own names on a one-arm page, so its tiles never borrow the trials' words.
+OVERHEAD_NAMES = {"seconds": "Setup and grading time", "input_tokens": "Setup and grading input tokens",
+                  "cached_input_tokens": "Setup and grading cached input",
+                  "output_tokens": "Setup and grading output tokens"}
 # What each run total is, in the info tooltip of its stat, per scope; the same words for every run.
 TOTAL_TIPS = {
     "usage": {
-        "seconds": ("Each trial's own time added together. When trials run in parallel, this is more than the "
-                    "elapsed time of the run."),
+        "seconds": "Each trial's own time added together.",
         "input_tokens": "Tokens sent to the model, added over every trial. Cached input is part of this number.",
         "cached_input_tokens": "The part of the input tokens read from the cache. Input tokens already count it.",
         "output_tokens": "Tokens the model wrote, added over every trial.",
@@ -46,6 +49,7 @@ TOTAL_TIPS = {
         "output_tokens": "Tokens a model wrote during setup and grading, added over every trial.",
     },
 }
+PARALLEL_TIP = " Trials ran in parallel, so this is more than the elapsed time of the run."
 ELAPSED_LABEL = "Elapsed time"
 ELAPSED_TIP = "Time on the clock from the start to the end of the run, including setup and grading."
 
@@ -276,6 +280,16 @@ def has_values(variant, scope):
     return any(values.get(key) is not None for key, _ in RESOURCES)
 
 
+def total_tip(data, scope, key):
+    """A total's constant tip. Summed trial time names parallel trials only when it is more than the elapsed
+    time the page shows, so the tip never contradicts the two numbers."""
+    tip = TOTAL_TIPS[scope][key]
+    summed, elapsed = (data["variants"][0].get(scope) or {}).get(key), run_elapsed(data)
+    if scope == "usage" and key == "seconds" and None not in (summed, elapsed) and summed > elapsed:
+        tip += PARALLEL_TIP
+    return tip
+
+
 def scope_totals(data, scope, label, captioned, lead=""):
     """One version's totals for one scope as a stat row, or one line when the scope has no values. Each total
     carries a constant info tooltip that says what it adds up. `lead` is a stat that opens the row."""
@@ -283,11 +297,12 @@ def scope_totals(data, scope, label, captioned, lead=""):
     if not has_values(variant, scope):
         return f'<p class="totals-missing" data-scope="{scope}">{label}: not recorded.</p>'
     values = variant[scope]
+    names = [(key, OVERHEAD_NAMES[key] if scope == "overhead" else name) for key, name in RESOURCES]
     stats = "".join(
         f'<div class="stat" data-scope="{scope}" data-resource="{key}">'
-        f'{stat_label(name, TOTAL_TIPS[scope][key], f"total-{scope}-{key}")}'
+        f'{stat_label(name, total_tip(data, scope, key), f"total-{scope}-{key}")}'
         f'<dd class="stat-value">{value_html("seconds" if key == "seconds" else "tokens", values.get(key))}</dd></div>'
-        for key, name in RESOURCES)
+        for key, name in names)
     caption = f'<p class="stat-caption">{label}</p>' if captioned else ""
     return f'{caption}<dl class="stat-grid totals-grid">{lead}{stats}</dl>'
 
@@ -309,7 +324,7 @@ def elapsed_stat(data):
 def one_arm_totals(data):
     """A one-arm run: the totals as a stat row, with no table, no version column and no note under it.
 
-    A complete run's elapsed time opens the evaluated workflow's row. When both scopes have values, each row has
+    A complete run's elapsed time opens the trials' row. When both scopes have values, each row has
     a caption and the elapsed time, which spans both, gets a row of its own. A scope with no values is one line,
     such as `Setup and grading overhead: not recorded.`
     """
