@@ -86,10 +86,10 @@ expected outcome, applicable constraints, and the source of the judgment.
 Keep expected answers and private grading material outside the evaluated
 agent's accessible environment. A fresh conversation alone is not isolation.
 
-For task re-execution, preserve the original instructions, task-relevant starting
+For test case re-execution, preserve the original instructions, the relevant starting
 state, and external-tool fixture policy. Reuse the repo's existing test case format;
 see [replay guidance](references/execution.md#freeze-a-replayable-task).
-Distinguish rerunning the agent on a frozen task from regrading its saved output.
+Distinguish rerunning the agent on a frozen test case from regrading its saved output.
 
 Put each subject run under a neutral root with a random name. No harness name
 that identifies an arm, a candidate, or the eval may appear in any path or
@@ -146,7 +146,7 @@ directly after the summary. Supply `subject` (what is under test), `purpose`
 
 Link inspectable test cases, including inputs and expected behavior, through the
 framework export or a suitable existing artifact. Explain each candidate's
-relevant change in plain words. Give the page a concrete task
+relevant change in plain words. Give the page a concrete
 title and state the decision it supports. Show a baseline-only plan
 honestly when there are no candidates. Keep low-level configuration and raw
 traces one level below the overview.
@@ -269,7 +269,9 @@ accepts". The report format lists these rules under `conclusion`. Always supply
 supports, at most five. The page shows nothing in its place when you do not.
 Write each metric `label` in plain words that say what is counted (no bare
 "Quality" or "Timed out"), and a `summary` of at most 160 characters for its
-info tooltip; for a time metric, say what is timed and per what. Put each
+info tooltip; for a time metric, say what is timed and per what. Phrase the
+labels of one group so that higher is better, or group the failure counts
+together. Put each
 failed test case in `failures` with its kind and cause. Repair a defective test
 case and rerun it before you render the final report: a final report lists no
 test case that needs repair, so a `case-defect` failure belongs only in an
@@ -280,8 +282,7 @@ arm IDs such as `A`. Color the answer by its conclusion: green for improvement, 
 amber for inconclusive, blue for baseline-only, and gray for incomplete. Each
 status except baseline-only also shows its label, so color is not the only
 signal; a baseline-only answer shows no status chip, because the subtitle
-already names a baseline run. The page shows a `Next` line only when you supply
-`next_steps`. State what the evidence
+already names a baseline run. State what the evidence
 supports and the main limit; do not infer a winner from execution completion. Use the same briefing so the reader can compare
 intent with evidence. State the conclusion as supported improvement, regression,
 baseline only, inconclusive, or incomplete, with the reason.
@@ -308,7 +309,8 @@ their source evidence. Preserve failures, original grades, and
 frozen aggregation rules when correcting a report. Avoid a single combined score
 that hides a failed guardrail. Put shared counting rules and table-wide notes
 once in `results_note`, in one or two sentences; a comparison shows it in the
-Results methods disclosure, and a one-arm page ends its Results with it.
+Results methods disclosure. A one-arm page does not show it: each stat's
+tooltip carries its counting rule.
 Reserve cell notes for facts specific to that metric and version. Report:
 
 - Counts, denominators, coverage, and per-test-case evidence for each metric.

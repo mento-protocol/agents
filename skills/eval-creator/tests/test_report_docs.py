@@ -62,8 +62,8 @@ class ReportDocsTest(unittest.TestCase):
                      "How these results were measured", "Quality of the solutions",
                      "Totals for the whole run", "Raw results", "Failed · 2<"):
             self.assertIn(name, output)
-        # A one-arm run that has started prints no What ran section, as the layout says.
-        self.assertIn('no "What ran"', " ".join(layout.split()))
+        # A one-arm run that has started prints no setup section, as the layout says.
+        self.assertIn("A one-arm run that has started has no setup section", " ".join(layout.split()))
         one = copy.deepcopy(data)
         one["variants"] = one["variants"][:1]
         one["conclusion"].update(status="baseline-only")
@@ -145,7 +145,7 @@ class ReportDocsTest(unittest.TestCase):
         self.assertIn("A case defect (solid amber)", DOC)
         self.assertIn("A fair failure is a pale red", DOC)
         self.assertIn("min-height: 44px", rule("  header nav a"))
-        self.assertIn("two rows of equal cells, each at least 44 px", DOC)
+        self.assertIn("one or two rows of equal cells, each at least 44 px", DOC)
 
     def test_skill_leaves_the_subtitle_to_the_renderer(self):
         self.assertNotIn("title or subtitle", SKILL)

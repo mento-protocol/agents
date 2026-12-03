@@ -18,13 +18,14 @@ baseline version and candidate versions. Write `test case`, never a bare
 `case`, in every text field the page shows.
 
 The output contains its CSS and one fixed inline script. The script only adds
-Expand all, Collapse all and a failed-only filter to the test case list, and
-opens a test case row when a link to it is clicked; the page reads in full
-without it. The Content Security Policy allows that script by its
+Expand all, Collapse all and a failed-only filter to the test case list, opens
+a test case row when a link to it is clicked, and hides the tooltip of a
+focused info button or outcome cell on Escape; the page reads in full without
+it. The Content Security Policy allows that script by its
 SHA-256 hash and nothing else. Open the page in a browser. Test case outputs,
 grading reasons and search remain in the framework export. The page opens with
-a summary: what the eval is about, the question, headline numbers, the
-author's answer, the next step and the outcome strip; a run that is not complete
+a summary: what the eval is about, the question, headline numbers, the "How to
+read this" row, the author's answer, the next step and the outcome strip; a run that is not complete
 also shows one line of run progress. The sections below it follow the order in
 "Page layout".
 In visible text and in hover titles, the page shows a macOS or Linux home
@@ -66,11 +67,17 @@ One template renders every run. The page has these parts, in order:
    when they apply. The summary holds at most 5 tiles; when both extra tiles
    apply, the last headline number drops. The "How to read this" row defines
    each word the page uses in a few words.
-   The outcome metric's tile is labelled `Passed`, with a value such as `24/28`
-   and the sub-label `85.7% of 28 trials`; it says `graded trials` only when
+   The outcome metric's tile is labelled `Passed`, with a value such as `14/16`
+   and the sub-label `87.5% of 16 trials`; it says `graded trials` only when
    some planned trials have no grade. A tile whose metric says what it
    measures (`summary`, or a short first sentence of `definition`) carries an
-   info icon with that text. A complete run shows no run line; any other run
+   info icon with that text, the direction in words ("Higher is better." or
+   "Lower is better.") and, on a one-arm page, the version's `summary[].note`
+   for that metric. A one-arm tile also names the trials without a value, such
+   as `1 trial without a value · test case scope-leak`. The repair tile and the
+   comparison's time and tokens tile carry a constant tip. The info icon is a
+   button named "About <label>"; its tip shows on hover and on keyboard
+   focus, and Escape hides it. A complete run shows no run line; any other run
    puts it first, with its status in words, and keeps stage, budget and plan
    behind it. Below 700 px the answer and its `Next` line come right after the
    question, before the tiles, so they fit the first screen.
@@ -79,24 +86,29 @@ One template renders every run. The page has these parts, in order:
    findings, Limits, Next steps).
 4. Results: "Quality of the solutions" and "Cost per trial" (plain "Cost" when
    a cost metric is not a per-trial mean), grader agreement, and
-   "Totals for the whole run". A comparison adds the closed
-   "How these results were measured" disclosure with the results note and the
-   guardrails.
+   "Totals for the whole run", which a complete run opens with its elapsed
+   time. A comparison adds the closed "How these results were measured"
+   disclosure with the results note and the guardrails; a one-arm page shows
+   no results note.
 5. Test cases: the controls (a failed-only filter with its status line, and
    Expand all and Collapse all; the three need the script), then the test case
    list in groups: "Failed · N", "Not graded · N" and "Passed · N". A failed
-   row with a review shows its cause under the title. Tags show only in the
-   opened row.
+   row with a review shows its cause under the title. The opened row shows the
+   result, the tags, the input and the "Pass rule" (the test case's
+   `expected`).
 6. The setup section, on a comparison or a briefing only: each version with its
    changes, and the dataset with its provenance. Its heading is
    "Versions compared" for a comparison and "What will run" for a one-arm
-   briefing. A
-   one-arm run that has started has no setup section and no "What ran"
-   heading: the subtitle names the version and the test case count, and one
-   quiet line under the Test cases heading gives the dataset name, version and
-   provenance, the revision and the runtime. No fact shows twice.
+   briefing. A one-arm run that has started has no setup section: the
+   subtitle names the version and the test case count, and one short quiet
+   line under the Test cases heading says what the version is (its `changes`,
+   without an entry that only names the baseline or repeats the subtitle) and
+   the runtime, each part of the runtime once. No fact shows twice. The
+   dataset version and provenance and the revision show only in Raw results.
 7. Raw results, only when `artifacts` link framework files. It lists them and
-   holds the import provenance. The nav link follows the section.
+   holds the import provenance; on a one-arm run that has started it also
+   lists the dataset, its provenance and the revision. The nav link follows
+   the section.
 
 A planned run (`run.status` is `planned`) is a briefing. It moves the setup
 section directly after the summary, before What we learned and Results, and
@@ -109,18 +121,27 @@ above.
 
 A one-arm run shows each metric group as a stat grid. A metric that a summary
 tile shows is not repeated there. Each stat shows its label, its value and a
-short coverage line, such as `0 of 28 trials`. Its info icon shows the
-metric's `summary` (or a short first sentence of `definition`), the direction
-in words ("Higher is better." or "Lower is better."), the required-check note
-when it applies, and the version's `summary[].note`. Words that every stat in
-a group shares, such as "mean per trial · 28 trials", show once above the
-grid. A one-arm page has no "best" text and no disclosures in Results. Each
-run total has a constant info tooltip that says what it adds up. A run with two or more
+short coverage line, such as `0 of 16 trials`. Its info icon shows only the
+metric's `summary` (or a short first sentence of `definition`) and the
+direction in words ("Higher is better." or "Lower is better."): the coverage
+line already shows the coverage, so `summary[].note` stays out. With no short
+sentence there is no icon. Words that every stat in a group shares, such as
+"mean per trial · 16 trials", show once above the grid. On a one-arm page the
+only disclosure in Results is the grader agreement table's "How to read this
+table", when `grader_validation` is supplied. Each run total has a constant
+info tooltip that says what it adds up; the setup and grading overhead row
+has its own tips. A complete run's totals open with "Elapsed time", such as
+`1 h 38 min`, from `run.elapsed_seconds`, when it is known: "Time on the
+clock from the start to the end of the run, including setup and grading."
+When both scopes have values, the elapsed time sits in a row of its own. A
+comparison states it once in its totals note. A run with two or more
 variants shows a comparison table per group, with a Best possible column only
 when a metric in that table supplies a target. A comparison row shows the
 metric name, its direction and one value per version. Coverage and notes that
 every version shares sit in the "What these numbers mean" disclosure; a cell
-keeps only coverage or a note that differs.
+keeps only coverage or a note that differs. A comparison keeps this per-group
+disclosure and the methods disclosure: a table of several versions needs the
+definitions that a one-arm page puts in its tooltips.
 
 Without `headline_metric_ids`, a one-arm run's tiles are the first metric, the
 first tokens metric and the first seconds metric. A comparison's tiles are up
@@ -147,7 +168,7 @@ with each version's summed trial time and input tokens and the candidate's
 difference from the baseline in words. A one-arm run leaves out the
 comparison table, the repeated baseline block and any proposed-change wording.
 Below 700 px each table row becomes a card, so no value needs sideways scroll.
-The section links then sit in two rows of equal cells, each at least 44 px
+The section links then sit in one or two rows of equal cells, each at least 44 px
 tall, so every link shows without sideways scroll. The links do not stick to
 the top; the footer's `Back to the summary` link returns to them.
 With scripts off, the controls stay hidden and everything else reads the same.
@@ -158,7 +179,7 @@ With scripts off, the controls stay hidden and everything else reads the same.
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `schema_version`               | Integer `1`.                                                                                                                                    |
 | `demonstration`                | Explicit boolean. True marks a fictional report demonstration.                                                                                  |
-| `title`, `purpose`, `decision` | Nonempty text. For a briefing, name the task. For results, lead the title with the main findings. Preserve the original question in `decision`. |
+| `title`, `purpose`, `decision` | Nonempty text. For a briefing, name what the eval tests. For results, lead the title with the main findings. Preserve the original question in `decision`. |
 | `baseline_id`                  | ID of the current baseline in `variants`.                                                                                                       |
 | `dataset`                      | `name`, `version`, `provenance`, and `cases`.                                                                                                   |
 | `metrics`                      | Metric objects with `id`, `label`, `definition`, `unit`, and `direction`.                                                                       |
@@ -169,8 +190,8 @@ With scripts off, the controls stay hidden and everything else reads the same.
 
 The page heading is `title`. Write it as the run and its main result in plain
 words, in about 80 characters. Do not start with `Results:`, and do not use arm
-IDs such as `A`. Example: `Baseline model solves 14 of 16 test cases; 1 test case needs
-repair`. On a one-arm page, when `title` uses the arm's ID of at most 3
+IDs such as `A`. Example: `Baseline model passes 14 of 16 test cases; 1 test case needs
+repair` (an interim report). On a one-arm page, when `title` uses the arm's ID of at most 3
 characters as a name, the renderer shows a run title instead. That is a title
 that starts with `Results:` and the ID, or the ID followed by a verb such as
 `solved`, `scored`, `passed`, `failed` or `completed`. The article in
@@ -196,7 +217,7 @@ All of these are optional. A report without them stays valid.
 
 | Field                   | Meaning                                                                                                                                                                                                              |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `subject`               | 1 to 300 characters: what is under test, in plain words, such as the app or skill and the kind of task. Shown first under "About this eval", before `purpose`.                                                       |
+| `subject`               | 1 to 300 characters: what is under test, in plain words, such as the app or skill and the kind of work it does. Shown first under "About this eval", before `purpose`.                                                       |
 | `headline_metric_ids`   | 1 to 4 unique IDs from `metrics`: the numbers to show first.                                                                                                                                                         |
 | `outcome_metric`        | ID of the metric that decides pass or fail for each test case. It must be a `percent` or `fraction` metric with `aggregation: "binary_mean"` and direction `higher`. Default: the first metric that meets this rule. |
 | `metrics[].group`       | `quality` or `cost`. Default from the unit: tokens, dollars, time, requests, calls and turns are `cost`; every other unit is `quality`.                                                                              |
@@ -243,9 +264,10 @@ the test case title, the cause and an `Action:` line. Without an `action`, a fai
 failure reads `Action: none. The test case is fair; keep it.` and a case defect reads
 `Action: none supplied.` The "How to read this" row defines each word the page shows. It
 adds `Required check` and `Reported check` when a metric or a finding names
-them, and a metric whose label names required checks carries the constant note
+them. A tile whose metric label names required checks carries the constant note
 `Counts required checks only, the checks that decide pass or fail. Reported
-checks are counted apart, under What we learned.` A finding whose label names
+checks are counted apart, under What we learned.`; such a stat shows the short
+flag `required checks only` under its value. A finding whose label names
 reported checks carries the constant note `Reported checks only: they are not
 part of the required-check count or the grade.` The renderer never renames a
 supplied label.
@@ -267,22 +289,26 @@ final report lists no test case that needs repair.
 
 `run.status` uses the same states as a variant. `phase` states the current stage
 in plain language. `elapsed_seconds` is overall elapsed run time, not a sum of
-parallel test case durations. It appears beside the total time budget. A complete
+parallel test case durations. A run that is not complete shows it in the run
+line beside the total time budget; a complete run shows it as the "Elapsed
+time" total in Results. A complete
 run requires every variant to be complete. A planned run has only planned
 variants and zero or unknown elapsed time.
 
 Optional `results_note` is nonempty text shown once. On a comparison it sits
 in the results section's methods disclosure, "How these results were
 measured", with the `guardrails`, except on a planned run, where the rules
-show openly in the setup section. A one-arm page has no methods disclosure:
-the note ends its Results section as quiet text, and the rules stay in the
-JSON and in the briefing. Use the note for shared counting rules or context
-that applies to every metric, in one or two sentences.
+show openly in the setup section. A one-arm page has no methods disclosure and
+does not show the note: each stat's tooltip carries its counting rule, and the
+note and the rules stay in the JSON and in the briefing. For a comparison,
+use the note for shared counting rules or context that applies to every
+metric, in one or two sentences.
 Keep `summary[].note` for caveats specific to one metric and version. Omitted
 cell notes render no placeholder. When every version has the same note, or the
 same trial coverage, the comparison shows it once in the "What these numbers
-mean" disclosure under that metric. A one-arm stat shows its note in its info
-tooltip. All notes are escaped as inert text.
+mean" disclosure under that metric. A one-arm headline tile shows its note in
+its info tooltip; a one-arm stat does not show it. All notes are escaped as
+inert text.
 
 Optional `grader_validation` is a nonempty array with one object per validated
 grader or judge: `id`; `grader` and `reference` (nonempty text; `reference`
@@ -291,7 +317,7 @@ second labeller); `n` (integer, at least 1); `raw_agreement` and
 `majority_floor` (fractions from 0 to 1); and optional, nullable `kappa` (Cohen's
 kappa, from -1 to 1), `positive_agreement`, `negative_agreement`,
 `positive_label` and `note`. `majority_floor` is the agreement of always
-choosing the more common reference label. For a two-class task with `a` items
+choosing the more common reference label. For two-class labels with `a` items
 both label positive, `d` both label negative and `b` and `c` the two kinds of
 disagreement, `positive_agreement` is 2a / (2a + b + c) and
 `negative_agreement` is 2d / (2d + b + c) (specific agreement). Supplying
@@ -323,7 +349,7 @@ harness-specific word where it first appears, in `answer`, `text`, a learning
 or a finding.
 
 Write `subject` (what is under test, such as the app or skill and the kind of
-task) and `purpose` (why this run exists and which decision it feeds) so that
+work it does) and `purpose` (why this run exists and which decision it feeds) so that
 a reader who knows nothing sees both in the first screen, under "About this
 eval".
 
@@ -331,15 +357,22 @@ Write each metric `label` in plain words that say what is counted, such as
 `Trials that timed out`, not a bare word such as `Quality` or `Timed out`.
 Give each metric a `summary` of at most 160 characters for its info tooltip;
 for a time metric, say what is timed and per what, such as `Time from the
-first prompt to the final answer, per trial`.
+first prompt to the final answer, per trial`. Phrase the labels of one group so
+that higher is better, or group the failure counts together, so the reader
+does not switch direction inside one row.
 
-Write a test case by its exact ID, such as `H14`, in any prose field: `decision`,
-`purpose`, `subject`, `answer`, `text`, `learnings`, finding `text`, `limits`,
-`next_steps`, a failure's `cause` and `action`, `results_note` and a metric
-`summary`. The page links each exact ID to its test case
-row, and the click opens the row. The match is case-sensitive and whole-word: a
-trailing sentence dot stays outside the link, and an ID inside a longer name
-stays plain text.
+Write a test case by its exact ID, such as `scope-leak`, in any prose field:
+`decision`, `purpose`, `subject`, `answer`, `text`, `learnings`, finding
+`text`, `limits`, `next_steps`, a failure's `cause` and `action`, and
+`results_note`. The page links each exact ID to its test case row, and the
+click opens the row. Tooltip text is plain, so an ID in a metric `summary`
+does not link. The match is case-sensitive and whole-word: a trailing sentence
+dot stays outside the link, and an ID inside a longer name stays plain text.
+Only an ID with at least one letter links, so the IDs of a dataset numbered
+`1` to `28` never turn the counts in the text into links. An ID right after
+`/`, `=`, `@`, `~`, `?`, `#` or a backslash stays plain, so a web address,
+path or query string is not linked; `scope-leak:` and `(scope-leak)` still
+link.
 
 Write the answer so that it agrees with the tiles beside it. The reader
 compares the two. Follow these rules:
@@ -406,7 +439,9 @@ schemes are rejected. The operator supplies the files and controls their
 contents. A link does not certify that its target is safe or network-free.
 The importer omits an automatic native JSON link unless it has a safe sibling
 filename; an invalid explicit `--details` filename still fails validation.
-Optional `source` records import provenance as inert JSON text.
+Optional `source` records import provenance as inert JSON text. The page
+shows it only inside Raw results, so a report without `artifacts` does not
+show it.
 
 Metric direction is `higher`, `lower`, or `context`. `comparison_eligible`
 defaults to false. Set it true only when the same rubric, scope, and aggregation
@@ -554,8 +589,9 @@ Both `usage` (evaluated system) and `overhead` (evaluation and grading) accept
 nullable `input_tokens`, `cached_input_tokens`, `output_tokens`, `seconds`, and
 `cost_usd`. Run totals ("Totals for the whole run") in the results section show time (as
 "Summed trial time") and tokens; for a run that is not complete, the run line
-shows wall-clock time for the whole run. On a comparison they form a table, and a scope with no value in any version
-shows one "Not recorded." row. A one-arm run shows the four totals as a stat
+shows wall-clock time for the whole run, and a complete run shows it as the
+"Elapsed time" total. On a comparison they form a table, and a scope with no value in any version
+shows one "Not recorded." row. A one-arm run shows the totals as a stat
 row, each total with an info tooltip that says what it adds up, and a scope
 with no value is one line, such as "Setup and grading overhead: not recorded."
 On a comparison, each candidate cell names its difference from the baseline
