@@ -245,7 +245,7 @@ class ReportResultsTests(unittest.TestCase):
         validate(data)
         stat = block(render(data, "digest"), 'data-metric="unsupported"', "</div>")
         self.assertIn("Sum over 3 graded trials", stat)
-        self.assertIn('<span class="partial">1 trial without a value · case '
+        self.assertIn('<span class="partial">1 trial without a value · test case '
                       '<a href="#case-missing-check">missing-check</a></span>', stat)
 
     def test_run_totals_mark_missing_scope_once(self):

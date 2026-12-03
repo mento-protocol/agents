@@ -21,6 +21,11 @@ def esc(value):
     return html.escape(str(value), quote=True)
 
 
+def cases_text(count):
+    """`1 test case`, `28 test cases`: the one name for a dataset item."""
+    return f'{count} test case{"" if count == 1 else "s"}'
+
+
 def collapse_home(markup):
     """Show a local home folder as ~ so the page does not print a user name. Returns the markup and the count.
 

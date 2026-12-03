@@ -15,10 +15,10 @@ KIND_LABELS = {"case-defect": "Case defect", "fair-failure": "Fair failure"}
 KIND_ORDER = ("case-defect", "fair-failure")
 AUTHOR_NOTE = "The eval author wrote this answer. This page does not compute it."
 TERMS = (
-    ("Case", "One task in the dataset, with its input and its grading rule."),
-    ("Trial", "One attempt at one case. Each version runs its own trials."),
+    ("Test case", "One input from the dataset with its pass rule."),
+    ("Trial", "One attempt at one test case. A trial passes or fails."),
 )
-FAIR_ACTION = "none. The case is fair; keep it."
+FAIR_ACTION = "none. The test case is fair; keep it."
 REPORTED_NOTE = "Reported checks only: they are not part of the required-check count or the grade."
 NO_ACTION = "none supplied."
 CHECK_TERMS = (
@@ -27,13 +27,12 @@ CHECK_TERMS = (
      "A check that is recorded only. It never changes pass or fail."),
 )
 CHANGE_TERMS = {
-    "regressed": "The case passed in the baseline and failed in this version.",
-    "fixed": "The case failed in the baseline and passed in this version.",
+    "regressed": "The test case passed in the baseline and failed in this version.",
+    "fixed": "The test case failed in the baseline and passed in this version.",
 }
 KIND_TERMS = {
-    "fair-failure": "The version failed at what the case is built to test. Keep the case.",
-    "case-defect": ("The case or its grading rule is wrong, so the failure says nothing about the version. "
-                    "Repair the case before you compare versions."),
+    "fair-failure": "The version failed at what the test case tests. Keep the test case.",
+    "case-defect": "The test case or its pass rule is wrong. Repair it before you compare.",
 }
 
 
@@ -140,7 +139,7 @@ def page_text(data):
 
 
 def terms(data):
-    """Define the harness words once: case and trial always; each other word only when the page shows it."""
+    """Define the harness words once: test case and trial always; each other word only when the page shows it."""
     kinds = {f["kind"] for f in data["conclusion"].get("failures", [])}
     text = page_text(data)
     shown = {o["shown"] for o in case_outcomes(data).values()}

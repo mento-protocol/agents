@@ -5,7 +5,7 @@ failure review. The page shows them with scripts off. Glyphs are constant SVG;
 no data reaches them.
 """
 from report_comparison import comparison
-from report_html import arm_label, esc, heading, is_one_arm, ordered_variants
+from report_html import arm_label, cases_text, esc, heading, is_one_arm, ordered_variants
 from report_schema_extras import outcome_metric_id
 
 # The fixed set of outcome kinds. `kind` decides the group and the filter; `shown` is what the page marks.
@@ -32,7 +32,7 @@ CONTROLS = ('<div class="case-controls" data-case-controls hidden>'
             '<button type="button" class="case-control" data-case-action="collapse">Collapse all</button>'
             '{filter}</div>')
 FILTER = ('<label class="case-control case-filter"><input type="checkbox" data-case-filter> '
-          'Show failed cases only</label>'
+          'Show failed test cases only</label>'
           # The script writes "Showing 2 failed of 16 cases" here; without the script the whole box stays hidden.
           '<p class="case-filter-status" role="status" aria-live="polite" data-case-status></p>')
 # Above COMPACT_LIMIT cases the strip shows glyph squares without ids. Above COLLAPSE_LIMIT cells in all its
@@ -44,10 +44,6 @@ COLLAPSE_LIMIT = 240
 def glyph(kind):
     return ('<svg class="glyph" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" '
             f'focusable="false">{GLYPHS[kind]}</svg>')
-
-
-def count_text(count, noun="case"):
-    return f'{count} {noun}{"" if count == 1 else "s"}'
 
 
 def reviews(data):
@@ -161,7 +157,7 @@ def cell_block(data, outcomes, variant):
     if count * len(data["variants"]) <= COLLAPSE_LIMIT:
         return found
     who = "" if is_one_arm(data) else f'<span class="visually-hidden"> for {esc(arm_label(data, variant))}</span>'
-    return f'<details class="outcome-all"><summary>Show all {count} cases{who}</summary>{found}</details>'
+    return f'<details class="outcome-all"><summary>Show all {cases_text(count)}{who}</summary>{found}</details>'
 
 
 def row_count(data, outcomes, variant_id):
@@ -194,7 +190,7 @@ def outcome_strip(data):
     note = f" {review_note(data)}" if review_note(data) else ""
     if shown_kinds(outcomes) & set(CHANGES):
         note += f" {CHANGE_NOTE}"
-    return (f'<nav class="outcome-strip" aria-label="Outcome of each case">{rows}'
+    return (f'<nav class="outcome-strip" aria-label="Outcome of each test case">{rows}'
             f'<p class="outcome-source">Pass and fail come from each trial\'s saved {esc(label)} score.{note}</p></nav>')
 
 
@@ -271,7 +267,7 @@ def case_list(data):
     """Controls and the case rows: failures first, in groups, when an outcome metric exists."""
     cases = data["dataset"]["cases"]
     if not cases:
-        return '<p class="empty">No cases supplied.</p>'
+        return '<p class="empty">No test cases supplied.</p>'
     outcomes = case_outcomes(data)
     if not outcomes:
         controls = CONTROLS.format(filter="") if len(cases) > 1 else ""
@@ -287,7 +283,7 @@ def case_list(data):
         controls = CONTROLS.format(filter=FILTER if has_filter else "")
     groups = "".join(
         f'<div class="case-group" data-case-group="{key}"><h3 class="case-group-title">{title} · '
-        f'{count_text(len(members[key]))}</h3><div class="case-list">'
+        f'{cases_text(len(members[key]))}</h3><div class="case-list">'
         + "".join(case_row(data, outcomes, c) for c in members[key]) + '</div></div>'
         for key, title in GROUPS if members[key])
     return controls + groups
@@ -295,5 +291,5 @@ def case_list(data):
 
 def dataset_section(data):
     dataset = data["dataset"]
-    hint = f'{count_text(len(dataset["cases"]))} · version {dataset["version"]}'
+    hint = f'{cases_text(len(dataset["cases"]))} · version {dataset["version"]}'
     return f'<section id="dataset">{heading("Test cases", hint)}{case_list(data)}</section>'

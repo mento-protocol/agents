@@ -7,7 +7,7 @@ import math
 import re
 
 from report_comparison import scoped_results
-from report_html import display, esc
+from report_html import cases_text, display, esc
 
 COST_UNITS = {"tokens", "token", "usd", "dollars", "seconds", "second", "sec", "s",
               "milliseconds", "ms", "requests", "calls", "turns"}
@@ -355,14 +355,14 @@ def partial_text(variant, metric, row):
     links = ", ".join(f'<a href="#case-{esc(c)}">{esc(c)}</a>' for c in cases[:MAX_NAMED_CASES])
     if len(cases) > MAX_NAMED_CASES:
         links += f" and {len(cases) - MAX_NAMED_CASES} more"
-    noun = "case" if len(cases) == 1 else "cases"
+    noun = "test case" if len(cases) == 1 else "test cases"
     return f'<span class="partial">{count} · {noun} {links}</span>'
 
 
 def scope_text(data, metric):
     if "case_ids" not in metric:
         return ""
-    return f'{len(metric["case_ids"])} of {len(data["dataset"]["cases"])} cases'
+    return f'{len(metric["case_ids"])} of {cases_text(len(data["dataset"]["cases"]))}'
 
 
 def unit_label(unit):

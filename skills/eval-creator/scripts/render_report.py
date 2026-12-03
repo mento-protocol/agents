@@ -27,7 +27,7 @@ def evidence_section(data):
     source = data.get("source")
     provenance = f'<details><summary>Import provenance</summary><pre>{esc(json.dumps(source, indent=2))}</pre></details>' if source else ''
     return f'''<section id="evidence">{heading("Supporting evidence")}
-<div class="panel"><p>Use the framework's saved results for per-case output, grading reasons, errors, and traces.</p>
+<div class="panel"><p>Use the framework's saved results for each test case's output, grading reasons, errors, and traces.</p>
 {content}{provenance}</div></section>'''
 
 
@@ -76,7 +76,7 @@ def render(data, digest):
     validate(data)
     css = (ASSETS / "report.css").read_text(encoding="utf-8")
     demo = ('<div class="demo"><strong>SYNTHETIC DEMONSTRATION · NOT A LIVE EVALUATION</strong>'
-            '<span class="demo-more">All cases, revisions, scores and usage below are fictional. '
+            '<span class="demo-more">All test cases, revisions, scores and usage below are fictional. '
             'They demonstrate the report format.</span></div>') if data["demonstration"] else ''
     sections = [conclusion_section(data), results_section(data), dataset_section(data)]
     # A briefing must show what runs, on which cases, and the rules first; a run that has started leads with

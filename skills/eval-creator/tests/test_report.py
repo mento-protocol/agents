@@ -492,7 +492,7 @@ class ReportTests(unittest.TestCase):
         output = render(self.data, "digest")
         self.assertIn("Synthetic inputs; recorded model outputs.", output)
         self.assertNotIn("NOT A LIVE EVALUATION", output)
-        self.assertNotIn("All cases, revisions, scores and usage below are fictional", output)
+        self.assertNotIn("All test cases, revisions, scores and usage below are fictional", output)
 
     def test_incomplete_cannot_claim_complete(self):
         self.make_incomplete()
@@ -575,7 +575,7 @@ class ReportTests(unittest.TestCase):
 
     def test_dataset_hint_names_the_version(self):
         output = render(self.data, "digest")
-        self.assertIn("4 cases · version fictional-seed-v1", output)
+        self.assertIn("4 test cases · version fictional-seed-v1", output)
 
     def test_oversized_scores_fail_cleanly_and_preserve_existing_output(self):
         with tempfile.TemporaryDirectory() as temp:

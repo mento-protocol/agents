@@ -142,20 +142,20 @@ class EdgeCaseTests(unittest.TestCase):
         self.assertEqual(groups(output), ["passed"])
         self.assertIn("data-case-controls hidden", output)
         self.assertNotIn("data-case-filter", body(output))
-        self.assertIn("Passed · 5 cases", output)
+        self.assertIn("Passed · 5 test cases", output)
         self.assertEqual(len(re.findall(r'class="outcome-cell outcome-pass"', output)), 5)
 
     def test_all_failures_has_only_the_failed_group_and_no_filter(self):
         output = self.render(one_arm(4, failed={0, 1, 2, 3}))
         self.assertEqual(groups(output), ["failed"])
         self.assertNotIn("data-case-filter", body(output))
-        self.assertIn("Failed or need repair · 4 cases", output)
+        self.assertIn("Failed or need repair · 4 test cases", output)
         self.assertEqual(len(re.findall(r'class="outcome-cell outcome-fail"', output)), 4)
 
     def test_one_case_has_no_controls(self):
         output = self.render(one_arm(1, failed={0}))
         self.assertNotIn("data-case-controls", body(output))
-        self.assertIn("Failed or need repair · 1 case<", output)
+        self.assertIn("Failed or need repair · 1 test case<", output)
 
     def test_planned_run_shows_every_case_as_not_graded(self):
         output = self.render(one_arm(3, status="planned", graded=0))
@@ -204,8 +204,8 @@ class EdgeCaseTests(unittest.TestCase):
         self.assertEqual(len(ids), 200)
         self.assertEqual(len(set(ids)), 200)
         self.assertEqual(len(re.findall(r'class="outcome-cell outcome-', output)), 200)
-        self.assertIn("Failed or need repair · 29 cases", output)
-        self.assertIn("Passed · 171 cases", output)
+        self.assertIn("Failed or need repair · 29 test cases", output)
+        self.assertIn("Passed · 171 test cases", output)
 
     def test_a_large_strip_turns_compact_then_collapses(self):
         """Up to 60 cases the cells show ids; above, 24 px glyph squares; above 240 cells, behind Show all."""
@@ -228,12 +228,12 @@ class EdgeCaseTests(unittest.TestCase):
         self.assertIn('<span class="visually-hidden">case-000: Fail</span>', large)
         self.assertIn('title="case-000 · Fail · Fictional case 0"', large)
         huge = strip(241)
-        self.assertIn('<details class="outcome-all"><summary>Show all 241 cases</summary>'
+        self.assertIn('<details class="outcome-all"><summary>Show all 241 test cases</summary>'
                       '<ol class="outcome-cells outcome-cells-compact">', huge)
         self.assertIn("Pass 240", huge)
         pair = strip(121, arms=2)
         self.assertEqual(pair.count('<details class="outcome-all">'), 2)
-        self.assertIn('Show all 121 cases<span class="visually-hidden"> for Fictional candidate</span>', pair)
+        self.assertIn('Show all 121 test cases<span class="visually-hidden"> for Fictional candidate</span>', pair)
         self.assertNotIn("<details", strip(120, arms=2))
         css = (ROOT / "assets/report.css").read_text(encoding="utf-8")
         compact = re.search(r"\.outcome-cells-compact \.outcome-cell \{([^}]*)\}", css).group(1)

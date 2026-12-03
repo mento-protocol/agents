@@ -126,7 +126,7 @@ class ReportUnknownsTests(unittest.TestCase):
         data = self.one_arm()
         data["conclusion"]["failures"][0]["kind"] = "case-defect"
         tile = section(render(data, "digest"), "summary")
-        self.assertIn("3 of 4 cases fit", tile)
+        self.assertIn("3 of 4 test cases fit", tile)
         data["variants"][0].update(status="incomplete", completed=3,
                                    results=[r for r in data["variants"][0]["results"] if r["case_id"] != "clean-change"])
         data["run"]["status"] = "incomplete"
@@ -137,7 +137,7 @@ class ReportUnknownsTests(unittest.TestCase):
             if row["numerator"] is not None:
                 row.update(numerator=2, value=66.7)
         tile = section(render(data, "digest"), "summary")
-        self.assertIn('<dd class="tile-sub">of 4 cases · ', tile)
+        self.assertIn('<dd class="tile-sub">of 4 test cases · ', tile)
         self.assertNotIn("cases fit", tile)
 
     def test_a_headline_metric_without_a_value_leaves_room_for_the_cost_tile(self):

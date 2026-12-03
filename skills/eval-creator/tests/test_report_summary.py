@@ -101,7 +101,7 @@ class ReportSummaryTests(unittest.TestCase):
         for title in ("Results: A solved 3 of 4 graded trials", "A solved 3 of 4", "Run 2: A passed most cases"):
             data["title"] = title
             h1, _, _ = self.heading_and_subtitle(data)
-            self.assertEqual(h1, "Current /review solved 3 of 4 graded trials; 1 case needs repair", title)
+            self.assertEqual(h1, "Current /review solved 3 of 4 graded trials; 1 test case needs repair", title)
             self.assertTrue(h1[0].isupper())
 
     def test_ordinary_titles_with_short_ids_are_kept(self):
@@ -360,7 +360,7 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertTrue(self.data["conclusion"]["failures"])
         for data in (self.data, self.one_arm()):
             summary, labels = self.tile_labels(data)
-            self.assertNotIn("Cases that need repair", labels)
+            self.assertNotIn("Test cases that need repair", labels)
 
     def test_comparison_summary_shows_cost_difference(self):
         """Fictional usage: 84 s against 110 s and 8,400 against 10,300 input tokens."""
@@ -402,18 +402,18 @@ class ReportSummaryTests(unittest.TestCase):
         self.data["conclusion"]["failures"][0]["kind"] = "case-defect"
         _, labels = self.tile_labels(self.data)
         self.assertEqual(len(labels), 5)
-        self.assertEqual(labels[-2:], ["Time and input tokens", "Cases that need repair"])
+        self.assertEqual(labels[-2:], ["Time and input tokens", "Test cases that need repair"])
 
     def test_repair_tile_links_each_case_defect(self):
         data = self.one_arm()
         data["conclusion"]["failures"][0]["kind"] = "case-defect"
         output = render(data, "digest")
         summary = section(output, "summary")
-        self.assertIn('<dt>Cases that need repair</dt><dd class="tile-value numeric">1</dd>'
-                      '<dd class="tile-sub">3 of 4 cases fit · <a href="#case-scope-leak">scope-leak</a></dd>', summary)
+        self.assertIn('<dt>Test cases that need repair</dt><dd class="tile-value numeric">1</dd>'
+                      '<dd class="tile-sub">3 of 4 test cases fit · <a href="#case-scope-leak">scope-leak</a></dd>', summary)
         self.assertIn('id="case-scope-leak"', output)
         del data["conclusion"]["failures"]
-        self.assertNotIn("Cases that need repair", render(data, "digest"))
+        self.assertNotIn("Test cases that need repair", render(data, "digest"))
 
     def test_run_line_collapses_status(self):
         summary = section(render(self.data, "digest"), "summary")

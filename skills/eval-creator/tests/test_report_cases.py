@@ -60,8 +60,8 @@ class ReportCasesTests(unittest.TestCase):
         output = render(self.one_arm(), "digest")
         self.assertEqual(row_ids(group(output, "failed")), ["scope-leak"])
         self.assertEqual(row_ids(group(output, "passed")), ["missing-check", "plausible-noise", "clean-change"])
-        self.assertIn('<h3 class="case-group-title">Failed or need repair · 1 case</h3>', output)
-        self.assertIn('<h3 class="case-group-title">Passed · 3 cases</h3>', output)
+        self.assertIn('<h3 class="case-group-title">Failed or need repair · 1 test case</h3>', output)
+        self.assertIn('<h3 class="case-group-title">Passed · 3 test cases</h3>', output)
         failed = group(output, "failed")
         self.assertRegex(failed, r'<summary><span class="outcome outcome-fail"><svg [^>]*>.*?</svg>Fail</span>'
                                  r'<strong class="case-id">scope-leak</strong>')
@@ -177,7 +177,7 @@ class ReportCasesTests(unittest.TestCase):
         self.assertEqual(row_ids(group(output, "not-run")), ["missing-check", "plausible-noise"])
         self.assertIn("· Not graded (no Correct case verdicts score)</li>", output)
         self.assertIn("· Not graded (error)</li>", output)
-        self.assertIn("<h3 class=\"case-group-title\">Not graded · 2 cases</h3>", output)
+        self.assertIn("<h3 class=\"case-group-title\">Not graded · 2 test cases</h3>", output)
         self.assertIn("Not graded 2</span>", strip(output))
 
     def test_raw_trial_output_stays_in_the_framework_export(self):
@@ -226,7 +226,7 @@ class ReportCasesTests(unittest.TestCase):
         controls = re.search(r'<div class="case-controls" data-case-controls hidden>.*?</div>', output).group(0)
         self.assertIn('data-case-action="expand">Expand all</button>', controls)
         self.assertIn('data-case-action="collapse">Collapse all</button>', controls)
-        self.assertIn('<input type="checkbox" data-case-filter> Show failed cases only', controls)
+        self.assertIn('<input type="checkbox" data-case-filter> Show failed test cases only', controls)
         data = self.one_arm()
         data["variants"][0]["results"][0]["scores"]["correct"] = 1
         data["variants"][0]["summary"][0].update(value=100.0, numerator=4)

@@ -7,7 +7,7 @@ from report_conclusion import answer_box
 from report_cost import cost_tile
 from report_format import (check_note, counts_trials, display_label, format_duration, is_binary_rate, per_trial_text,
                            rate_value, row_step, value_html)
-from report_html import arm_label, display, esc, heading, is_one_arm, list_html, ordered_variants, pill, revision
+from report_html import arm_label, cases_text, display, esc, heading, is_one_arm, list_html, ordered_variants, pill, revision
 
 MAX_TILES = 5
 # Default headline numbers on a comparison: 3, so the cost and repair tiles still fit in MAX_TILES.
@@ -24,10 +24,6 @@ ALERTS = {
 
 def unit_of(metric):
     return str(metric.get("unit", "")).strip().lower()
-
-
-def cases_text(count):
-    return f'{count} test case{"" if count == 1 else "s"}'
 
 
 ARM_VERBS = ("solved", "solves", "scored", "scores", "passed", "passes", "failed", "fails", "completed",
@@ -76,7 +72,7 @@ def heading_title(data):
         result = f"{name}: baseline run"
     failures = (data.get("conclusion") or {}).get("failures") or []
     defects = len({f["case_id"] for f in failures if f["kind"] == "case-defect"})
-    repair = f'; {defects} case{" needs" if defects == 1 else "s need"} repair' if defects else ""
+    repair = f'; {defects} test case{" needs" if defects == 1 else "s need"} repair' if defects else ""
     return result + repair
 
 
@@ -261,8 +257,8 @@ def repair_tile(data):
         links += f" and {len(ids) - MAX_LINKED_IDS} more"
     kinds = {o["kind"] for o in case_outcomes(data).values()}
     settled = bool(kinds) and not kinds & {"fail", "not-run"}
-    count = f"{len(cases) - len(ids)} of {len(cases)} cases fit" if settled else f"of {len(cases)} cases"
-    return (f'<div class="tile"><dt>Cases that need repair</dt><dd class="tile-value numeric">{len(ids)}</dd>'
+    count = f"{len(cases) - len(ids)} of {cases_text(len(cases))} fit" if settled else f"of {cases_text(len(cases))}"
+    return (f'<div class="tile"><dt>Test cases that need repair</dt><dd class="tile-value numeric">{len(ids)}</dd>'
             f'<dd class="tile-sub">{count} · {links}</dd></div>')
 
 

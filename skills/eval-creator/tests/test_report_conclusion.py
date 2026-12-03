@@ -75,7 +75,7 @@ class ConclusionTests(unittest.TestCase):
         self.assertIn(f'<span class="failure-action-label">Action:</span> {failure["action"]}', output)
         no_action = section(output, "conclusion").split('href="#case-scope-leak"', 1)[1].split("</li>", 1)[0]
         self.assertIn('<p class="failure-action failure-action-default"><span class="failure-action-label">Action:</span>'
-                      ' none. The case is fair; keep it.</p>', no_action)
+                      ' none. The test case is fair; keep it.</p>', no_action)
         self.assertIn('<p class="failure-title">A parameter rename breaks a keyword caller</p>', output)
 
     def test_variant_label_only_on_a_multi_arm_page(self):
@@ -109,20 +109,20 @@ class ConclusionTests(unittest.TestCase):
     def test_terms_define_only_the_words_in_use(self):
         learned = section(render(self.data, "digest"), "conclusion")
         terms = learned[learned.index('<details class="terms">'):]
-        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", terms), ["Case", "Trial", "Fair failure", "Regressed", "Fixed"])
+        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", terms), ["Test case", "Trial", "Fair failure", "Regressed", "Fixed"])
         # A case defect is never a version change, so the candidate's miss no longer reads as Regressed.
         self.data["conclusion"]["failures"][0]["kind"] = "case-defect"
         learned = section(render(self.data, "digest"), "conclusion")
         terms = learned[learned.index('<details class="terms">'):]
-        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", terms), ["Case", "Trial", "Case defect", "Fair failure", "Fixed"])
+        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", terms), ["Test case", "Trial", "Case defect", "Fair failure", "Fixed"])
         del self.data["conclusion"]["failures"]
         learned = section(render(self.data, "digest"), "conclusion")
         terms = learned[learned.index('<details class="terms">'):]
-        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", terms), ["Case", "Trial", "Regressed", "Fixed"])
+        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", terms), ["Test case", "Trial", "Regressed", "Fixed"])
         self.setUp()
         learned = section(render(self.one_arm(), "digest"), "conclusion")
         terms = learned[learned.index('<details class="terms">'):]
-        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", terms), ["Case", "Trial", "Fair failure"])
+        self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", terms), ["Test case", "Trial", "Fair failure"])
 
     def test_old_conclusions_render_without_new_fields(self):
         self.data["conclusion"] = {"status": "regression", "text": "A fictional explanation."}
@@ -169,7 +169,7 @@ class ConclusionTests(unittest.TestCase):
         learned = section(output, "conclusion")
         terms = learned[learned.index('<details class="terms">'):]
         self.assertEqual(re.findall(r"<dt>([^<]+)</dt>", terms),
-                         ["Case", "Trial", "Required check", "Reported check", "Fair failure"])
+                         ["Test case", "Trial", "Required check", "Reported check", "Fair failure"])
         self.assertIn("<dd>A check that decides pass or fail.</dd>", terms)
         self.assertIn("<dd>A check that is recorded only. It never changes pass or fail.</dd>", terms)
         # The author's labels stay as supplied.

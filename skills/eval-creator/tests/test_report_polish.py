@@ -206,7 +206,53 @@ class CssFloorTests(unittest.TestCase):
         self.assertIn(".demo-more {\n    display: none;", phone)
         self.assertNotIn(".answer {\n  order", CSS[:CSS.index("@media (max-width: 700px)")])
         output = render(demo(), "digest")
-        self.assertIn('<span class="demo-more">All cases, revisions, scores and usage below are fictional.', output)
+        self.assertIn('<span class="demo-more">All test cases, revisions, scores and usage below are fictional.', output)
+
+
+def author_strings(value):
+    """Every text value in the input: the author's words, which this vocabulary check does not judge."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from author_strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from author_strings(item)
+
+
+def renderer_words(data, mode):
+    """The visible text, titles and labels of a page, with every author string removed."""
+    import html as html_lib
+    page = render(data, mode)
+    body = re.sub(r"<(script|style)\b.*?</\1>", " ", page[page.index("<body"):], flags=re.S)
+    labels = " ".join(re.findall(r'(?:title|aria-label)="([^"]*)"', body))
+    text = html_lib.unescape(re.sub(r"<[^>]+>", " ", body) + " " + labels)
+    for value in sorted(set(author_strings(data)), key=len, reverse=True):
+        if len(value) > 2:
+            text = text.replace(value, " ")
+    return re.sub(r"\s+", " ", text)
+
+
+class VocabularyTests(unittest.TestCase):
+    def test_renderer_names_the_dataset_item_a_test_case(self):
+        data = demo()
+        data["conclusion"]["failures"][0]["kind"] = "case-defect"
+        pages = [renderer_words(data, mode) for mode in ("digest", "briefing")]
+        pages.append(renderer_words(one_arm(demo()), "digest"))
+        for words in pages:
+            self.assertIn("test case", words)
+            bare = re.findall(r".{0,30}(?<!test )(?<!Test )\b[Cc]ases?\b(?! defect).{0,30}", words)
+            self.assertEqual(bare, [])
+            self.assertIsNone(re.search(r"\b(?:task|sample|instance)s?\b", words, re.IGNORECASE))
+
+    def test_terms_define_test_case_and_trial_without_task(self):
+        from report_conclusion import TERMS
+        self.assertEqual([term for term, _ in TERMS], ["Test case", "Trial"])
+        for _, meaning in TERMS:
+            self.assertNotIn("task", meaning)
+            self.assertLessEqual(len(meaning.split()), 14)
+        self.assertIn("passes or fails", dict(TERMS)["Trial"])
 
 
 if __name__ == "__main__":

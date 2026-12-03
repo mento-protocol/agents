@@ -9,10 +9,18 @@ python3 <skill-dir>/scripts/render_report.py \
   --output /tmp/eval-creator-review-demo.html
 ```
 
+The page and this format use one set of terms. A **test case** is one input
+from the dataset with its pass rule; never call it a task, sample or candidate.
+A **trial** is one attempt at one test case, and it passes or fails. State
+**trials per test case** for repetitions. An **eval run** executes the selected
+test cases once. A **version** is the thing under test; a comparison holds one
+baseline version and candidate versions. Write `test case`, never a bare
+`case`, in every text field the page shows.
+
 The output contains its CSS and one fixed inline script. The script only adds
-Expand all, Collapse all and a failed-only filter to the case list; the page
+Expand all, Collapse all and a failed-only filter to the test case list; the page
 reads in full without it. The Content Security Policy allows that script by its
-SHA-256 hash and nothing else. Open the page in a browser. Case outputs,
+SHA-256 hash and nothing else. Open the page in a browser. Test case outputs,
 grading reasons and search remain in the framework export. The page opens with
 a summary: the question, headline numbers, the author's answer, the next step,
 the outcome strip and one line of run progress. The sections below it follow
@@ -63,7 +71,7 @@ One template renders every run. The page has these parts, in order:
    run totals, and the closed "How these results were measured" disclosure
    with the results note and the guardrails.
 5. Test cases: the controls (a failed-only filter with its status line, and
-   Expand all and Collapse all; the three need the script), then the case list
+   Expand all and Collapse all; the three need the script), then the test case list
    grouped by outcome, failures first.
 6. The setup section: the purpose, each version with its changes, and the
    dataset with its provenance. Its heading is "What ran" for one arm and
@@ -75,7 +83,7 @@ section directly after the summary, before What we learned and Results, and
 shows the guardrails there as an open list, "Rules this eval follows". The
 methods disclosure then leaves them out, so the page lists them once. On a
 one-arm briefing the setup heading is "What will run". So the first screen
-answers what runs, on which cases, which version is live, which candidates
+answers what runs, on which test cases, which version is live, which candidates
 are compared, and what must not regress. Every other status keeps the order
 above.
 
@@ -103,11 +111,11 @@ Results table keeps both. A comparison tile puts each version's name above its
 value. A count tile adds `over 4 trials each` when every version shares that
 count.
 
-The summary shows a "Cases that
-need repair" tile only when at least one case defect exists. Its sub-line links the
-defects. It says how many cases fit, such as `15 of 16 cases fit`, only when every case was
-graded and every failure has a review; otherwise it says `of 16 cases` and no fit count, because
-a case with no defect entry is not known to be fit. On a comparison
+The summary shows a "Test cases that need repair" tile only when at least one
+case defect exists. Its sub-line links the defects. It says how many test cases
+fit, such as `15 of 16 test cases fit`, only when every test case was graded and
+every failure has a review; otherwise it says `of 16 test cases` and no fit
+count, because a test case with no defect entry is not known to be fit. On a comparison
 whose headline numbers hold no time or token metric, the summary adds one tile
 with each version's summed trial time and input tokens and the candidate's
 difference from the baseline in words. A one-arm run leaves out the
@@ -135,7 +143,7 @@ With scripts off, the controls stay hidden and everything else reads the same.
 
 The page heading is `title`. Write it as the run and its main result in plain
 words, in about 80 characters. Do not start with `Results:`, and do not use arm
-IDs such as `A`. Example: `Baseline model solves 14 of 16 cases; 1 case needs
+IDs such as `A`. Example: `Baseline model solves 14 of 16 test cases; 1 test case needs
 repair`. On a one-arm page, when `title` uses the arm's ID of at most 3
 characters as a name, the renderer shows a run title instead. That is a title
 that starts with `Results:` and the ID, or the ID followed by a verb such as
@@ -144,10 +152,10 @@ that starts with `Results:` and the ID, or the ID followed by a verb such as
 always keeps its title. The run title is a sentence: the arm label, the first
 headline metric's counts, and the number of case defects in
 `conclusion.failures`, for example `Vanilla solved 14 of 16 graded trials; 1
-case needs repair`.
+test case needs repair`.
 
 The page names each version by one label everywhere: header, tiles, tables,
-outcome strip, case rows and failures. When a label starts with a letter code
+outcome strip, test case rows and failures. When a label starts with a letter code
 ID, such as `A vanilla` for ID `A`, `B2: tuned` for ID `B2` or `A - vanilla`,
 the page drops that ID. A letter code ID is one uppercase letter and at most one
 digit. A dash joined to the next word, as in `A-Team` or `B-52`, is part of the
@@ -162,28 +170,28 @@ All of these are optional. A report without them stays valid.
 | Field                   | Meaning                                                                                                                                                                                                         |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `headline_metric_ids`   | 1 to 4 unique IDs from `metrics`: the numbers to show first.                                                                                                                                                    |
-| `outcome_metric`        | ID of the metric that decides pass or fail for each case. It must be a `percent` or `fraction` metric with `aggregation: "binary_mean"` and direction `higher`. Default: the first metric that meets this rule. |
+| `outcome_metric`        | ID of the metric that decides pass or fail for each test case. It must be a `percent` or `fraction` metric with `aggregation: "binary_mean"` and direction `higher`. Default: the first metric that meets this rule. |
 | `metrics[].group`       | `quality` or `cost`. Default from the unit: tokens, dollars, time, requests, calls and turns are `cost`; every other unit is `quality`.                                                                         |
-| `conclusion.failures`   | One entry per failed case. See below.                                                                                                                                                                           |
+| `conclusion.failures`   | One entry per failed test case. See below.                                                                                                                                                                           |
 | `conclusion.findings`   | 1 to 6 labelled results, each `label` (40 characters at most, unique) and `text` (480 at most).                                                                                                                 |
 | `conclusion.limits`     | 1 to 5 sentences (240 characters each) on what the run cannot show.                                                                                                                                             |
 | `conclusion.next_steps` | 1 to 5 actions (200 characters each) that the result supports. Supply them for every finished run.                                                                                                              |
 
-The outcome metric decides each case outcome: score `1` is a pass and score `0`
+The outcome metric decides each test case outcome: score `1` is a pass and score `0`
 is a fail. The default is the first metric that meets the rule above, so a
 lower-is-better rate such as an error rate is never picked. A report with no
-such metric has no case outcomes, and `conclusion.failures` is rejected.
-Each row of the outcome strip counts graded cases only: `3 of 4 pass`, or
-`Not graded` when no trial was graded, so an unrun case never reads as a fail.
-Above 60 cases each cell is a 24 px square with a glyph only; the cell's title
-and the row it links to show the case ID. When the strip holds more than 240
-cells across its rows, each row sits behind a `Show all N cases` disclosure,
+such metric has no test case outcomes, and `conclusion.failures` is rejected.
+Each row of the outcome strip counts graded test cases only: `3 of 4 pass`, or
+`Not graded` when no trial was graded, so an unrun test case never reads as a fail.
+Above 60 test cases each cell is a 24 px square with a glyph only; the cell's title
+and the row it links to show the test case ID. When the strip holds more than 240
+cells across its rows, each row sits behind a `Show all N test cases` disclosure,
 which works without the script. The failed-only filter writes its state to a
 status line next to it, such as `Showing 2 failed of 16 cases`.
 On a page with two or more variants, a candidate's outcome that differs from
 the baseline's shows as `Regressed` (passed in the baseline, failed here) or
-`Fixed` (failed in the baseline, passed here), in the strip, the case rows and
-the failures list. A case defect never shows as a change. A case shows a change only
+`Fixed` (failed in the baseline, passed here), in the strip, the test case rows and
+the failures list. A case defect never shows as a change. A test case shows a change only
 when the Results table reaches a direction for the outcome metric: the metric is
 `comparison_eligible`, both versions are complete, every trial completed and graded, the same
 trials, and the summaries agree with the saved grades. Otherwise each version keeps its own pass
@@ -192,13 +200,13 @@ and a word, never colour alone. The weight of a mark follows the action it asks
 for. A case defect (solid amber) and a regression (solid red with a dark edge)
 are filled, because the reader must act on them. A fair failure is a pale red
 tint with a red edge, because it needs no action. A pass and a fix are pale
-green. In the strip, a case with no graded trial has a dashed edge. Up to 60
-cases, a strip cell shows the whole case ID, wrapped onto more lines when it
+green. In the strip, a test case with no graded trial has a dashed edge. Up to 60
+test cases, a strip cell shows the whole test case ID, wrapped onto more lines when it
 is long.
 
-Every failure in What we learned has the same rows: the version, case and mark,
-the case title, the cause and an `Action:` line. Without an `action`, a fair
-failure reads `Action: none. The case is fair; keep it.` and a case defect reads
+Every failure in What we learned has the same rows: the version, test case and mark,
+the test case title, the cause and an `Action:` line. Without an `action`, a fair
+failure reads `Action: none. The test case is fair; keep it.` and a case defect reads
 `Action: none supplied.` The Terms list defines each word the page shows. It
 adds `Required check` and `Reported check` when a metric or a finding names
 them, and a metric whose label names required checks carries the constant note
@@ -212,16 +220,16 @@ Each `conclusion.failures` entry has `case_id` (in `dataset.cases`), `kind`,
 `cause` (240 characters at most), optional `action` (160 at most), and
 `variant_id`. `variant_id` is required when the report has two or more
 variants. With one variant it is optional, and when present it must name that
-variant. `kind` is `fair-failure` (the case is sound and the agent failed it)
-or `case-defect` (the case itself is wrong and needs repair). Each entry must
+variant. `kind` is `fair-failure` (the test case is sound and the agent failed it)
+or `case-defect` (the test case itself is wrong and needs repair). Each entry must
 point at a completed trial that scored `0` on the outcome metric. A variant and
-case pair appears once. When any of `failures`, `findings`, `limits` or
+test case pair appears once. When any of `failures`, `findings`, `limits` or
 `next_steps` is present, `conclusion.text` is at most 600 characters; without
 them it has no limit.
 
 `run.status` uses the same states as a variant. `phase` states the current stage
 in plain language. `elapsed_seconds` is overall elapsed run time, not a sum of
-parallel case durations. It appears beside the total time budget. A complete
+parallel test case durations. It appears beside the total time budget. A complete
 run requires every variant to be complete. A planned run has only planned
 variants and zero or unknown elapsed time.
 
@@ -261,7 +269,7 @@ summary. Without `answer`, the summary shows `text`. The viewer never derives
 either. "What we learned" shows labelled rows in a fixed order: Failures (case
 defects first), each finding in the author's order, Limits, and Next steps (only
 with two or more steps; the summary links to it). A closed "Terms used in this
-report" list defines case and trial, and each of these that the page shows:
+report" list defines test case and trial, and each of these that the page shows:
 required check, reported check, each failure kind, Regressed and Fixed. The
 section is left out when it would repeat the answer box. Define any other
 harness-specific word where it first appears, in `answer`, `text` or a finding.
@@ -280,9 +288,9 @@ compares the two. Follow these rules in `answer` and `text`:
 - Keep `next_steps` to a few actions, at most five. The first one shows in the
   summary as `Next`.
 
-Bad: `15 of the 16 cases are fit; it solved 14 cases, and an audit accepts its
+Bad: `15 of the 16 test cases are fit; it solved 14 test cases, and an audit accepts its
 solution in 15.` Good: `Solved 14 of 16. A manual review accepted 1 more
-solution, so 15 of 16 solutions are correct. Case tax-id needs repair.`
+solution, so 15 of 16 solutions are correct. Test case tax-id needs repair.`
 
 The answer box uses green for improvement, red for regression, amber for
 inconclusive, blue for baseline-only, and gray for incomplete. Its status label
@@ -291,11 +299,11 @@ An improvement or baseline-only claim requires a complete run. Baseline-only
 also requires exactly one variant with completed trial evidence. Improvement or
 regression requires completed trial evidence for the baseline and at least one
 candidate, with a shared measured metric marked `comparison_eligible`. The metric
-needs matching completed case/trial keys and a supported summary. Improvement
+needs matching completed test case/trial keys and a supported summary. Improvement
 requires the full applicable trial sets to match, with all applicable metric grades present. A regression
 can use a measured matching subset in a partial run that stopped early.
 Count-based claims require positive matching denominators. Both sides must have
-exactly the same graded case/trial keys for the supporting metric;
+exactly the same graded test case/trial keys for the supporting metric;
 one-sided extra grades cannot support the claim. These checks prevent empty or
 unpaired comparison claims. Improvement also needs at least one supported metric
 that improved; regression needs at least one that worsened. Equal or opposite
@@ -311,14 +319,14 @@ from the selected JSON and bundled CSS. It resolves local evidence paths and
 compares file identities to prevent output collisions. It does not fetch linked
 URLs or read linked file contents. The output is one HTML file at the selected path.
 
-Each case has `id`, `title`, `input`, `expected`, and optional `tags` (text array).
-Put the most useful tag first: on a phone the case row shows only the first
-tag, and the open case lists every tag.
-Include enough input and grading criteria for the reader to inspect the case.
+Each test case has `id`, `title`, `input`, `expected`, and optional `tags` (text array).
+Put the most useful tag first: on a phone the test case row shows only the first
+tag, and the open test case lists every tag.
+Include enough input and grading criteria for the reader to inspect the test case.
 Only include data the reader is authorized to see. This viewer has no separate
 access boundary for sealed test cases or private gold labels.
 
-Optional `artifacts` is an array of `{ "label": "Case details", "path": "results.html" }`.
+Optional `artifacts` is an array of `{ "label": "Test case details", "path": "results.html" }`.
 Only plain filenames in the report directory are accepted. Allowed extensions
 are `html`, `json`, `jsonl`, and `txt`. URLs, directory components, and active
 schemes are rejected. The operator supplies the files and controls their
@@ -330,7 +338,7 @@ Optional `source` records import provenance as inert JSON text.
 Metric direction is `higher`, `lower`, or `context`. `comparison_eligible`
 defaults to false. Set it true only when the same rubric, scope, and aggregation
 make the metric comparable. Directional color also requires complete paired
-applicable case/trial sets, all applicable grades present, and equal positive summary denominators.
+applicable test case/trial sets, all applicable grades present, and equal positive summary denominators.
 The baseline stays first across quality and resource tables. Incomplete or
 unknown measurements stay neutral. Colors describe differences, not significance.
 `unit` is descriptive text;
@@ -362,7 +370,7 @@ is disabled or no conclusion is supplied. Directional comparisons use the derive
 rate, so rounding cannot create a difference.
 Supplied binary-rate counts must match the saved grades even when the rate is unknown.
 Unknown or custom rate aggregations remain neutral and cannot support comparative
-conclusions. They are not silently treated as case averages. Every measured count
+conclusions. They are not silently treated as test case averages. Every measured count
 summary must equal the sum of saved count grades, including in incomplete reports.
 Count summaries must omit `numerator` or set it to null; counts are totals, not rates.
 A supplied count denominator must count completed trials with a nonnull grade for
@@ -370,11 +378,11 @@ that metric, even when the total is unknown or omitted. A planned summary can
 supply zero graded trials. This denominator does not count labeled defects.
 The renderer shows it as "Sum over N graded trials". Count
 totals can exceed the number of graded trials.
-For a metric that applies to only some cases, supply `case_ids` as a nonempty,
-unique subset of the dataset case IDs. Omit this field when the metric applies
-to every case. Scores outside that subset must be absent or null, not zero.
-Summary counts and paired comparisons use only the declared cases. Every
-applicable case/trial still needs a grade for a directional comparison.
+For a metric that applies to only some test cases, supply `case_ids` as a nonempty,
+unique subset of the dataset test case IDs. Omit this field when the metric applies
+to every test case. Scores outside that subset must be absent or null, not zero.
+Summary counts and paired comparisons use only the declared test cases. Every
+applicable test case/trial still needs a grade for a directional comparison.
 Declaring a subset does not make an incomplete run complete or change its
 planned trial count. State the subset in the metric definition so readers can
 see what the score covers.
@@ -409,7 +417,7 @@ Each variant has:
   name. The renderer requires text but cannot verify Git identity.
   `label` supplies the quality and resource column headers and the version-card
   heading. For model comparisons, include model name, version and effort, such
-  as `Model A 2.1 medium` or `Model B 1.4 high`. Keep the same label in case views.
+  as `Model A 2.1 medium` or `Model B 1.4 high`. Keep the same label in test case views.
 - Optional `revision_url`: an HTTPS source link or a plain sibling artifact
   filename, with the same extensions as `artifacts`. Always supply a verified
   link for a real Git commit. For a local-only commit, link a saved source or
@@ -433,15 +441,15 @@ Each variant has:
 A trial has `case_id`, `trial` (integer starting at 1), `status`, optional `scores`
 (metric ID to finite number or null), optional `evidence`, and optional `note`.
 The page never shows `evidence` or `note`: they can hold a provider's raw response,
-which stays in the framework export. A case row lists each trial's status and grade only.
+which stays in the framework export. A test case row lists each trial's status and grade only.
 Trial status is `pending`, `running`, `completed`, `error`, or `skipped`.
-Case/trial pairs must be unique within a variant. Scores belong to completed
+Test case/trial pairs must be unique within a variant. Scores belong to completed
 trials. A scored model failure is a completed trial with an appropriate score;
 a provider error is an error trial with unknown scores.
 
 `completed` must equal the count of completed saved trial rows. A `complete`
 variant must have exactly `planned` completed trials and no pending, error or
-skipped rows. It must cover every declared dataset case at least once.
+skipped rows. It must cover every declared dataset test case at least once.
 A completed trial can still have an unknown metric. Execution
 completion does not imply all metrics were measured. Use `incomplete` or
 `failed` when expected measurements could not run. A `planned` variant has no
@@ -482,13 +490,13 @@ or tokens in the evaluated workflow counts as worse. Cached input and eval
 setup differences stay neutral. An unknown candidate value reads Unknown, and
 when only the baseline value is unknown the cell says "Difference unknown";
 neither computes a difference. When the candidate or the baseline
-is not complete, a trial did not complete, or the two hold different case and
+is not complete, a trial did not complete, or the two hold different test case and
 trial keys, the cell says "Not comparable" and why, with no number and no
 Better or Worse. The summary's time and tokens tile follows the same rule. Legacy
 cost fields remain accepted but are not displayed. Use the framework billing artifact when actual
 API charges matter. Input tokens include the cached subset. Never add the subset again.
 Include retries in the responsible scope. Explain the time basis in the budget
-note or metric notes. Parallel per-case durations are not elapsed run time.
+note or metric notes. Parallel per-test-case durations are not elapsed run time.
 
 Omitted resource fields and JSON null render as **Unknown**. Zero renders as
 zero. Nonfinite numbers, scores outside the supported floating-point range,
@@ -537,18 +545,18 @@ python3 <skill-dir>/scripts/render_report.py \
 
 The fictional comparison has two expected assertion failures, so Promptfoo exits
 100 after exporting results. This is not a failed adapter check. The imported
-summary deliberately has no adoption verdict. Read the case results and record
+summary deliberately has no adoption verdict. Read the test case results and record
 a supported conclusion separately. Replay time does not establish the original
 campaign time. Unknown overhead remains unknown.
 
 The brief supplies version identity, dataset, metric definitions, and planned
 trial counts. Exact provider labels bind variants. Exact named-score keys bind
 metric labels. Each test supplies `metadata.case_id` or `vars.case_id`. Its
-exported `vars.input` must exactly equal the frozen case `input`, including
+exported `vars.input` must exactly equal the frozen test case `input`, including
 whitespace. A matching ID or metadata copy alone cannot establish input identity. Repeated
 trials should supply an explicit zero-based `repeatIndex` in saved metadata.
 For Promptfoo 0.123.1 only, a missing index can use persisted `testIdx` with
-explicit ordered `config.tests`, one unique frozen case/input per test, scalar
+explicit ordered `config.tests`, one unique frozen test case/input per test, scalar
 merged variables, and a uniform repeat count. The importer checks all row
 identities and any explicit indices. It rejects unknown versions, variable
 expansion, and ambiguous maps. It never infers repeats from output order.
@@ -569,7 +577,7 @@ recall denominators. Unsupported metrics need a narrowly scoped adapter in the
 owning repo. Repeated count scores represent finding events across trials, not
 unique defects across the dataset. Update the metric definition and frozen brief
 when repetitions change its meaning; this importer does not deduplicate roots.
-Metric `case_ids` limits summary coverage to those cases and every planned
+Metric `case_ids` limits summary coverage to those test cases and every planned
 repetition. Scores outside that scope stay absent or null. Missing applicable
 grades, missing trials, and infrastructure errors keep the
 comparison incomplete. The importer clears old summary values and conclusions;
