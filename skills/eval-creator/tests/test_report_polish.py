@@ -141,12 +141,16 @@ class CssFloorTests(unittest.TestCase):
         root = tokens(CSS[:CSS.index("}")])
         self.assertEqual(tuple(root), SCALE)
         phone_block = CSS[CSS.index("@media (max-width: 700px)"):]
+        # The phone tokens redefine the scale on :root, the first rule of the one phone block.
+        self.assertRegex(phone_block, r"^@media \(max-width: 700px\) \{\s*:root \{")
         phone = {**root, **tokens(phone_block[:phone_block.index("}")])}
         for scale in (root, phone):
             values = [scale[name] for name in SCALE]
             self.assertEqual(values, sorted(values))
             self.assertGreaterEqual(min(values) * 16, 12)
         self.assertEqual(root["--fs-3"], 1.0)
+        # Body text uses the body step of the scale.
+        self.assertRegex(rule(CSS, "body"), r"\bfont:\s*var\(--fs-3\)/")
         self.assertLess(phone["--fs-7"], root["--fs-7"])
 
     def test_every_font_size_uses_a_scale_token(self):

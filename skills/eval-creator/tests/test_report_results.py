@@ -262,18 +262,17 @@ class ReportResultsTests(unittest.TestCase):
         """A comparison keeps each definition once, in its disclosure; a one-arm page has no disclosure, since
         each stat's tooltip says what it measures."""
         self.assertNotIn("metric-definitions", section(render(self.one_arm(), "digest"), "scores"))
-        for data in (self.data,):
-            # A headline tile's info tooltip may quote the definition's first sentence; that is not a repeat.
-            output = re.sub(r'<span class="tip[^"]*" role="tooltip"[^>]*>.*?</span>', "", render(data, "digest"))
-            for metric in data["metrics"]:
-                with self.subTest(metric=metric["id"], arms=len(data["variants"])):
-                    self.assertEqual(output.count(metric["definition"]), 1)
-                    position = output.index(metric["definition"])
-                    opened = output.rindex('<details class="metric-definitions">', 0, position)
-                    self.assertNotIn("</details>", output[opened:position])
-            for cell in re.findall(r"<td[^>]*>.*?</td>", section(output, "scores"), re.S):
-                for metric in data["metrics"]:
-                    self.assertNotIn(metric["definition"], cell)
+        # A headline tile's info tooltip may quote the definition's first sentence; that is not a repeat.
+        output = re.sub(r'<span class="tip[^"]*" role="tooltip"[^>]*>.*?</span>', "", render(self.data, "digest"))
+        for metric in self.data["metrics"]:
+            with self.subTest(metric=metric["id"]):
+                self.assertEqual(output.count(metric["definition"]), 1)
+                position = output.index(metric["definition"])
+                opened = output.rindex('<details class="metric-definitions">', 0, position)
+                self.assertNotIn("</details>", output[opened:position])
+        for cell in re.findall(r"<td[^>]*>.*?</td>", section(output, "scores"), re.S):
+            for metric in self.data["metrics"]:
+                self.assertNotIn(metric["definition"], cell)
 
     def test_stat_tip_is_the_summary_and_the_direction_only(self):
         """Coverage and the author's per-value note stay out of a stat's tip; the words under the value show the

@@ -184,6 +184,12 @@ class ReportCasesTests(unittest.TestCase):
         self.assertIn('class="outcome-cell outcome-case-defect" href="#case-scope-leak"', output)
         self.assertRegex(group(output, "failed"), r'outcome-case-defect"><svg[^>]*>.*?</svg>Case defect</span>')
         self.assertIn("Case defect 1</span>", strip(output))
+        # On a comparison, each cause line in a collapsed row names the version that failed.
+        compared = section(render(self.data, "digest"), "dataset")
+        for variant_label, case_id in (("Current /review", "scope-leak"), ("Require a failure path", "plausible-noise")):
+            row = compared[compared.index(f'id="case-{case_id}"'):]
+            row = row[:row.index("</summary>")]
+            self.assertIn(f'<span class="case-cause"><span class="outcome-arm">{variant_label}</span>: ', row)
         outcomes = case_outcomes(self.data)
         self.assertEqual(outcomes["baseline", "scope-leak"]["kind"], "fair-failure")
         self.assertEqual(outcomes["candidate", "scope-leak"]["kind"], "pass")

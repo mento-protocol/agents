@@ -242,6 +242,10 @@ class ConclusionTests(unittest.TestCase):
         self.assertNotIn('<p class="finding-note">', plain)
         self.assertNotIn("Required check", terms_row(plain))
         self.assertNotIn("Reported check", terms_row(plain))
+        # A learning alone that names both kinds of check also brings their terms.
+        learned = self.one_arm()
+        learned["conclusion"]["learnings"] = ["One required check and one reported check disagreed."]
+        self.assertEqual(term_names(render(learned, "digest"))[2:4], ["Required check", "Reported check"])
 
     def test_required_check_count_carries_a_constant_note(self):
         note = ("Counts required checks only, the checks that decide pass or fail. "
@@ -337,10 +341,14 @@ class ProseLinkTests(unittest.TestCase):
         self.assertEqual(prose(self.data(), "H01"), "H01")
 
     def test_every_author_prose_field_links_and_each_link_resolves(self):
+        """Each field's link is found inside that field's own place on the page, so a copy elsewhere (the Next
+        line and the Next steps list hold the same text) cannot stand in for it."""
         data = json.loads((ROOT / "examples/review-demo.json").read_text())
         conclusion = data["conclusion"]
+        data["subject"] = "The review skill, first on clean-change."
         data["decision"] = "Does missing-check pass?"
         data["purpose"] = "Probe scope-leak."
+        data["results_note"] = "Counted per clean-change trial."
         conclusion["answer"] = "missing-check fails."
         conclusion["text"] = "plausible-noise is noise."
         conclusion["findings"][0]["text"] = "See clean-change."
@@ -349,20 +357,39 @@ class ProseLinkTests(unittest.TestCase):
         conclusion["next_steps"] = ["Repair missing-check.", "Rerun clean-change."]
         conclusion["failures"][0]["cause"] = "Like plausible-noise."
         conclusion["failures"][0]["action"] = "Compare with clean-change."
-        validate(data)
         output = render(data, "briefing")
-        for fragment in (f"Does {self.link('missing-check')} pass?", f"Probe {self.link('scope-leak')}.",
-                         f"{self.link('missing-check')} fails.", f"{self.link('plausible-noise')} is noise.",
-                         f"See {self.link('clean-change')}.", f"Only {self.link('scope-leak')} ran twice.",
-                         f"Check {self.link('missing-check')} again.",
-                         f"Repair {self.link('missing-check')}.", f"Rerun {self.link('clean-change')}.",
-                         f"Like {self.link('plausible-noise')}.", f"Compare with {self.link('clean-change')}."):
-            self.assertIn(fragment, output)
+
+        def region(start, end):
+            """Every element that opens with `start`, each cut at its first `end`, joined by a separator."""
+            found = [m.start() for m in re.finditer(re.escape(start), output)]
+            self.assertTrue(found, start)
+            return "\0".join(output[i:output.index(end, i + len(start))] for i in found)
+
+        places = (
+            (region('<div class="about-text">', "</div>"),
+             [f"The review skill, first on {self.link('clean-change')}.", f"Probe {self.link('scope-leak')}."]),
+            (region('<p class="question-text">', "</p>"), [f"Does {self.link('missing-check')} pass?"]),
+            (region('<p class="answer-text">', "</p>"), [f"{self.link('missing-check')} fails."]),
+            (region('<p class="verdict-next">', "</p>"), [f"Repair {self.link('missing-check')}."]),
+            (region('<p class="conclusion-lead">', "</p>"), [f"{self.link('plausible-noise')} is noise."]),
+            (region('<ol class="learning-list">', "</ol>"), [f"Check {self.link('missing-check')} again."]),
+            (region('<p class="failure-cause">', "</p>"), [f"Like {self.link('plausible-noise')}."]),
+            (region('<p class="failure-action">', "</p>"), [f"Compare with {self.link('clean-change')}."]),
+            (region('<div class="conclusion-row" id="limits">', "</div>"),
+             [f"Only {self.link('scope-leak')} ran twice."]),
+            (region('<div class="conclusion-row" id="next-steps">', "</div>"),
+             [f"Repair {self.link('missing-check')}.", f"Rerun {self.link('clean-change')}."]),
+            (region('<div class="methods-body">', "</div>"), [f"Counted per {self.link('clean-change')} trial."]),
+        )
+        for place, fragments in places:
+            for fragment in fragments:
+                with self.subTest(fragment=fragment):
+                    self.assertIn(fragment, place)
+        self.assertIn(f"See {self.link('clean-change')}.", section(output, "conclusion"))
         for target in re.findall(r'class="case-ref" href="#([^"]+)"', output):
             self.assertIn(f'<details class="case" id="{target}"', output)
         # No link is ever written into an attribute value.
         self.assertIsNone(re.search(r'="[^"]*<a ', output))
-
 
 if __name__ == "__main__":
     unittest.main()
