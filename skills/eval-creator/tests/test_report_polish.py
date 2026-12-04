@@ -535,6 +535,76 @@ class InfoTipTests(unittest.TestCase):
         self.assertIn("padding-left: 1.5rem;", rule(phone, "  .learning-list,\n  .plain-list,\n  .next-list"))
         self.assertIn("--pad: var(--space-4);", rule(phone, "  .conclusion-rows"))
 
+    def test_one_version_results_are_one_card_of_tiles_like_the_key_numbers(self):
+        """The Results card of a one-version page has the summary card's frame, rows, columns and label, and its
+        stats are tiles of the summary's kind on four equal tracks. A comparison has no card. The CSS checks
+        ignore how a formatter breaks a rule over lines."""
+        def flat(text):
+            return " ".join(text.split())
+
+        card, frame = flat(rule(CSS, ".verdict")), flat(rule(CSS, ".results-card"))
+        for declaration in ("--pad: 2.5rem;", "background: var(--white);", "border: 1px solid var(--line);",
+                            "border-radius: var(--radius);", "padding: var(--space-2) var(--pad);",
+                            "--small-lh: 1.25rem;", "--body-lh: 1.5rem;", "--lead-lh: 1.75rem;"):
+            self.assertIn(declaration, card)
+            self.assertIn(declaration, frame)
+        self.assertIn("padding-block: var(--space-5);", flat(rule(CSS, ".results-card > .results-group")))
+        self.assertEqual(flat(rule(CSS, ".results-card > .results-group + .results-group")),
+                         flat(rule(CSS, ".verdict > * + *")))
+        block = CSS[CSS.index("/* One-version Results:"):CSS.index("/* Run line:")]
+        columns = rule(CSS[CSS.index("@media (min-width: 960px)", CSS.index("\n.verdict {")):],
+                       "  .verdict > :not(.run-line),\n  .verdict-next")
+        self.assertEqual(flat(rule(block, "  .results-card > .results-group")), flat(columns))
+        self.assertIn("grid-column: 2;", flat(rule(block, "  .results-card > .results-group > :not(.label)")))
+        # The group heading is the summary card's label: only its size and margin are restated, because it is an h3.
+        label = flat(rule(CSS, ".results-card .label"))
+        self.assertIn("font-size: var(--fs-1);", label)
+        self.assertNotIn("font-weight", label)
+        self.assertNotIn("color", label)
+        # The tiles: the summary's tile rules apply to them through the shared classes, so the block restates no
+        # size or weight for a name, a value or a sub-line. The grid mirrors the summary's: no row gap, the
+        # 24 px above each tile and the negative margin on the grid.
+        grid, key_numbers = flat(rule(CSS, ".stat-grid")), flat(rule(CSS, ".verdict-tiles"))
+        for declaration in ("display: grid;", "grid-template-columns: repeat(2, minmax(0, 1fr));",
+                            "gap: 0 var(--space-6);", "margin: calc(-1 * var(--space-5)) 0 0;"):
+            self.assertIn(declaration, grid)
+            self.assertIn(declaration, key_numbers)
+        self.assertIn("@media (min-width: 1200px) { .stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }",
+                      flat(block))
+        for selector in (".tile-value", ".tile-sub", ".tile dt"):
+            self.assertNotIn(f"\n{selector} {{", block)
+        self.assertEqual(set(re.findall(r"font-size: var\((--fs-\d)\)", block)), {"--fs-1", "--fs-2"})
+        self.assertEqual(set(re.findall(r"font-weight: (\d+)", block)), {"600"})
+        self.assertEqual(block.count("border-top"), 1)
+        self.assertNotIn("box-shadow", block)
+        # A caption that explains sits under the tiles, small and muted; a scope's caption sits above its tiles.
+        caption = flat(rule(CSS, ".stat-caption,\n.band-caption,\n.totals-missing"))
+        for declaration in ("margin: var(--space-4) 0 0;", "font-size: var(--fs-2);",
+                            "line-height: var(--small-lh);", "color: var(--muted);"):
+            self.assertIn(declaration, caption)
+        self.assertIn("font-weight: 600;", flat(rule(CSS, ".stat-caption:has(+ .totals-grid)")))
+        # A table keeps its label above it and has no frame inside the card.
+        self.assertIn("display: block;", flat(rule(block, "  .results-card > .results-group:has(> .table-wrap)")))
+        self.assertIn("border: 0;", flat(rule(CSS, ".results-card .table-wrap")))
+        phone = CSS[CSS.index("@media (max-width: 700px)"):CSS.index("@media (pointer: coarse)")]
+        self.assertIn("--pad: var(--space-4);", flat(rule(phone, "  .results-card")))
+        # The markup: one card on a one-version page, its group headings as labels, its stats as tiles.
+        output = render(one_arm(demo()), "digest")
+        scores = output[output.index('<section id="scores"'):output.index("</section>", output.index('<section id="scores"'))]
+        self.assertEqual(scores.count('<div class="results-card">'), 1)
+        self.assertEqual(re.findall(r'<h3 class="label">([^<]+)</h3>', scores),
+                         ["Quality of the solutions", "Totals for the whole run"])
+        self.assertNotIn("<h3>", scores)
+        tiles = re.findall(r'<div class="tile stat"[^>]*>(.*?)</div>', scores)
+        self.assertTrue(tiles)
+        for tile in tiles:
+            parts = re.findall(r'<d[td](?: class="([\w-]+)")?', tile)
+            self.assertEqual(parts[:2], ["", "tile-value"], tile[:80])
+            self.assertTrue(set(parts[2:]) <= {"tile-sub", "tile-note"}, parts)
+            self.assertLessEqual(len(parts), 5)
+        compared = render(demo(), "digest")
+        self.assertNotIn("results-card", compared[compared.index("<body"):])
+
     def test_phone_opens_the_tip_in_flow_and_print_hides_it(self):
         phone = CSS[CSS.index("@media (max-width: 700px)"):CSS.index("@media (pointer: coarse)")]
         shown = rule(phone, ".has-info:is(:hover, :focus-within) > .tip")

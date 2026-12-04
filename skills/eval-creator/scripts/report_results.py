@@ -1,8 +1,10 @@
 """The Results section: quality and cost groups, grader agreement, run totals and, on a comparison, the methods
 disclosure.
 
-A one-arm run shows each group as a stat grid, with what each number measures in an info tooltip, and leaves out the
-metrics that the summary tiles already show. A multi-arm run shows a comparison table. One template, one switch.
+A one-arm run shows one card of labelled rows, built like the summary card. Each group is a row of tiles of the
+same kind as the summary's Key numbers, at most four in a line: the name with its info tooltip, the value and a
+sub-line. The metrics that the summary tiles already show are left out. A multi-arm run shows a comparison table
+per group. One template, one switch.
 """
 from report_comparison import comparison
 from report_cost import cost_issue, delta_html, is_directed
@@ -117,30 +119,37 @@ def stat_label(label, tip, ident):
     return f'<dt>{label_info(label, tip, ident)}</dt>'
 
 
+def sub_line(words, bar=""):
+    """A tile's sub-line: a rate's colour bar, then the small words. The words have an element of their own, so
+    they move under the bar whole when the tile has no room for both on one line. Empty when there is neither."""
+    text = f'<span class="tile-words">{words}</span>' if words else ""
+    return f'<dd class="tile-sub">{bar}{text}</dd>' if bar or text else ""
+
+
 def stat(data, metric, lifted=()):
-    """One cell of the stat grid: label with its info icon, rounded value, then the small words the other stats
-    do not share. The tip keeps the clauses of the value's note that say more than the words under it, such as
-    why trials were left out."""
+    """One tile of a Results group, of the same kind as a summary tile: label with its info icon, rounded value,
+    then a sub-line with the rate's colour bar and the small words the other stats do not share, then a note
+    that names trials without a value. The tip keeps the clauses of the value's note that say more than the
+    words under it, such as why trials were left out."""
     variant = data["variants"][0]
     row = summary_row(variant, metric)
-    meta = " · ".join(part for part in stat_parts(data, metric) if part not in lifted)
+    words = " · ".join(part for part in stat_parts(data, metric) if part not in lifted)
     partial = partial_text(variant, metric, row)
-    meta += (f"<br>{partial}" if meta else partial) if partial else ""
+    note = f'<dd class="tile-note">{partial}</dd>' if partial else ""
     sid = "stat-" + metric["id"]
-    return (f'<div class="stat" data-metric="{esc(metric["id"])}">'
+    return (f'<div class="tile stat" data-metric="{esc(metric["id"])}">'
             f'{stat_label(display_label(metric), metric_tip(metric, informative_note(row.get("note"), row)), sid)}'
-            f'<dd class="stat-value">{value_html(metric["unit"], rate_value(metric, row))}'
-            f'{band_html(metric, rate_value(metric, row))}</dd>'
-            f'<dd class="stat-meta">{meta}</dd></div>')
+            f'<dd class="tile-value">{value_html(metric["unit"], rate_value(metric, row))}</dd>'
+            f'{sub_line(words, band_html(metric, rate_value(metric, row)))}{note}</div>')
 
 
 def stat_grid(data, metrics):
-    """The stats of one group. Words that every stat shares, such as `mean per trial · 28 trials`, show once
-    above the grid instead of under each value."""
+    """The tiles of one group. Words that every stat shares, such as `mean per trial · 28 trials`, show once
+    under the tiles instead of under each value."""
     parts = [stat_parts(data, m) for m in metrics]
     lifted = [p for p in parts[0] if all(p in others for others in parts[1:])] if len(metrics) > 1 else []
     caption = f'<p class="stat-caption">Each value: {" · ".join(lifted)}</p>' if lifted else ""
-    return f'{caption}<dl class="stat-grid">{"".join(stat(data, m, lifted) for m in metrics)}</dl>'
+    return f'<dl class="stat-grid">{"".join(stat(data, m, lifted) for m in metrics)}</dl>{caption}'
 
 
 def shared_notes(data, metric):
@@ -238,9 +247,15 @@ def group_title(metrics, ident, title):
     return title
 
 
+def group_label(data, title):
+    """A group's heading: the card's uppercase label on a one-arm page, a plain heading above a comparison's
+    table."""
+    return f'<h3 class="label">{title}</h3>' if is_one_arm(data) else f"<h3>{title}</h3>"
+
+
 def band_caption(data, metrics):
-    """One line under a one-arm group heading that says what the colour of the bars means; only when a stat in
-    the group has a bar."""
+    """One line under the tiles of a one-arm group that says what the colour of the bars means; only when a stat
+    in the group has a bar."""
     variant = data["variants"][0]
     if not any(band(m, rate_value(m, summary_row(variant, m))) for m in metrics):
         return ""
@@ -252,8 +267,8 @@ def group_block(data, metrics, ident, title):
         return ""
     title = group_title(metrics, ident, title)
     if is_one_arm(data):
-        return (f'<div class="results-group" id="{ident}"><h3>{title}</h3>{band_caption(data, metrics)}'
-                f'{stat_grid(data, metrics)}</div>')
+        return (f'<div class="results-group" id="{ident}">{group_label(data, title)}'
+                f'{stat_grid(data, metrics)}{band_caption(data, metrics)}</div>')
     return (f'<div class="results-group" id="{ident}"><div class="group-heading"><h3>{title}</h3>'
             '<p class="hint">Each cell names its difference from the baseline.</p></div>'
             f'{comparison_table(data, metrics, title)}</div>')
@@ -283,7 +298,7 @@ def grader_validation(data):
     rows = data.get("grader_validation")
     if not rows:
         return ""
-    return f'''<div class="results-group" id="grader-agreement"><h3>Grader agreement</h3>
+    return f'''<div class="results-group" id="grader-agreement">{group_label(data, "Grader agreement")}
 <div class="table-wrap"><table class="grader-validation stack-table" role="table"><caption>Grader agreement with reference labels</caption>
 <thead role="rowgroup"><tr role="row">{column_heads(("Grader",) + GRADER_COLUMNS)}</tr></thead>
 <tbody role="rowgroup">{"".join(grader_row(r) for r in rows)}</tbody></table></div>
@@ -326,8 +341,8 @@ def total_tip(data, scope, key):
 
 
 def scope_totals(data, scope, label, captioned, lead=""):
-    """One version's totals for one scope as a stat row, or one line when the scope has no values. Each total
-    carries a constant info tooltip that says what it adds up. `lead` is a stat that opens the row."""
+    """One version's totals for one scope as a row of tiles, or one line when the scope has no values. Each total
+    carries a constant info tooltip that says what it adds up. `lead` is a tile that opens the row."""
     variant = data["variants"][0]
     if not has_values(variant, scope):
         return f'<p class="totals-missing" data-scope="{scope}">{label}: not recorded.</p>'
@@ -335,9 +350,9 @@ def scope_totals(data, scope, label, captioned, lead=""):
     names = [(key, OVERHEAD_NAMES[key] if scope == "overhead" else name)
              for key, name in resources([variant], scope)]
     stats = "".join(
-        f'<div class="stat" data-scope="{scope}" data-resource="{key}">'
+        f'<div class="tile stat" data-scope="{scope}" data-resource="{key}">'
         f'{stat_label(name, total_tip(data, scope, key), f"total-{scope}-{key}")}'
-        f'<dd class="stat-value">{value_html(resource_unit(key), values.get(key))}</dd></div>'
+        f'<dd class="tile-value">{value_html(resource_unit(key), values.get(key))}</dd></div>'
         for key, name in names)
     caption = f'<p class="stat-caption">{label}</p>' if captioned else ""
     return f'{caption}<dl class="stat-grid totals-grid">{lead}{stats}</dl>'
@@ -356,13 +371,12 @@ def elapsed_stat(data):
         return ""
     limit = time_limit_text(data["budget"]).strip()
     tip = Tip(ELAPSED_TIP, lines=(LIMIT_TIP,) if limit else ())
-    meta = f'<dd class="stat-meta">{esc(limit)}</dd>' if limit else ""
-    return (f'<div class="stat" data-resource="elapsed">{stat_label(ELAPSED_LABEL, tip, "total-elapsed")}'
-            f'<dd class="stat-value">{value_html("seconds", seconds)}</dd>{meta}</div>')
+    return (f'<div class="tile stat" data-resource="elapsed">{stat_label(ELAPSED_LABEL, tip, "total-elapsed")}'
+            f'<dd class="tile-value">{value_html("seconds", seconds)}</dd>{sub_line(esc(limit))}</div>')
 
 
 def one_arm_totals(data):
-    """A one-arm run: the totals as a stat row, with no table, no version column and no note under it.
+    """A one-arm run: the totals as a row of tiles, with no table, no version column and no note under it.
 
     A complete run's elapsed time opens the trials' row. When both scopes have values, each row has
     a caption and the elapsed time, which spans both, gets a row of its own. A scope with no values is one line,
@@ -375,13 +389,13 @@ def one_arm_totals(data):
     lead = f'<dl class="stat-grid totals-grid totals-elapsed">{elapsed}</dl>' if alone else ""
     scopes = "".join(scope_totals(data, scope, label, captioned, "" if alone or scope != "usage" else elapsed)
                      for scope, label in SCOPES)
-    return f'<div class="results-group" id="usage"><h3>{TOTALS_TITLE}</h3>{lead}{scopes}</div>'
+    return f'<div class="results-group" id="usage">{group_label(data, TOTALS_TITLE)}{lead}{scopes}</div>'
 
 
 def run_totals(data):
     """Time and tokens over all trials, one column per version. A scope with no values says so once.
 
-    A one-arm run shows a stat row instead; only a comparison needs the table.
+    A one-arm run shows a row of tiles instead; only a comparison needs the table.
     """
     if is_one_arm(data):
         return one_arm_totals(data)
@@ -446,5 +460,8 @@ def results_section(data):
     groups = {ident: [m for m in data["metrics"] if metric_group(m) == ident and m not in shown]
               for ident, _ in GROUPS}
     quality, cost = (group_block(data, groups[ident], ident, title) for ident, title in GROUPS)
-    return (f'<section id="scores">{heading("Results")}{quality}{grader_validation(data)}'
-            f'{cost}{run_totals(data)}{methods(data)}</section>')
+    groups_html = f"{quality}{grader_validation(data)}{cost}{run_totals(data)}"
+    if is_one_arm(data):
+        # One card of labelled rows, as in the summary and What we learned.
+        groups_html = f'<div class="results-card">{groups_html}</div>'
+    return f'<section id="scores">{heading("Results")}{groups_html}{methods(data)}</section>'

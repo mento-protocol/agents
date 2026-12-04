@@ -142,9 +142,19 @@ One template renders every run. The page has these parts, in order:
    a cost metric is not a per-trial mean), grader agreement, and
    "Totals for the whole run", which a complete run opens with its elapsed
    time, and adds "Cost at API list prices" when `list_price_usd` is
-   supplied. On a one-arm page each rate carries a colour bar from green
+   supplied. A one-arm page holds these groups in one card built like the
+   summary card: each group is a row with the uppercase label on the left
+   from 960 px and a hairline between rows. A group's stats are tiles of the
+   same kind as the summary's Key numbers: the name with its info icon, the
+   value and a sub-line. The tiles of every group sit on the same four equal
+   tracks from 1200 px, and on two below that, so a line that wraps keeps the
+   columns of the line above. The tiles of one line share their rows, so the
+   values are level when a name wraps. A grader agreement table keeps its
+   label above it and uses the card's full width.
+   On a one-arm page each rate carries a colour bar from green
    (close to the best possible) to red (far from it), and a group with a bar
-   has one caption under its heading. A comparison adds the closed "How these
+   has one caption under its tiles. A comparison keeps a heading and a table
+   per group, with no card, and adds the closed "How these
    results were measured" disclosure with the results note and the
    guardrails; a one-arm page shows no results note.
 5. Test cases: the controls (a failed-only filter with its status line, and
@@ -193,9 +203,10 @@ answers what runs, on which test cases, which version is live, which candidates
 are compared, and what must not regress. Every other status keeps the order
 above.
 
-A one-arm run shows each metric group as a stat grid. A metric that a summary
+A one-arm run shows each metric group as a stat grid of tiles. A metric that a summary
 tile shows is not repeated there. Each stat shows its label, its value and a
-short coverage line, such as `0 of 16 trials`. Its info icon shows the
+short coverage line, such as `0 of 16 trials`. A note that names trials
+without a value sits under that line. Its info icon shows the
 metric's `summary` (or a short first sentence of `definition`), the
 direction in words ("Higher is better." or "Lower is better.") and, as on a
 one-arm tile, the clauses of `summary[].note` that say more than the coverage
@@ -205,14 +216,14 @@ for the direction, and the note gets the sentences that are left. The fallback
 skips a sentence that holds a code word, such as a snake_case name, a file
 name or a path. With no summary and no such short sentence there is no icon,
 so write a `summary` for every metric. Words that every stat in a group shares, such as
-"mean per trial · 16 trials", show once above the grid.
+"mean per trial · 16 trials", show once under the tiles, and a tile with no words of its own has no sub-line.
 
 A one-arm page shows a colour scale for each rate: a `percent` or `fraction`
-metric whose direction is `higher` or `lower`. A short bar under the value of
-each such stat, and in the sub-line of each such summary tile (such as
+metric whose direction is `higher` or `lower`. A short bar in the sub-line of
+each such stat and of each such summary tile (such as
 "Passed"), shows the value and how close the value is to the best possible. In
-a tile the bar stands before the words on a wide screen and above them on a
-narrow one, so it never adds a row of its own. The bar's length shows
+a tile the bar stands before the words where the tile has room and above them
+where it has not, so it never adds a row of its own. The bar's length shows
 the raw value: 0% is an empty bar and 100% a full one, whatever the direction.
 The bar's colour shows the closeness. The best possible is `best_possible`
 when supplied; otherwise it is 100% when higher is better and 0% when lower
@@ -222,11 +233,10 @@ The colour names one of five bands: green from 0.95, light green from 0.80,
 amber from 0.60, orange from 0.40, and red below 0.40. So 0% of trials timed
 out draws an empty bar with a green outline. The five colours differ in
 lightness as well as hue, and the outline of the track has the band colour,
-so an empty bar still shows its band. In a group with a bar, every value
-keeps the bar's row free, so all values share one baseline. Colour is never
+so an empty bar still shows its band. Colour is never
 the only signal. Visually hidden words name
 the band, such as "Fairly close to the best possible.", and a group with a bar
-has one caption under its heading: "Colour shows how close each value is to
+has one caption under its tiles: "Colour shows how close each value is to
 the best possible: green is close, red is far." Counts, tokens, time, money,
 context metrics and unknown values have no bar. A `best_possible` that leaves
 no room (0 when higher is better, 100% when lower is better) also gives no bar.
@@ -239,7 +249,7 @@ the page shows. The setup and grading overhead row has its own labels, such as
 "Setup and grading time", and its own tips. A complete run's totals open with
 "Elapsed time", such as `2 h 5 min`, from `run.elapsed_seconds`, when it is
 known: "Time on the clock from the start to the end of the run, including
-setup and grading." When `budget.max_seconds` is known, the limit stays beside
+setup and grading." When `budget.max_seconds` is known, the limit stays under
 it as the line `of a 20 min limit`, and the tip adds "The run's time limit
 shows under the elapsed time."; an unknown limit adds nothing. When both scopes have values, each row has a caption,
 "Trials" or "Setup and grading overhead", and the elapsed time sits in a row
