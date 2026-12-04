@@ -98,7 +98,7 @@ One template renders every run. The page has these parts, in order:
    is cut at a word with an ellipsis. A test case that two versions report
    still gets one line. After six lines one more line counts the rest. The
    comparison's time and tokens tile carries a constant tip. The info icon is a
-   button named "About <label>"; its tip shows on hover and on keyboard
+   button named `About <label>`; its tip shows on hover and on keyboard
    focus. Escape hides it while focus stays on the button, or, for a tip that
    the pointer opened, until the pointer leaves the icon. The label's
    last word and the icon never wrap apart. A complete run shows no run line; any other run
