@@ -1067,6 +1067,17 @@ ol.question-list li::marker,
   align-content: start;
   padding-top: var(--space-5);
 }
+/* Each part keeps its own row, so a tile with a note and no sub-line leaves row three empty and its note does not
+   stretch the row that the tiles beside it use for their sub-lines. A second note takes the last row. */
+.tile:not(.tile-compare) > .tile-sub {
+  grid-row: 3;
+}
+.tile:not(.tile-compare) > .tile-note {
+  grid-row: 4;
+}
+.tile:not(.tile-compare) > .tile-note + .tile-note {
+  grid-row: 5;
+}
 @media (min-width: 1200px) {
   .verdict-tiles {
     grid-template-columns: repeat(4, auto);
@@ -1078,6 +1089,15 @@ ol.question-list li::marker,
   }
   .tile:not(.tile-compare) {
     max-width: 17rem;
+  }
+}
+/* In two columns an odd last tile sits alone at the left of its row, so its tip, which the markup anchors to the
+   right edge for a tile in the right column, opens rightward from the icon, where the room is. A phone opens every
+   tip in the flow. */
+@media (min-width: 701px) and (max-width: 1199px) {
+  .verdict-tiles:not(:has(> .tile-compare)) > .tile:last-child:nth-child(odd) .tip-end {
+    left: 0;
+    right: auto;
   }
 }
 /* A comparison has fewer, wider tiles. A comparison tile lists every version, so its height varies: every tile

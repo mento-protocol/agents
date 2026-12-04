@@ -560,6 +560,26 @@ class InfoTipTests(unittest.TestCase):
         self.assertIn(".results-group h3 + :is(.stat-caption, .band-caption) "
                       "{ margin: calc(-1 * var(--space-2)) 0 var(--space-4); }", flat)
 
+    def test_tile_parts_keep_their_rows_and_an_odd_last_tile_opens_its_tip_inward(self):
+        """A tile's sub-line is row three and its notes are rows four and five, so a note with no sub-line leaves
+        row three empty. In two columns an odd last tile is at the left of its row, so its right-anchored tip
+        opens rightward; the rule does not reach a phone, which opens every tip in the flow."""
+        flat = re.sub(r"\s+", " ", CSS)
+        self.assertIn(".tile:not(.tile-compare) > .tile-sub { grid-row: 3; }", flat)
+        self.assertIn(".tile:not(.tile-compare) > .tile-note { grid-row: 4; }", flat)
+        self.assertIn(".tile:not(.tile-compare) > .tile-note + .tile-note { grid-row: 5; }", flat)
+        self.assertIn("@media (min-width: 701px) and (max-width: 1199px) { .verdict-tiles:not(:has(> .tile-compare)) "
+                      "> .tile:last-child:nth-child(odd) .tip-end { left: 0; right: auto; } }", flat)
+
+    def test_authoring_text_names_one_answer_field_per_report(self):
+        """The skill tells an author to use `answers` with `questions` and `answer` without them: following both
+        instructions would make the renderer reject the report."""
+        skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+        flat = re.sub(r"\s+", " ", skill)
+        self.assertIn("answer each one in `conclusion.answers`", flat)
+        self.assertIn("use `conclusion.answer` only for a report that has none", flat)
+        self.assertNotIn("Supply `conclusion.answer` as the verdict", flat)
+
 
 if __name__ == "__main__":
     unittest.main()

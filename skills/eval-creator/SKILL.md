@@ -254,7 +254,8 @@ Lead the results title with the one or two main findings. The renderer
 writes a comparison's subtitle from the run's shape; a one-version page has
 none. Keep the original question visible and put a visually highlighted answer
 directly below it. Put each question of the decision into `questions`, one per
-item, and answer each one in `conclusion.answers`, in the same order. Use the terms test case, trial, trials per test case, eval run and
+item, and answer each one in `conclusion.answers`, in the same order. Use the
+terms test case, trial, trials per test case, eval run and
 version; never call a test case a task, sample or candidate. Supply `subject`
 (what is under test) and `purpose` (why this run exists and which decision it
 feeds) so a reader who knows nothing sees both in the first screen.
@@ -268,8 +269,11 @@ a list over time"). Name each agent role once: the trial agent, the reviewer
 and the challenger. Start each learning with what it means and what to do,
 then the evidence; a fact without a consequence is not a learning. Start each
 failure `cause` with why the trial failed.
-Supply `conclusion.answer` as the verdict in plain words: do not repeat a
-number that a tile already shows, and do not contradict the tiles. Use `text`
+Write each answer as the verdict in plain words: do not repeat a number that
+a tile already shows, and do not contradict the tiles. Supply
+`conclusion.answers` when the report has `questions`; use `conclusion.answer`
+only for a report that has none, because the two fields exclude each other.
+Use `text`
 for a one-paragraph intro and `learnings` for what the run taught, one point
 per item. Existing reports can use `text` alone. In `text`, `learnings` and
 findings, give each sentence at most one measure; when you cite a number that
