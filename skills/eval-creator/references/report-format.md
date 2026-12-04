@@ -79,18 +79,23 @@ One template renders every run. The page has these parts, in order:
    label on the left and the content on the right, so the card has one label
    edge and one content edge. Below 960 px the label sits above its content. A
    hairline splits the rows. The About paragraphs sit one under the other at
-   reading width. The question shows large and light: as large as a tile
-   value, in regular weight, and well below the title. With `questions`, each question
+   reading width. The content column has three text sizes: small (14 px on a
+   20 px line) for the terms, the tile labels and sub-lines and the count
+   line; body (16 on 24) for About and the `Next` line; lead (18 on 28) for the
+   questions, the answers and the tile values. It has two weights: regular for
+   sentences, and semibold for an answer, a tile value, a term, a tile label
+   and the count line. A question and its answer have the same size and differ
+   by weight alone. With `questions`, each question
    shows on a line of its own at the same size, and the label reads
    "Questions" for two or more, which are numbered; `decision` is then not
    shown. The answer box is the card's one tinted row: a band from edge to edge
    of the card. With `conclusion.answers`, the answers show in that band under
    the questions, numbered the same way, one answer per question; a single
-   question has no number. The label then reads "Answers". The answers are
-   semibold, so they are the strongest text of the card. The `Next` line is a
-   second row of the band, with its own label. A number is as large as its
-   text and hangs to the left of it, so every line of text starts at the
-   content edge; a phone indents the two lists instead. The "How to read this"
+   question has no number. The label then reads "Answers". The `Next` line is a
+   second row of the band, with its own label. A number has one style in both
+   lists: as large as its text, regular and muted. It hangs to the left of the
+   text, so every line of text starts at the content edge; a phone indents the
+   two lists instead. The "How to read this"
    row is a short glossary: one line per term, the term on the left and its
    meaning beside it. The tiles sit two per row, and in one row from 1200 px,
    where each tile is as wide as its text; five tiles go three and two. A term

@@ -374,14 +374,14 @@ class ReportSummaryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "subject"):
                 validate(data)
 
-    def test_question_label_comes_before_the_large_question(self):
+    def test_question_label_comes_before_the_question(self):
         summary = section(render(self.one_arm(), "digest"), "summary")
         self.assertIn('<div class="verdict-question"><p class="label">Question</p>'
                       f'<p class="question-text">{self.data["decision"]}</p></div>', summary)
         css = (ROOT / "assets" / "report.css").read_text(encoding="utf-8")
         rule = css[css.index(".question-text {"):]
-        # One step below the old size: as large as a section heading, well below the title.
-        self.assertIn("font-size: var(--fs-5);", rule[:rule.index("}")])
+        # The lead size, in regular weight: the size of the answer, which is semibold.
+        self.assertIn("font-size: var(--fs-4);", rule[:rule.index("}")])
         self.assertIn("font-weight: 400;", rule[:rule.index("}")])
 
     def test_questions_replace_the_decision_one_per_line_at_full_width(self):

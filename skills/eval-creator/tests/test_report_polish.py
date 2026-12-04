@@ -437,10 +437,11 @@ class InfoTipTests(unittest.TestCase):
                          ["About this eval", "Question", "Answer", "Next", "How to read this", "Key numbers",
                           "Test case outcomes"])
 
-    def test_the_card_uses_five_text_styles(self):
-        """Label, small, body, lead and display. The label style is shared by the block labels, the Next label and
-        the status word. The questions are display size and light, the tile values display size and semibold, and
-        the answers one step smaller and semibold. A number takes the size of its text."""
+    def test_the_card_content_uses_three_sizes_two_weights_and_one_number_style(self):
+        """The content column has three sizes on a 4 px line grid: small 14 on 20, body 16 on 24 and lead 18 on 28.
+        A question and its answer share the lead size and differ by weight alone, and a tile value is the lead
+        size too. The weights are regular and semibold. The label style, shared by the block labels, the Next
+        label and the status word, is the only other one."""
         label = rule(CSS, ".label")
         status = rule(CSS, ".answer-status")
         for declaration in ("font-size: var(--fs-1);", "font-weight: 750;", "letter-spacing: 0.07em;",
@@ -450,20 +451,44 @@ class InfoTipTests(unittest.TestCase):
         self.assertNotIn(".verdict-key", CSS)
         self.assertIn('<p class="verdict-next"><span class="label">Next</span> <span class="next-text">',
                       render(demo(), "digest"))
-        for selector, size, weight in ((".question-text", "--fs-5", "400"), (".tile-value", "--fs-5", "600"),
-                                       (".answer-text", "--fs-4", "600")):
+        card = rule(CSS, ".verdict")
+        for declaration in ("--small-lh: 1.25rem;", "--body-lh: 1.5rem;", "--lead-lh: 1.75rem;"):
+            self.assertIn(declaration, card)
+        for name, pixels in (("--fs-2", "0.875rem"), ("--fs-3", "1rem"), ("--fs-4", "1.125rem")):
+            self.assertIn(f"{name}: {pixels};", CSS)
+        for selector, weight in ((".question-text", "400"), (".answer-text", "600"), (".tile-value", "600"),
+                                 (".tile-arms strong", "600")):
             with self.subTest(selector=selector):
-                self.assertIn(f"font-size: var({size});", rule(CSS, selector))
+                self.assertIn("font-size: var(--fs-4);", rule(CSS, selector))
                 self.assertIn(f"font-weight: {weight};", rule(CSS, selector))
-        for selector in (".terms", ".tile dt", ".tile-sub"):
+                self.assertIn("line-height: var(--lead-lh);", rule(CSS, selector))
+        for selector in (".terms", ".tile dt", ".tile-sub", ".tile-arms", ".outcome-legend", ".outcome-row-label",
+                         ".outcome-source"):
             with self.subTest(selector=selector):
                 self.assertIn("font-size: var(--fs-2);", rule(CSS, selector))
-        # The number rule names the ordered list only: a single question is a `ul` and shows no number.
+                self.assertIn("line-height: var(--small-lh);", rule(CSS, selector))
+        # About and the Next line keep the page's body size and take the body line.
+        for body in (rule(CSS, ".about-text p"), rule(CSS[CSS.index("\n.answer-text {"):], ".verdict-next")):
+            self.assertNotIn("font-size", body)
+            self.assertIn("line-height: var(--body-lh);", body)
+        # No other size or weight is declared between the card's first rule and the next section's.
+        block = CSS[CSS.index("/* Verdict strip, in reading order"):CSS.index("/* What we learned:")]
+        self.assertEqual(set(re.findall(r"font-size: var\((--fs-\d)\)", block)), {"--fs-1", "--fs-2", "--fs-4"})
+        self.assertEqual(set(re.findall(r"font-weight: (\d+)", block)), {"400", "600", "750"})
+        self.assertNotIn("font-style", block)
+        # One number style for the questions and the answers: the size of the text, regular, muted. The rule
+        # names the ordered question list only: a single question is a `ul` and shows no number.
         marker = rule(CSS, "ol.question-list li::marker,\n.answer-list li::marker")
         self.assertNotIn("\n.question-list li::marker", CSS)
+        self.assertEqual(CSS.count("answer-list li::marker"), 1)
         self.assertNotIn("font-size", marker)
         self.assertIn("font-weight: 400;", marker)
-        self.assertIn("--fs-5: 1.375rem;", CSS)
+        self.assertIn("color: var(--muted);", marker)
+        phone = CSS[CSS.index("@media (max-width: 700px)"):CSS.index("@media (pointer: coarse)")]
+        self.assertNotIn(".answer-text", phone)
+        # On a phone the two lists keep one gap between their items.
+        gaps = phone[phone.index("A wrapped question takes two lines"):]
+        self.assertEqual(rule(gaps, "  .answer-list").strip(), rule(gaps, "  .question-list").strip())
 
     def test_phone_opens_the_tip_in_flow_and_print_hides_it(self):
         phone = CSS[CSS.index("@media (max-width: 700px)"):CSS.index("@media (pointer: coarse)")]

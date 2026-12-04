@@ -947,11 +947,21 @@ pre {
    - A hairline splits the rows. The answers are the one tinted row: a band from edge to edge of the card.
    - The numbers of the questions and the answers hang in the gap between the two columns, at the size of their
      text, so the text keeps the content edge and a number reads as a list number.
-   - Text has five styles: label, small (terms, tile labels), body, lead (answers) and display (questions and
-     tile values).
+   - The content column has three text sizes, three neighbours on the page's scale: small 14 on a 20 px line
+     (terms, tile labels and sub-lines, the count line), body 16 on 24 (About, Next) and lead 18 on 28
+     (questions, answers, tile values). Each step adds 2 px of size and 4 px of line, so every line sits on a
+     4 px grid, and every gap between two pieces of text is a multiple of 4 px. The lead is the size of the
+     lead text under the card.
+   - It has two weights. Regular is for sentences. Semibold is for what the reader came for and for names: an
+     answer, a tile value, a term, a tile label, the count line.
+   - It has two text colours: ink, and muted for the text that supports (a definition, a tile label, a
+     sub-line, a list number).
    Below 960 px there is no room for the label column: the label sits above its content. */
 .verdict {
   --pad: 2.5rem;
+  --small-lh: 1.25rem;
+  --body-lh: 1.5rem;
+  --lead-lh: 1.75rem;
   background: var(--white);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -993,15 +1003,16 @@ pre {
 .about-text p {
   margin: 0;
   max-width: var(--measure);
+  line-height: var(--body-lh);
   text-wrap: pretty;
 }
-/* The question is large and light: as large as a section heading and a tile value, well below the h1 and one
-   clear step above the answers. It has no bold, so the answers under it are the card's one strong voice. */
+/* A question and its answer have one size, the lead size, and differ by weight alone: the question asks in
+   regular, the answer states in semibold. So the two lists share one line grid and one number style. */
 .question-text {
   margin: 0;
-  font-size: var(--fs-5);
+  font-size: var(--fs-4);
   font-weight: 400;
-  line-height: 1.3;
+  line-height: var(--lead-lh);
   letter-spacing: -0.01em;
   text-wrap: pretty;
 }
@@ -1014,9 +1025,9 @@ pre {
   display: grid;
   gap: var(--space-2);
 }
-/* A number is as large as its text, lighter and muted. It hangs to the left of the text: in the gap between the
-   label column and the content from 960 px, in the card's padding below that. A phone has no room there, so its
-   lists indent. A single question is an unordered list: it gets no number. */
+/* A number has one style in both lists: as large as its text, regular and muted. It hangs to the left of the
+   text: in the gap between the label column and the content from 960 px, in the card's padding below that. A
+   phone has no room there, so its lists indent. A single question is an unordered list: it gets no number. */
 ol.question-list,
 .answer-list {
   list-style: decimal outside;
@@ -1087,6 +1098,7 @@ ol.question-list li::marker,
 .tile dt {
   align-self: end;
   font-size: var(--fs-2);
+  line-height: var(--small-lh);
   color: var(--muted);
   font-weight: 600;
 }
@@ -1095,10 +1107,10 @@ ol.question-list li::marker,
 }
 .tile-value {
   margin-top: var(--space-1);
-  font-size: var(--fs-5);
+  font-size: var(--fs-4);
   font-weight: 600;
-  letter-spacing: -0.015em;
-  line-height: 1.3;
+  letter-spacing: -0.01em;
+  line-height: var(--lead-lh);
   color: var(--ink);
   white-space: normal;
   overflow-wrap: anywhere;
@@ -1106,7 +1118,11 @@ ol.question-list li::marker,
 .tile-sub {
   margin-top: var(--space-1);
   font-size: var(--fs-2);
+  line-height: var(--small-lh);
   color: var(--muted);
+}
+.verdict .tile-note {
+  line-height: var(--small-lh);
 }
 .tile-arms {
   list-style: none;
@@ -1115,9 +1131,14 @@ ol.question-list li::marker,
   display: grid;
   gap: var(--space-1);
   font-size: var(--fs-2);
+  line-height: var(--small-lh);
 }
+/* A comparison tile's value is a tile value: the lead size, semibold. The words beside it are small. */
 .tile-arms strong {
   font-size: var(--fs-4);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: var(--lead-lh);
 }
 /* Every comparison tile puts the version name above its value, as the time and tokens tile does. */
 .tile-arm {
@@ -1129,6 +1150,8 @@ ol.question-list li::marker,
 .tile-arms .delta {
   display: inline-block;
   white-space: nowrap;
+  font-size: var(--fs-2);
+  font-weight: 600;
 }
 /* A reason such as "Not comparable: candidate incomplete" is longer than a figure and wraps inside the tile. */
 .tile-arms .delta-issue {
@@ -1213,21 +1236,19 @@ ol.question-list li::marker,
   gap: var(--space-2);
   margin: 0;
 }
-.answer-list li::marker {
-  color: var(--answer-ink);
-}
 .answer-text {
   max-width: var(--measure);
   text-wrap: pretty;
   margin: 0;
   font-size: var(--fs-4);
-  line-height: 1.5;
+  line-height: var(--lead-lh);
+  letter-spacing: -0.01em;
   font-weight: 600;
 }
 /* The next step is a second row of the band: its label under the Answers label, its text under the answers. */
 .verdict-next {
   margin: var(--space-4) 0 0;
-  line-height: 1.5;
+  line-height: var(--body-lh);
 }
 .next-text {
   /* Its text ends where the answer's text ends: the answer is one step larger, so its measure is 9/8 of this one. */
@@ -1366,7 +1387,7 @@ ol.question-list li::marker,
   gap: var(--space-2) var(--space-5);
   margin: 0;
   font-size: var(--fs-2);
-  line-height: 1.45;
+  line-height: var(--small-lh);
 }
 .terms > div {
   display: grid;
@@ -1496,9 +1517,10 @@ ol.question-list li::marker,
 .outcome-strip > .label + * {
   margin-top: 0;
 }
-/* On a comparison the note under the count line explains its words, so it stays close to it. */
+/* On a comparison the note under the count line explains its words, so it stays close to it: the 12 px under
+   the count line, a paragraph's own margin, is the whole gap. */
 .outcome-strip > .outcome-legend + .outcome-source {
-  margin-top: var(--space-3);
+  margin-top: 0;
 }
 @media (min-width: 960px) {
   .outcome-strip > :not(.label) {
@@ -1665,9 +1687,10 @@ ol.question-list li::marker,
   margin-top: var(--space-3);
 }
 .outcome-row-label {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-2);
   font-size: var(--fs-2);
-  font-weight: 650;
+  line-height: var(--small-lh);
+  font-weight: 600;
 }
 .outcome-row-count {
   font-weight: 400;
@@ -1676,14 +1699,15 @@ ol.question-list li::marker,
 .outcome-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 18px;
+  gap: var(--space-2) var(--space-4);
   font-size: var(--fs-2);
+  line-height: var(--small-lh);
   font-weight: 600;
 }
 .legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
 }
 .legend-item.outcome-pass,
 .legend-item.outcome-fixed {
@@ -1742,6 +1766,7 @@ ol.question-list li::marker,
 .outcome-source {
   margin: 0;
   font-size: var(--fs-2);
+  line-height: var(--small-lh);
   color: var(--muted);
   max-width: var(--measure);
 }
@@ -2076,8 +2101,12 @@ section > .run-facts {
   .answer-list {
     padding-left: 1.5rem;
   }
-  /* A wrapped question takes two lines; the wider gap keeps it apart from the next one. */
+  /* A wrapped question takes two lines; the wider gap keeps it apart from the next one. The answers keep the
+     same gap, so the two lists have one rhythm. */
   .question-list {
+    gap: var(--space-4);
+  }
+  .answer-list {
     gap: var(--space-4);
   }
   .terms {
@@ -2101,9 +2130,6 @@ section > .run-facts {
   /* A comparison tile lists every version; it takes the full row so names and values do not wrap. */
   .verdict-tiles > .tile-compare {
     grid-column: 1 / -1;
-  }
-  .answer-text {
-    font-size: var(--fs-3);
   }
   .run-more {
     margin-left: 0;

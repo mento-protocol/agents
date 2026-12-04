@@ -370,7 +370,7 @@ class PhoneLayoutTests(unittest.TestCase):
         self.assertIn("padding-top: var(--space-5);", tile)
         self.assertNotIn("border", tile)
         phone = self.block("@media (max-width: 700px)", "@media (pointer: coarse)")
-        self.assertNotIn("border-left", phone[phone.index(".verdict-tiles"):phone.index(".answer-text {")])
+        self.assertNotIn("border-left", phone[phone.index(".verdict-tiles"):phone.index(".run-more {")])
 
     def test_a_tile_note_takes_a_row_of_its_own_under_the_sub_line(self):
         """A one-version tile shares five rows with the tiles beside it: label, value, sub-line and up to two
