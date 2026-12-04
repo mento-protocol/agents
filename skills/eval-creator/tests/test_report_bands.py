@@ -99,18 +99,11 @@ class BandTests(unittest.TestCase):
         for colour, lum in zip(colours, lums):
             self.assertGreaterEqual(1.05 / (lum + 0.05), 3.0, colour)
 
-    def test_a_results_tile_keeps_its_bar_in_the_sub_line(self):
-        """As on the summary's Passed tile, the bar opens the sub-line and adds no row of its own. The bar and the
-        words share the line when the tile has room; when it has not, the words move under the bar whole. The
-        checks ignore how a formatter breaks a rule over lines."""
-        self.assertNotIn(".stat-grid:has(.band)", CSS)
-        self.assertNotIn("--band-room", CSS)
-        sub = " ".join(rule(CSS, ".stat .tile-sub:has(> .band)").split())
-        for declaration in ("display: flex;", "flex-wrap: wrap;", "align-items: center;", "align-content: start;"):
-            self.assertIn(declaration, sub)
-        bar = " ".join(rule(CSS, ".stat .tile-sub > .band").split())
-        for declaration in ("display: block;", "flex: none;", "margin: 0;"):
-            self.assertIn(declaration, bar)
+    def test_a_stats_group_with_a_bar_reserves_its_row_under_every_value(self):
+        rule_text = rule(CSS, ".stat-grid:has(.band) .stat-value")
+        self.assertIn("padding-bottom: var(--band-room)", rule_text)
+        self.assertIn("position: absolute", rule(CSS, ".band"))
+        self.assertIn("bottom: 0", rule(CSS, ".band"))
 
     def test_a_tile_bar_adds_no_row_so_the_other_tiles_keep_their_spacing(self):
         self.assertNotIn(".verdict-tiles:has(.band)", CSS)
@@ -174,16 +167,14 @@ class BandPageTests(unittest.TestCase):
         data["headline_metric_ids"] = ["missed"]
         scores = section(render(data, "digest"), "scores")
         quality = group(scores, "quality")
-        # The caption sits under the tiles, like the count line under the outcome strip.
-        self.assertIn('<h3 class="label">Quality of the solutions</h3><dl class="stat-grid">', quality)
-        self.assertIn(f'</dl><p class="band-caption">{BAND_CAPTION}</p>', quality)
+        self.assertIn(f'<h3>Quality of the solutions</h3><p class="band-caption">{BAND_CAPTION}</p>', quality)
         units = {m["id"]: m["unit"] for m in data["metrics"]}
-        stats = re.findall(r'<div class="tile stat" data-metric="([^"]+)">(.*?)</div>', quality)
+        stats = re.findall(r'<div class="stat" data-metric="([^"]+)">(.*?)</div>', quality)
         self.assertTrue(stats)
         for metric, stat in stats:
             self.assertEqual("band band-" in stat, units[metric] in ("percent", "fraction"), metric)
         style = dict(stats)["style"]
-        self.assertIn('<dd class="tile-sub"><span class="band band-2" style="--fill:0.920">', style)
+        self.assertIn('<span class="band band-2" style="--fill:0.920">', style)
         self.assertIn('<span class="visually-hidden">Fairly close to the best possible.</span>', style)
         # Counts, tokens, time and money never carry a bar, and a group without one has no caption.
         self.assertNotIn("band", group(scores, "usage"))

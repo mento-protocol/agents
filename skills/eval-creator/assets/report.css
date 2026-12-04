@@ -669,12 +669,84 @@ pre {
 .group-heading .hint {
   margin: 0 0 var(--space-3);
 }
-/* A one-version page's Results card and its tiles: see "One-version Results" further down. */
+.stat-grid {
+  display: grid;
+  /* auto-fit: the stats share the row, so no empty track sits at the end. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  margin: 0;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.stat-caption {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-2);
+  color: var(--muted);
+}
+.stat {
+  display: grid;
+  /* Three rows: label, value and meta, so the values of one row line up. */
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  padding: 14px var(--space-4) var(--space-4);
+  box-shadow: -1px -1px 0 var(--line);
+  min-width: 0;
+}
+/* The grid clips its hairlines to its rounded edge. A stat's tip takes its place from the page, not from the
+   icon, so the clip never cuts it; it opens under the label, as wide as the label, so it never runs past the
+   screen edge. The container sits on the label: on the stat it would break the subgrid that aligns the values. */
+.stat dt {
+  container-type: inline-size;
+}
+.stat .has-info {
+  position: static;
+  display: inline;
+}
+.stat .tip {
+  top: auto;
+  left: auto;
+  width: 100cqi;
+  max-width: none;
+}
+.stat dt {
+  font-size: var(--fs-2);
+  font-weight: 650;
+  color: var(--muted);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.stat dd {
+  margin: 0;
+}
+.stat-value {
+  align-self: end;
+  padding-top: 6px;
+  font-size: var(--fs-6);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
 /* The colour scale: a short bar under a rate. Its fill shows the raw value (0% is empty, 100% is full), and its
    colour names the band of closeness to the best possible, from green (close) to red (far). Hidden words and the
    caption say the same, so colour is never the only signal. The track's outline takes the band colour, so an empty
    bar still shows its band. Each band colour has at least 3:1 contrast with the white card, and the five differ
    in lightness, not only in hue. */
+.band-caption {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-2);
+  color: var(--muted);
+}
+/* A stats group with a bar reserves the bar's row under every value, so values with and without a bar share a
+   baseline and the lines under them stay level. */
+.stat-grid:has(.band) .stat-value {
+  position: relative;
+  padding-bottom: var(--band-room);
+}
+.stat-grid:has(.band) {
+  --band-room: 14px;
+}
 /* A tile's bar sits in its sub-line, not in the value row, so the value and the sub-line of every tile keep the
    same gap. Where the four tiles are wide enough it shares the line with the words; below that it sits above them,
    so the words never wrap around it. */
@@ -726,10 +798,16 @@ pre {
 .band-5 {
   --band-colour: var(--bad);
 }
-.stat .tile-value .unknown {
+.stat-value .unknown {
+  font-size: var(--fs-4);
   font-weight: 400;
 }
-.tile-words .numeric,
+.stat-meta {
+  padding-top: var(--space-1);
+  font-size: var(--fs-2);
+  color: var(--muted);
+}
+.stat-meta .numeric,
 .metric-note .numeric {
   white-space: normal;
 }
@@ -845,6 +923,21 @@ pre {
 }
 .totals-table .scope-row th {
   background: #edf1ed;
+}
+/* One-arm run totals: a stat row per scope; a scope with no values is one quiet line. */
+.totals-grid + .stat-caption,
+.totals-grid + .totals-missing,
+.totals-missing + .stat-caption {
+  margin-top: var(--space-4);
+}
+/* The elapsed time alone in its row: one stat's width, not the whole row. */
+.totals-elapsed {
+  max-width: 16rem;
+}
+.totals-missing {
+  margin: 0;
+  font-size: var(--fs-2);
+  color: var(--muted);
 }
 
 /* Verdict strip, in reading order: about, questions, answers, terms, key numbers, outcome strip.
@@ -1358,136 +1451,6 @@ ol.question-list li::marker,
   margin: 0;
   max-width: var(--measure);
   color: var(--muted);
-}
-
-/* One-version Results: one card built like the summary card, and tiles of the same kind as its Key numbers.
-   - Every group is a row with the same two columns from 960 px: the card's uppercase label on the left, the
-     tiles on the right, and a hairline between rows. Below 960 px the label sits above the tiles.
-   - A tile is the summary's tile: name, value, sub-line and notes, in the same sizes and weights, on rows that
-     the tiles of one line share. So the values of a line are level when a name wraps to two lines.
-   - The tiles of every group sit on the same four equal tracks from 1200 px, two below that, so a line that
-     wraps and the groups under each other keep one set of columns. No tile has a rule or a box.
-   - A caption that explains the tiles sits under them, small and muted, like the count line under the outcome
-     strip. A caption that names the tiles under it, such as "Trials", sits above them. */
-.results-card {
-  --pad: 2.5rem;
-  --small-lh: 1.25rem;
-  --body-lh: 1.5rem;
-  --lead-lh: 1.75rem;
-  background: var(--white);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: var(--space-2) var(--pad);
-}
-.results-card > .results-group {
-  margin-top: 0;
-  padding-block: var(--space-5);
-}
-.results-card > .results-group + .results-group {
-  border-top: 1px solid var(--line);
-}
-/* The group heading is the card's label. It keeps the line of the summary card's labels. */
-.results-card .label {
-  margin: 0 0 var(--space-2);
-  font-size: var(--fs-1);
-  line-height: 1.55;
-  text-wrap: balance;
-}
-@media (min-width: 960px) {
-  .results-card > .results-group {
-    display: grid;
-    grid-template-columns: 11rem minmax(0, 1fr);
-    column-gap: 2.5rem;
-    align-items: baseline;
-  }
-  /* A label of two lines spans the rows beside it, so it does not push the second row down. */
-  .results-card .label {
-    grid-row: 1 / span 8;
-    margin-bottom: 0;
-  }
-  .results-card > .results-group > :not(.label) {
-    grid-column: 2;
-  }
-  /* A table needs the card's full width, so its row keeps the label above it. */
-  .results-card > .results-group:has(> .table-wrap) {
-    display: block;
-  }
-}
-.results-card > .results-group:has(> .table-wrap) > .label {
-  margin-bottom: var(--space-3);
-}
-/* A table in the card has no frame of its own: the card is its frame. A column heading breaks between words
-   there, not inside one, because the card is narrower than the page. */
-.results-card .table-wrap {
-  border: 0;
-  border-radius: 0;
-  background: none;
-}
-.results-card thead th {
-  overflow-wrap: break-word;
-}
-/* The tiles of a group. The grid has no row gap, as in the summary: a tile spans five of its rows, carries the
-   24 px above it, and the grid's negative margin takes that back from the first line. */
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 var(--space-6);
-  margin: calc(-1 * var(--space-5)) 0 0;
-}
-@media (min-width: 1200px) {
-  .stat-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-/* A tile's tip opens under its name, as wide as the tile, so it never runs past the card or the screen edge.
-   The container sits on the name: on the tile it would break the shared rows that keep the values level. */
-.stat dt {
-  container-type: inline-size;
-  overflow-wrap: anywhere;
-}
-.stat .has-info {
-  position: static;
-  display: inline;
-}
-.stat .tip {
-  top: auto;
-  left: auto;
-  width: 100cqi;
-  max-width: none;
-}
-.results-card .tile-note {
-  line-height: var(--small-lh);
-}
-/* A sub-line with a bar: the bar and the words share the line when the tile has room, as on the summary's
-   Passed tile; when it has not, the words move under the bar whole and never wrap around it. */
-.stat .tile-sub:has(> .band) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  /* The sub-lines of one line of tiles share a row; the bar stays at the top of it. */
-  align-content: start;
-  gap: var(--space-1) var(--space-2);
-}
-.stat .tile-sub > .band {
-  display: block;
-  flex: none;
-  margin: 0;
-}
-/* The captions. One that explains sits under the tiles; one that names the tiles under it sits above them and
-   is semibold and ink. A scope with no values is one quiet line. */
-.stat-caption,
-.band-caption,
-.totals-missing {
-  max-width: var(--measure);
-  margin: var(--space-4) 0 0;
-  font-size: var(--fs-2);
-  line-height: var(--small-lh);
-  color: var(--muted);
-}
-.stat-caption:has(+ .totals-grid) {
-  margin: var(--space-4) 0 var(--space-2);
-  color: var(--ink);
-  font-weight: 600;
 }
 
 /* Run line: one quiet line when complete, an alert at the top otherwise. */
@@ -2240,17 +2203,9 @@ section > .run-facts {
     padding-left: 0;
   }
 
-  /* Results: the card's rows keep their order, with less padding; two tiles per row; an odd last tile spans the
-     row. */
-  .results-card {
-    --pad: var(--space-4);
-    padding-block: 0;
-  }
-  .results-card > .results-group {
-    padding-block: var(--space-4);
-  }
+  /* Results: two stats per row; an odd last stat spans the row. */
   .stat-grid {
-    column-gap: var(--space-4);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .stat:last-child:nth-child(odd) {
     grid-column: 1 / -1;

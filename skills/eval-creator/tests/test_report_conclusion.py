@@ -334,11 +334,11 @@ class ConclusionTests(unittest.TestCase):
         self.assertEqual(re.findall(r'<dd class="([\w-]+)', tile[:tile.index("</div>")]),
                          ["tile-value", "tile-sub", "tile-note"])
         self.assertNotIn(note, section(output, "scores"))
-        # As a Results tile, it keeps a short flag in its sub-line, so the row stays even; its tip stays two lines.
+        # As a stat, it keeps a short flag under the value, so the row stays even; its tip stays two lines.
         data["headline_metric_ids"] = ["correct"]
         output = render(data, "digest")
         stat = section(output, "scores").split('data-metric="unsupported"', 1)[1].split("</dd></div>", 1)[0]
-        meta = stat[stat.index('<dd class="tile-sub">'):]
+        meta = stat[stat.index('<dd class="stat-meta">'):]
         self.assertIn("required checks only", meta)
         self.assertNotIn(note, meta)
         self.assertRegex(stat[stat.index('role="tooltip"'):],
