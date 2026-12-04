@@ -142,18 +142,9 @@ One template renders every run. The page has these parts, in order:
    a cost metric is not a per-trial mean), grader agreement, and
    "Totals for the whole run", which a complete run opens with its elapsed
    time, and adds "Cost at API list prices" when `list_price_usd` is
-   supplied. A one-arm page holds these groups in one card built like the
-   summary card: each group is a row with the uppercase label on the left
-   from 960 px and a hairline between rows, and its stats are a list with one
-   line per stat: the name, the value, then the small words. The three parts
-   keep the same columns in every group. The text uses the summary card's
-   three sizes and two weights. On a phone a stat's name is on the left, its
-   value on the right and its small words on a line of their own. A grader
-   agreement table keeps its label above it and uses the card's full width.
-   On a one-arm page each rate carries a colour bar from green
+   supplied. On a one-arm page each rate carries a colour bar from green
    (close to the best possible) to red (far from it), and a group with a bar
-   has one caption under its heading. A comparison keeps a heading and a
-   table per group, with no card, and adds the closed "How these
+   has one caption under its heading. A comparison adds the closed "How these
    results were measured" disclosure with the results note and the
    guardrails; a one-arm page shows no results note.
 5. Test cases: the controls (a failed-only filter with its status line, and
@@ -202,8 +193,8 @@ answers what runs, on which test cases, which version is live, which candidates
 are compared, and what must not regress. Every other status keeps the order
 above.
 
-A one-arm run shows each metric group as a stat list. A metric that a summary
-tile shows is not repeated there. Each stat is one line: its label, its value and a
+A one-arm run shows each metric group as a stat grid. A metric that a summary
+tile shows is not repeated there. Each stat shows its label, its value and a
 short coverage line, such as `0 of 16 trials`. Its info icon shows the
 metric's `summary` (or a short first sentence of `definition`), the
 direction in words ("Higher is better." or "Lower is better.") and, as on a
@@ -214,11 +205,11 @@ for the direction, and the note gets the sentences that are left. The fallback
 skips a sentence that holds a code word, such as a snake_case name, a file
 name or a path. With no summary and no such short sentence there is no icon,
 so write a `summary` for every metric. Words that every stat in a group shares, such as
-"mean per trial · 16 trials", show once above the list.
+"mean per trial · 16 trials", show once above the grid.
 
 A one-arm page shows a colour scale for each rate: a `percent` or `fraction`
-metric whose direction is `higher` or `lower`. A short bar beside the value of
-each such stat (under it on a phone), and in the sub-line of each such summary tile (such as
+metric whose direction is `higher` or `lower`. A short bar under the value of
+each such stat, and in the sub-line of each such summary tile (such as
 "Passed"), shows the value and how close the value is to the best possible. In
 a tile the bar stands before the words on a wide screen and above them on a
 narrow one, so it never adds a row of its own. The bar's length shows
@@ -232,7 +223,7 @@ amber from 0.60, orange from 0.40, and red below 0.40. So 0% of trials timed
 out draws an empty bar with a green outline. The five colours differ in
 lightness as well as hue, and the outline of the track has the band colour,
 so an empty bar still shows its band. In a group with a bar, every value
-keeps a column of its own, so the bars of the group start on one line. Colour is never
+keeps the bar's row free, so all values share one baseline. Colour is never
 the only signal. Visually hidden words name
 the band, such as "Fairly close to the best possible.", and a group with a bar
 has one caption under its heading: "Colour shows how close each value is to
@@ -250,8 +241,8 @@ the page shows. The setup and grading overhead row has its own labels, such as
 known: "Time on the clock from the start to the end of the run, including
 setup and grading." When `budget.max_seconds` is known, the limit stays beside
 it as the line `of a 20 min limit`, and the tip adds "The run's time limit
-shows with the elapsed time."; an unknown limit adds nothing. When both scopes have values, each list has a caption,
-"Trials" or "Setup and grading overhead", and the elapsed time sits in a list
+shows under the elapsed time."; an unknown limit adds nothing. When both scopes have values, each row has a caption,
+"Trials" or "Setup and grading overhead", and the elapsed time sits in a row
 of its own. A
 comparison states it once in its totals note, with the limit when it is known. A run with two or more
 variants shows a comparison table per group, with a Best possible column only

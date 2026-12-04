@@ -163,7 +163,7 @@ PER_TRIAL_AGGREGATIONS = {"mean_per_trial", "mean_per_trial_that_ran", "mean_per
 
 
 def per_trial_text(metric):
-    """`mean per trial` for a per-trial mean, else empty: the tile and the stat list use the same words."""
+    """`mean per trial` for a per-trial mean, else empty: the tile and the stat grid use the same words."""
     return "mean per trial" if metric.get("aggregation") in PER_TRIAL_AGGREGATIONS else ""
 
 

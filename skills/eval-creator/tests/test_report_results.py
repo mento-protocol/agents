@@ -90,21 +90,13 @@ class ReportResultsTests(unittest.TestCase):
     def test_group_titles_say_what_the_group_counts(self):
         data = self.add_tokens_metric(self.one_arm())
         scores = section(render(data, "digest"), "scores")
-        # A one-version page holds its groups in one card, and each group heading is the card's label.
-        self.assertIn('<div class="results-card"><div class="results-group" id="quality">'
-                      '<h3 class="label">Quality of the solutions</h3>', scores)
-        self.assertIn('<div class="results-group" id="cost"><h3 class="label">Cost per trial</h3>', scores)
-        self.assertIn('<div class="results-group" id="usage"><h3 class="label">Totals for the whole run</h3>', scores)
-        self.assertTrue(scores.endswith("</dl></div></div>") or scores.endswith("</p></div></div>"), scores[-60:])
+        self.assertIn('<div class="results-group" id="quality"><h3>Quality of the solutions</h3>', scores)
+        self.assertIn('<div class="results-group" id="cost"><h3>Cost per trial</h3>', scores)
+        self.assertIn('<div class="results-group" id="usage"><h3>Totals for the whole run</h3>', scores)
         # A cost metric that is not a per-trial mean makes the group plain "Cost".
         data["metrics"][-1]["aggregation"] = "sum"
-        self.assertIn('<div class="results-group" id="cost"><h3 class="label">Cost</h3>',
+        self.assertIn('<div class="results-group" id="cost"><h3>Cost</h3>',
                       section(render(data, "digest"), "scores"))
-        # A comparison keeps a plain heading above each table and has no card.
-        compared = section(render(self.data, "digest"), "scores")
-        self.assertIn('<div class="results-group" id="quality"><div class="group-heading">'
-                      '<h3>Quality of the solutions</h3>', compared)
-        self.assertNotIn("results-card", compared)
 
     def test_stat_tip_says_what_is_measured_and_the_direction(self):
         data = self.one_arm()
@@ -646,28 +638,16 @@ class ReportResultsTests(unittest.TestCase):
         self.assertIn("100% less than baseline", block(totals, 'data-resource="input_tokens"', "</tr>"))
 
     def test_grids_size_to_their_content(self):
-        """A stat is one line of three columns: its name, its value and its small words, the same in every group.
-        The totals note fills the row beside the table; two versions pair up."""
+        """No empty track after the last stat; the totals note fills the row beside the table; two versions pair up."""
         css = (ROOT / "assets/report.css").read_text()
         stat_grid = block(css, ".stat-grid {", "}")
-        # Prettier may break the track list over lines; the tracks are what matter.
-        self.assertIn("grid-template-columns: minmax(0, var(--name)) minmax(10rem, max-content) minmax(0, 1fr);",
-                      " ".join(stat_grid.split()))
-        self.assertIn("--name: 13rem;", stat_grid)
-        self.assertIn("@media (min-width: 1100px) {\n  .stat-grid {\n    --name: 17rem;", css)
-        self.assertNotIn("auto-fit", stat_grid)
-        stat = block(css, "\n.stat {", "}")
-        self.assertIn("grid-column: 1 / -1;", stat)
-        self.assertIn("grid-template-columns: subgrid;", stat)
-        self.assertIn("align-items: baseline;", stat)
+        self.assertIn("repeat(auto-fit,", stat_grid)
+        self.assertNotIn("auto-fill", stat_grid)
         self.assertIn(".totals-body > .note {", css)
         self.assertNotIn("#usage .table-wrap", css)
         phone = css[css.index("@media (max-width: 700px)"):]
         self.assertIn(".stack-table.pair tbody > tr {\n    display: grid;", phone)
-        # A phone puts the name on the left, the value on the right and the small words on a line of their own.
-        self.assertIn("grid-template-columns: minmax(0, 1fr) max-content;", block(phone, "  .stat-grid {", "}"))
-        self.assertIn("grid-column: 1 / -1;", block(phone, "  .stat-meta {", "}"))
-        self.assertNotIn(".stat:last-child:nth-child(odd)", phone)
+        self.assertIn(".stat:last-child:nth-child(odd)", phone)
         output = render(self.data, "digest")
         self.assertIn('<div class="totals-body"><div class="table-wrap">', output)
         self.assertIn("comparison-table metrics stack-table has-best pair", output)
@@ -687,7 +667,7 @@ class ReportResultsTests(unittest.TestCase):
         self.assertNotIn("scope-row", totals)
         self.assertNotIn("delta", totals)
         # One scope has values, so the group heading names the row and no caption repeats it.
-        self.assertIn('<h3 class="label">Totals for the whole run</h3><dl class="stat-grid totals-grid">', totals)
+        self.assertIn('<h3>Totals for the whole run</h3><dl class="stat-grid totals-grid">', totals)
         # A complete run's elapsed time opens the row, so the summed time's tip compares with a number on the page.
         self.assertEqual(dt_labels(totals),
                          ["Elapsed time", "Summed trial time", "Input tokens", "Cached input (part of input)",
@@ -695,7 +675,7 @@ class ReportResultsTests(unittest.TestCase):
         self.assertIn('<dd class="stat-value"><span class="numeric" title="202 s">3 min 22 s</span></dd>', totals)
         self.assertEqual(tips_in(totals)["total-elapsed"],
                          ["Time on the clock from the start to the end of the run, including setup and grading.",
-                          "The run&#x27;s time limit shows with the elapsed time."])
+                          "The run&#x27;s time limit shows under the elapsed time."])
         # The time limit stays beside the elapsed time after a complete run.
         self.assertIn('<dd class="stat-value"><span class="numeric" title="202 s">3 min 22 s</span></dd>'
                       '<dd class="stat-meta">of a 20 min limit</dd></div>', totals)
@@ -736,7 +716,7 @@ class ReportResultsTests(unittest.TestCase):
             self.assertNotEqual(tips[f"overhead-{key}"], tips[f"usage-{key}"], key)
             self.assertIn("setup and grading", tips[f"overhead-{key}"][0].lower(), key)
         # The elapsed time spans both scopes, so it gets a row of its own before the captioned rows.
-        self.assertIn('<h3 class="label">Totals for the whole run</h3><dl class="stat-grid totals-grid totals-elapsed">'
+        self.assertIn('<h3>Totals for the whole run</h3><dl class="stat-grid totals-grid totals-elapsed">'
                       '<div class="stat" data-resource="elapsed">', totals)
         self.assertLess(totals.index('data-resource="elapsed"'), totals.index('<p class="stat-caption">Trials</p>'))
         self.assertEqual(totals.count('<dt>Elapsed <span class="label-end">time<'), 1)

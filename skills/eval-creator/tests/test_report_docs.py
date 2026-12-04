@@ -31,7 +31,7 @@ class ReportDocsTest(unittest.TestCase):
 
     def test_doc_describes_page_layout_and_one_arm_run(self):
         self.assertIn("## Page layout", DOC)
-        self.assertRegex(DOC, r"(?i)one-arm run shows each metric group as a stat list")
+        self.assertRegex(DOC, r"(?i)one-arm run shows each metric group as a stat grid")
 
     def test_doc_names_every_new_conclusion_field(self):
         for field in ("failures", "findings", "limits", "next_steps", "headline_metric_ids", "outcome_metric"):
