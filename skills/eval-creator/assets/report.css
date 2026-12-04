@@ -1016,13 +1016,13 @@ pre {
 }
 /* A number is as large as its text, lighter and muted. It hangs to the left of the text: in the gap between the
    label column and the content from 960 px, in the card's padding below that. A phone has no room there, so its
-   lists indent. */
+   lists indent. A single question is an unordered list: it gets no number. */
 ol.question-list,
 .answer-list {
   list-style: decimal outside;
   padding-left: 0;
 }
-.question-list li::marker,
+ol.question-list li::marker,
 .answer-list li::marker {
   content: counter(list-item) "\2002";
   color: var(--muted);

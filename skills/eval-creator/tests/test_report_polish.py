@@ -458,7 +458,9 @@ class InfoTipTests(unittest.TestCase):
         for selector in (".terms", ".tile dt", ".tile-sub"):
             with self.subTest(selector=selector):
                 self.assertIn("font-size: var(--fs-2);", rule(CSS, selector))
-        marker = rule(CSS, ".question-list li::marker,\n.answer-list li::marker")
+        # The number rule names the ordered list only: a single question is a `ul` and shows no number.
+        marker = rule(CSS, "ol.question-list li::marker,\n.answer-list li::marker")
+        self.assertNotIn("\n.question-list li::marker", CSS)
         self.assertNotIn("font-size", marker)
         self.assertIn("font-weight: 400;", marker)
         self.assertIn("--fs-5: 1.375rem;", CSS)
