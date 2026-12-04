@@ -130,9 +130,9 @@ One template renders every run. The page has these parts, in order:
    and the About block say what ran, and one short quiet line under the Test
    cases heading says what the version is (its `changes`, without an entry
    that only names the baseline or the version and its test case count) and
-   the runtime, each part of the runtime once, such as `Version plain: no
-   skills · Runtime Fictional runner 2.4, model-x high`. Without `artifacts`
-   the line also names the revision that produced the result, as
+   the runtime, each part of the runtime once, such as
+   `Version plain: no skills · Runtime Fictional runner 2.4, model-x high`.
+   Without `artifacts` the line also names the revision that produced the result, as
    `Revision fictional release 3`. A valid `revision_url` makes the revision
    a link whose title holds the full revision. The renderer drops a
    repeated entry, a final period, and a part that holds a path or a hash of
@@ -149,8 +149,9 @@ One template renders every run. The page has these parts, in order:
    holds the import provenance; on a one-arm run that has started it also
    lists the dataset, its provenance and the revision. The nav link follows
    the section.
-8. The end of the page: the `Back to the summary` link, and `Read the next
-   steps` when there are two or more next steps. There is no visible footer;
+8. The end of the page: the `Back to the summary` link, and the
+   `Read the next steps` link when there are two or more next steps. There is
+   no visible footer;
    the source digest and the offline notice are `meta` tags in the head.
 
 A planned run (`run.status` is `planned`) is a briefing. It moves the setup
@@ -253,18 +254,18 @@ With scripts off, the controls stay hidden and everything else reads the same.
 
 ## Required fields
 
-| Field                          | Meaning                                                                                                                                         |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schema_version`               | Integer `1`.                                                                                                                                    |
-| `demonstration`                | Explicit boolean. True marks a fictional report demonstration.                                                                                  |
+| Field                          | Meaning                                                                                                                                                    |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schema_version`               | Integer `1`.                                                                                                                                               |
+| `demonstration`                | Explicit boolean. True marks a fictional report demonstration.                                                                                             |
 | `title`, `purpose`, `decision` | Nonempty text. For a briefing, name what the eval tests. For results, lead the title with the main findings. Preserve the original question in `decision`. |
-| `baseline_id`                  | ID of the current baseline in `variants`.                                                                                                       |
-| `dataset`                      | `name`, `version`, `provenance`, and `cases`.                                                                                                   |
-| `metrics`                      | Metric objects with `id`, `label`, `definition`, `unit`, and `direction`.                                                                       |
-| `guardrails`                   | Array of concrete constraints.                                                                                                                  |
-| `budget`                       | `status`, `note`, and nullable limits `max_calls`, `max_cost_usd`, `max_seconds`.                                                               |
-| `run`                          | `status`, `phase`, and `elapsed_seconds` (number or explicit null).                                                                             |
-| `variants`                     | Baseline and candidate objects described below.                                                                                                 |
+| `baseline_id`                  | ID of the current baseline in `variants`.                                                                                                                  |
+| `dataset`                      | `name`, `version`, `provenance`, and `cases`.                                                                                                              |
+| `metrics`                      | Metric objects with `id`, `label`, `definition`, `unit`, and `direction`.                                                                                  |
+| `guardrails`                   | Array of concrete constraints.                                                                                                                             |
+| `budget`                       | `status`, `note`, and nullable limits `max_calls`, `max_cost_usd`, `max_seconds`.                                                                          |
+| `run`                          | `status`, `phase`, and `elapsed_seconds` (number or explicit null).                                                                                        |
+| `variants`                     | Baseline and candidate objects described below.                                                                                                            |
 
 The page heading is `title`. Write it as the run and its main result in plain
 words, in about 80 characters. Do not start with `Results:`, and do not use arm

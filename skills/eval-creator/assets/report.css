@@ -1378,7 +1378,10 @@ pre {
       position: fixed;
       position-anchor: --cell;
       position-area: bottom span-right;
-      position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+      position-try-fallbacks:
+        flip-inline,
+        flip-block,
+        flip-block flip-inline;
       inset: auto;
       max-width: min(22rem, 45vw);
     }
