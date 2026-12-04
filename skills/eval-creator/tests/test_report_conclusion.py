@@ -126,17 +126,24 @@ class ConclusionTests(unittest.TestCase):
     def test_rows_follow_a_fixed_order(self):
         self.data["conclusion"]["findings"].append({"label": "Second finding", "text": "A fictional second result."})
         learned = section(render(self.data, "digest"), "conclusion")
-        labels = re.findall(r'<div class="conclusion-row"[^>]*><dt>([^<]+)</dt>', learned)
-        self.assertEqual(labels, ["Failures", "False findings", "Second finding", "Limits", "Next steps"])
-        self.assertIn('<div class="conclusion-row" id="next-steps"><dt>Next steps</dt>', learned)
+        # Every row carries the summary card's label; the anchors stay on the rows that other parts link to.
+        labels = re.findall(r'<div class="conclusion-row"[^>]*><dt class="label">([^<]+)</dt>', learned)
+        self.assertEqual(labels, ["Learnings", "Failures", "False findings", "Second finding", "Limits",
+                                  "Next steps"])
+        self.assertEqual(re.findall(r'<div class="conclusion-row" id="([^"]+)"', learned),
+                         ["failures", "limits", "next-steps"])
+        self.assertIn('<div class="conclusion-row" id="next-steps"><dt class="label">Next steps</dt>', learned)
         self.assertIn('<ol class="next-list"><li>Keep the current /review skill.</li>', learned)
 
-    def test_learnings_are_a_numbered_list_between_the_intro_and_the_rows(self):
+    def test_learnings_are_a_numbered_list_in_the_first_row_after_the_intro(self):
+        """The intro leads the section; the card follows it and the learnings are its first row."""
         learned = section(render(self.data, "digest"), "conclusion")
         intro = learned.index('<p class="conclusion-lead">')
         listing = learned.index('<ol class="learning-list">')
         self.assertLess(intro, listing)
-        self.assertLess(listing, learned.index('<dl class="conclusion-rows">'))
+        self.assertIn('</p><dl class="conclusion-rows"><div class="conclusion-row"><dt class="label">Learnings</dt>'
+                      '<dd><ol class="learning-list"><li>', learned)
+        self.assertLess(listing, learned.index('id="failures"'))
         items = re.findall(r"<li>(.*?)</li>", learned[listing:learned.index("</ol>", listing)])
         self.assertEqual(items, self.data["conclusion"]["learnings"])
 
@@ -299,7 +306,7 @@ class ConclusionTests(unittest.TestCase):
         self.assertNotIn("Required check", terms)
         # The author's labels stay as supplied.
         self.assertIn('<dt>Failed required <span class="label-end">checks<', output)
-        self.assertIn("<dt>Reported checks</dt>", learned)
+        self.assertIn('<dt class="label">Reported checks</dt>', learned)
         self.assertIn('<dd><p>Fictional: 3 reported checks ran and 1 failed.</p><p class="finding-note">'
                       'Reported checks only: they are not part of the required-check count or the grade.</p></dd>',
                       learned)

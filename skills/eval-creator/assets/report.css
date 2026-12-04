@@ -1268,71 +1268,123 @@ ol.question-list li::marker,
   }
 }
 
-/* What we learned: the explanation, then labelled rows split by hairlines. */
+/* What we learned: the intro, then one card built like the summary card.
+   - Every row has the same two columns from 960 px: the card's uppercase label on the left, the content on the
+     right, and a hairline between rows. Below 960 px the label sits above its content.
+   - The text uses the summary card's three sizes and two weights. The learnings are the lead (18 on 28),
+     regular. A failure's title, cause and the other rows are body (16 on 24); the title is semibold, because it
+     is a name. A failure's action, its version name and a note are small (14 on 20).
+   - Numbers and bullets have the summary card's number style: the size of their text, regular and muted. They
+     hang to the left of the text, so every line starts at the content edge; a phone indents the lists.
+   - A row has no rules inside: space parts one failure from the next. */
 .conclusion-lead {
   max-width: var(--measure);
   text-wrap: pretty;
-  font-size: var(--fs-4);
-  line-height: 1.5;
+  line-height: 1.5rem;
   margin: 0 0 var(--space-4);
 }
-/* The learnings: one numbered point each, at reading size, between the intro and the rows. */
-.learning-list {
-  max-width: var(--measure);
-  text-wrap: pretty;
-  margin: 0 0 var(--space-5);
-  padding-left: var(--space-5);
-  font-size: var(--fs-4);
-  line-height: 1.5;
-}
-.learning-list li + li {
-  margin-top: var(--space-2);
-}
-.learning-list li::marker {
-  color: var(--muted);
-  font-weight: 650;
-}
 .conclusion-rows {
+  --pad: 2.5rem;
+  --small-lh: 1.25rem;
+  --body-lh: 1.5rem;
+  --lead-lh: 1.75rem;
   margin: 0;
   background: var(--white);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  padding: var(--space-2) var(--pad);
 }
 .conclusion-row {
-  display: grid;
-  grid-template-columns: 11rem minmax(0, var(--measure));
-  gap: var(--space-2) var(--space-6);
-  padding: var(--space-4) var(--space-5);
-  border-top: 1px solid var(--line);
+  padding-block: var(--space-5);
+  line-height: var(--body-lh);
   scroll-margin-top: var(--space-5);
 }
-.conclusion-row:first-child {
-  border-top: 0;
+.conclusion-row + .conclusion-row {
+  border-top: 1px solid var(--line);
 }
-.conclusion-row dt {
-  font-weight: 700;
+/* The label keeps the line of the summary card's labels, not the row's body line. */
+.conclusion-row .label {
+  margin-bottom: var(--space-2);
   line-height: 1.55;
+}
+@media (min-width: 960px) {
+  .conclusion-row {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    column-gap: 2.5rem;
+    align-items: baseline;
+  }
+  .conclusion-row .label {
+    margin-bottom: 0;
+  }
 }
 .conclusion-row dd {
   margin: 0;
   overflow-wrap: anywhere;
 }
-.conclusion-row dd > :last-child {
-  margin-bottom: 0;
+.conclusion-row dd > p {
+  max-width: var(--measure);
+  margin: 0;
+  text-wrap: pretty;
 }
+.conclusion-row .finding-note {
+  margin-top: var(--space-1);
+  line-height: var(--small-lh);
+}
+/* The lists of the card: the learnings and the next steps are numbered, the limits have bullets. A single limit
+   needs no bullet. */
+.learning-list,
+.plain-list,
+.next-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: 0;
+  text-wrap: pretty;
+}
+.learning-list li,
+.plain-list li,
+.next-list li {
+  max-width: var(--measure);
+}
+.learning-list {
+  font-size: var(--fs-4);
+  line-height: var(--lead-lh);
+  letter-spacing: -0.01em;
+}
+.learning-list li::marker,
+.next-list li::marker {
+  content: counter(list-item) "\2002";
+  color: var(--muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.plain-list li:not(:only-child)::marker {
+  content: "\2022\2002";
+  color: var(--muted);
+}
+.plain-list li:only-child {
+  list-style: none;
+}
+/* The failures: 24 px between two of them, and 4 px between the lines of one. */
 .failure-list {
   list-style: none;
   margin: 0;
   padding: 0;
-}
-.failure + .failure {
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--line);
+  display: grid;
+  gap: var(--space-5);
 }
 .failure p {
-  margin: 0 0 var(--space-1);
+  max-width: var(--measure);
+  margin: 0;
   text-wrap: pretty;
+}
+.failure p + p {
+  margin-top: var(--space-1);
+}
+/* The head is a title with its marks, not prose: it may run past the reading width before it wraps. */
+.failure .failure-head {
+  max-width: none;
 }
 /* The title leads; the ID link, the mark and, on a comparison, the version follow it on the same line and wrap
    with the text. The space sits after each part, not before, so a part that wraps to a new line starts at the
@@ -1340,7 +1392,9 @@ ol.question-list li::marker,
 .failure-head > :not(:last-child) {
   margin-right: var(--space-2);
 }
+/* The version name moves to the next line whole when the line has no room for it. */
 .failure-variant {
+  display: inline-block;
   font-size: var(--fs-2);
   color: var(--muted);
 }
@@ -1348,36 +1402,29 @@ ol.question-list li::marker,
 .case-ref {
   white-space: nowrap;
 }
-/* Inline, so its padding widens the hit area without making the title's line taller. */
+/* Inline, so its padding widens the hit area without making the title's line taller. The ID is an ordinary
+   link, as in the answers. */
 .failure-head .case-ref {
   padding-block: 4px;
-  font:
-    650 var(--fs-2)/1.5 ui-monospace,
-    SFMono-Regular,
-    Consolas,
-    monospace;
 }
 .failure-head .outcome {
   vertical-align: 0.0625rem;
 }
 .failure-title {
-  font-weight: 650;
+  font-weight: 600;
   overflow-wrap: anywhere;
+}
+/* The action is small, under the cause: its label is a name, so it is semibold. The page's own words, where the
+   author gave no action, are muted. */
+.failure-action {
+  font-size: var(--fs-2);
+  line-height: var(--small-lh);
 }
 .failure-action-default {
   color: var(--muted);
 }
 .failure-action-label {
-  font-weight: 700;
-}
-.plain-list,
-.next-list {
-  margin: 0;
-  padding-left: 22px;
-}
-.plain-list li + li,
-.next-list li + li {
-  margin-top: var(--space-2);
+  font-weight: 600;
 }
 /* How to read this: a short glossary, one line per term, the term on the left and its meaning beside it. It is
    reference text, so it is small and has no rules of its own. */
@@ -2136,10 +2183,22 @@ section > .run-facts {
     flex-basis: 100%;
   }
 
-  /* What we learned: label above its text. */
+  /* What we learned: the card's rows keep their order, with less padding. A phone has no margin to hang the
+     numbers and bullets in, so the lists indent. */
+  .conclusion-rows {
+    --pad: var(--space-4);
+    padding-block: 0;
+  }
   .conclusion-row {
-    grid-template-columns: minmax(0, 1fr);
-    padding: var(--space-4);
+    padding-block: var(--space-4);
+  }
+  .learning-list,
+  .plain-list,
+  .next-list {
+    padding-left: 1.5rem;
+  }
+  .plain-list:has(> li:only-child) {
+    padding-left: 0;
   }
 
   /* Results: two stats per row; an odd last stat spans the row. */

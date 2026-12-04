@@ -490,6 +490,51 @@ class InfoTipTests(unittest.TestCase):
         gaps = phone[phone.index("A wrapped question takes two lines"):]
         self.assertEqual(rule(gaps, "  .answer-list").strip(), rule(gaps, "  .question-list").strip())
 
+    def test_what_we_learned_is_one_card_built_like_the_summary_card(self):
+        """The section's card has the summary card's frame, rows, columns and label, so the two read as one
+        system. Its rows have no rules inside, and its text uses the same three sizes and two weights."""
+        card, frame = rule(CSS, ".verdict"), rule(CSS, ".conclusion-rows")
+        for declaration in ("--pad: 2.5rem;", "background: var(--white);", "border: 1px solid var(--line);",
+                            "border-radius: var(--radius);", "padding: var(--space-2) var(--pad);",
+                            "--small-lh: 1.25rem;", "--body-lh: 1.5rem;", "--lead-lh: 1.75rem;"):
+            self.assertIn(declaration, card)
+            self.assertIn(declaration, frame)
+        self.assertEqual(rule(CSS, ".conclusion-row + .conclusion-row").strip(), rule(CSS, ".verdict > * + *").strip())
+        self.assertIn("padding-block: var(--space-5);", rule(CSS, ".conclusion-row"))
+        block = CSS[CSS.index("/* What we learned:"):CSS.index("/* How to read this:")]
+        wide = block[block.index("@media (min-width: 960px)"):]
+        columns = rule(CSS[CSS.index("@media (min-width: 960px)", CSS.index("\n.verdict {")):],
+                       "  .verdict > :not(.run-line),\n  .verdict-next")
+        self.assertEqual(rule(wide, "  .conclusion-row").strip(), columns.strip())
+        # The label is the summary card's label, not a second style.
+        self.assertNotIn(".conclusion-row dt", CSS)
+        self.assertNotIn("font-", rule(CSS, ".conclusion-row .label"))
+        # One number style on the page's two cards: the size of the text, regular and muted, hanging left of it.
+        marker = rule(CSS, ".learning-list li::marker,\n.next-list li::marker")
+        self.assertEqual(marker.strip(), rule(CSS, "ol.question-list li::marker,\n.answer-list li::marker").strip())
+        lists = rule(CSS, ".learning-list,\n.plain-list,\n.next-list")
+        self.assertIn("padding-left: 0;", lists)
+        self.assertIn("gap: var(--space-2);", lists)
+        self.assertIn("color: var(--muted);", rule(CSS, ".plain-list li:not(:only-child)::marker"))
+        # Space parts the failures; the row has no rule inside.
+        self.assertIn("gap: var(--space-5);", rule(CSS, ".failure-list"))
+        self.assertNotIn(".failure + .failure", CSS)
+        self.assertEqual(block.count("border-top"), 1)
+        # Three sizes, two weights, no second typeface: the body size is inherited.
+        self.assertEqual(set(re.findall(r"font-size: var\((--fs-\d)\)", block)), {"--fs-2", "--fs-4"})
+        self.assertEqual(set(re.findall(r"font-weight: (\d+)", block)), {"400", "600"})
+        self.assertNotIn("monospace", block)
+        self.assertNotIn("font-size", rule(CSS, ".conclusion-lead"))
+        self.assertIn("line-height: var(--lead-lh);", rule(CSS, ".learning-list"))
+        self.assertIn("font-size: var(--fs-4);", rule(CSS, ".learning-list"))
+        self.assertIn("font-weight: 600;", rule(CSS, ".failure-title"))
+        action = rule(CSS, ".failure-action")
+        self.assertIn("font-size: var(--fs-2);", action)
+        self.assertIn("line-height: var(--small-lh);", action)
+        phone = CSS[CSS.index("@media (max-width: 700px)"):CSS.index("@media (pointer: coarse)")]
+        self.assertIn("padding-left: 1.5rem;", rule(phone, "  .learning-list,\n  .plain-list,\n  .next-list"))
+        self.assertIn("--pad: var(--space-4);", rule(phone, "  .conclusion-rows"))
+
     def test_phone_opens_the_tip_in_flow_and_print_hides_it(self):
         phone = CSS[CSS.index("@media (max-width: 700px)"):CSS.index("@media (pointer: coarse)")]
         shown = rule(phone, ".has-info:is(:hover, :focus-within) > .tip")

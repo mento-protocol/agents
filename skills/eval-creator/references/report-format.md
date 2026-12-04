@@ -129,8 +129,15 @@ One template renders every run. The page has these parts, in order:
    behind it. The cells of the outcome strip and the count line under them sit
    24 px apart.
 3. What we learned: `text` as a one-paragraph intro (when it differs from the
-   answer), the numbered `learnings`, then the labelled rows (Failures,
-   findings, Limits, Next steps).
+   answer), then one card of labelled rows: Learnings (the numbered
+   `learnings`), Failures, findings, Limits, Next steps. The card is built
+   like the summary card: the same frame, the same two columns from 960 px
+   with the uppercase label on the left, a hairline between rows, and the same
+   three text sizes and two weights. The learnings are lead text; the other
+   rows are body text; a failure's `Action:` line, its version name and a
+   note are small. Numbers and bullets are muted and hang to the left of the
+   text, as in the summary; a phone indents the lists. A single limit has no
+   bullet. A row has no rules inside: space parts one failure from the next.
 4. Results: "Quality of the solutions" and "Cost per trial" (plain "Cost" when
    a cost metric is not a per-trial mean), grader agreement, and
    "Totals for the whole run", which a complete run opens with its elapsed
@@ -372,7 +379,8 @@ is long.
 
 Every failure in What we learned has the same shape. The test case title leads,
 with the ID link, the mark and, on a comparison, the version behind it on the same
-line. The cause follows on its own line in regular weight, then an `Action:` line.
+line. The title is semibold and the ID is an ordinary link. The cause follows on
+its own line in regular weight, then a small `Action:` line.
 Without an `action`, a fair
 failure reads `Action: none. The test case is fair and stays.` and a case defect reads
 `Action: none supplied.` The "How to read this" row defines each word the page shows. It
@@ -456,7 +464,8 @@ shows the answers in the summary, below the questions, with the first next step.
 A different `text` leads the "What we learned" section, which follows the
 summary, as a one-paragraph intro; with `answers`, it always leads. Without
 `answer` or `answers`, the summary shows `text`.
-The viewer never derives either. The numbered `learnings` follow the intro: write
+The viewer never derives either. The numbered `learnings` follow the intro, as the
+first row of the section's card, labelled "Learnings": write
 one learning per item, not a paragraph. Then "What we learned" shows labelled
 rows in a fixed order: Failures (case defects first), each finding in the
 author's order, Limits, and Next steps (only with two or more steps; the
