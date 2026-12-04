@@ -12,7 +12,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from render_report import render
-from report_html import arm_labels
+from report_html import arm_labels, cases_text
 from report_schema import validate
 from report_summary import shared_sub, subtitle
 from report_script import REPORT_SCRIPT, content_security_policy
@@ -899,8 +899,40 @@ class ReportSummaryTests(unittest.TestCase):
         text = re.sub(r"<[^>]+>", "", self.run_facts(one_arm)[1])
         self.assertLessEqual(len(text), 160)
         self.assertGreater(len(text), 140)
-        self.assertTrue(text.endswith("\u2026"))
-        self.assertRegex(text, r"(?:change|runtime)\u2026$")
+        # The cut parts end in an ellipsis; the revision keeps its place at the end of the line.
+        self.assertRegex(text, r"(?:fictional|change|runtime)\u2026 · Revision Fictional baseline revision$")
+
+    def test_a_long_change_list_never_pushes_the_revision_out(self):
+        """The revision is the only line that names the version that produced the result, so the other parts share
+        what it leaves, and its link stays."""
+        one_arm = self.one_arm()
+        variant = one_arm["variants"][0]
+        variant["changes"] = [" ".join(["fictional"] * 30)]
+        variant["runtime"] = " ".join(["runtime"] * 20)
+        variant["revision"], variant["revision_url"] = "fictional release 3", "https://example.invalid/fictional/3"
+        validate(one_arm)
+        _, facts = self.run_facts(one_arm)
+        text = re.sub(r"<[^>]+>", "", facts)
+        self.assertIn('<a href="https://example.invalid/fictional/3" title="fictional release 3">'
+                      'fictional release 3</a>', facts)
+        self.assertTrue(text.endswith("Revision fictional release 3"))
+        self.assertLessEqual(len(text), 160)
+        self.assertIn("\u2026", text)
+
+    def test_a_tile_of_a_scoped_metric_says_which_test_cases_it_covers(self):
+        data = self.one_arm()
+        metric, scoped = data["metrics"][0]["id"], "missing-check"
+        for result in data["variants"][0]["results"]:
+            if result["case_id"] != scoped:
+                result["scores"].pop(metric, None)
+        row = next(r for r in data["variants"][0]["summary"] if r["metric_id"] == metric)
+        row.update(value=100, numerator=1, denominator=1, note="1 of 1 scoped test case matches.")
+        data["conclusion"].pop("failures", None)
+        data["metrics"][0]["case_ids"] = [scoped]
+        data["headline_metric_ids"] = [metric]
+        validate(data)
+        summary = section(render(data, "digest"), "summary")
+        self.assertIn(f"applies to 1 of {cases_text(len(data['dataset']['cases']))}", summary)
 
     def test_one_arm_run_line_names_the_revision_without_raw_results(self):
         """A started one-arm run without linked files still says which exact version produced the result."""
@@ -1060,6 +1092,9 @@ class ReportSummaryTests(unittest.TestCase):
                          "Missing for 2 trials.", "1 trial left unknown.", "14 of 16 trials passed."):
             with self.subTest(coverage=coverage):
                 self.assertEqual(informative_note(coverage, row), "")
+        # A clause that explains why a value is unknown tells the reader something the counts do not.
+        self.assertEqual(informative_note("Missing source traces prevented verification of these grades.", row),
+                         "Missing source traces prevented verification of these grades.")
         self.assertEqual(informative_note("Counts only the 12 retried trials.", row),
                          "Counts only the 12 retried trials.")
         # Thousands separators do not hide the tile's own counts; a kept clause always ends in a period.

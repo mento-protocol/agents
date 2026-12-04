@@ -420,8 +420,16 @@ def run_facts(data, subtitle_text):
     # Raw results list the revision when files are linked; a revision whose words the line already holds is said.
     if not data.get("artifacts") and not words(rev) <= said:
         facts.append(("Revision", rev))
-    parts, room = [], RUN_FACTS_LIMIT
+    # The revision is the only place that names the version that produced the result, so a long change list or
+    # runtime never pushes it out: it takes at most half the line, and the other parts share the rest.
+    reserved = 0
+    if facts[-1][0] == "Revision":
+        facts[-1] = ("Revision", cut(rev, RUN_FACTS_LIMIT // 2 - len("Revision") - 4))
+        reserved = len("Revision") + 4 + len(facts[-1][1]) if facts[-1][1] else 0
+    parts, room = [], RUN_FACTS_LIMIT - reserved
     for label, text in facts:
+        if label == "Revision":
+            room += reserved
         text = cut(text, room - len(label) - 1 - (3 if parts else 0))
         if not text:
             continue

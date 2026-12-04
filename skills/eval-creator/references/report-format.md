@@ -136,8 +136,9 @@ One template renders every run. The page has these parts, in order:
    `Revision fictional release 3`. A valid `revision_url` makes the revision
    a link whose title holds the full revision. The renderer drops a
    repeated entry, a final period, and a part that holds a path or a hash of
-   32 or more hex digits, and cuts the line at a word near 160 characters. No
-   fact shows twice. The dataset version and provenance show only in Raw
+   32 or more hex digits, and cuts the line at a word near 160 characters. The
+   revision keeps at most half of the line, so a long change list never removes
+   it. No fact shows twice. The dataset version and provenance show only in Raw
    results, which also list the revision when `artifacts` link files. Both
    places shorten a revision by one rule: a revision of 12 or more hex
    digits with at least one letter, such as a commit hash, shows its first 8
@@ -603,7 +604,8 @@ totals can exceed the number of graded trials.
 For a metric that applies to only some test cases, supply `case_ids` as a nonempty,
 unique subset of the dataset test case IDs. Omit this field when the metric applies
 to every test case. Scores outside that subset must be absent or null, not zero.
-Summary counts and paired comparisons use only the declared test cases. Every
+Summary counts and paired comparisons use only the declared test cases. A
+headline tile of such a metric says `applies to 1 of 4 test cases`. Every
 applicable test case/trial still needs a grade for a directional comparison.
 Declaring a subset does not make an incomplete run complete or change its
 planned trial count. State the subset in the metric definition so readers can

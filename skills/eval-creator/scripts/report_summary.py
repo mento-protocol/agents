@@ -8,7 +8,7 @@ from report_conclusion import answer_box, terms
 from report_cost import cost_tile
 from report_format import (band_html, check_note, counts_trials, display_label, format_duration,
                            informative_note, is_binary_rate, metric_tip, partial_text, per_trial_text, rate_value,
-                           row_step, value_html)
+                           row_step, scope_text, value_html)
 from report_html import (Tip, arm_label, cases_text, display, esc, heading, is_one_arm, label_info, list_html,
                          ordered_variants, pill, prose, revision)
 from report_schema_extras import outcome_metric_id
@@ -256,6 +256,11 @@ def metric_tile(data, metric, last=False):
         # it adds no height of its own and the tiles beside it keep their spacing.
         bar = band_html(metric, rate_value(metric, rows[0])) if is_known(rows[0]) else ""
         sub = tile_sub(variants[0], metric, rows[0])
+        # A metric that counts only some test cases says so on its tile, since a headline tile leaves the stat grid
+        # and the other test cases would otherwise read as missing evidence.
+        scope = scope_text(data, metric)
+        if scope and is_known(rows[0]):
+            sub = f"{sub} · applies to {scope}" if sub else f"applies to {scope}"
         sub_html = f'<dd class="tile-sub">{bar}{sub}</dd>' if sub or bar else ""
         # Trials that carry no value are named on the tile, as in the stats, since the tile is not repeated there.
         partial = partial_text(variants[0], metric, rows[0])
