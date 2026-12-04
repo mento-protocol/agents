@@ -1277,11 +1277,13 @@ ol.question-list li::marker,
    - Numbers and bullets have the summary card's number style: the size of their text, regular and muted. They
      hang to the left of the text, so every line starts at the content edge; a phone indents the lists.
    - A row has no rules inside: space parts one failure from the next. */
+/* The intro reads as the heading's subtitle: it pulls up under the heading (8 px instead of the heading's 16) and
+   keeps 24 px from the card it introduces, so the heading, intro and card read top-down as one group. */
 .conclusion-lead {
   max-width: var(--measure);
   text-wrap: pretty;
   line-height: 1.5rem;
-  margin: 0 0 var(--space-4);
+  margin: calc(-1 * var(--space-2)) 0 var(--space-5);
 }
 .conclusion-rows {
   --pad: 2.5rem;
