@@ -552,6 +552,14 @@ class InfoTipTests(unittest.TestCase):
         self.assertIn("margin-right: var(--space-2)", rule(CSS, ".failure-head > :not(:last-child)"))
         self.assertNotIn("margin-left", CSS[CSS.index(".failure-head"):CSS.index(".failure-variant {")])
 
+    def test_results_spacing_groups_a_heading_with_its_subtitle(self):
+        """A group heading and its subtitle sit 4px apart, the subtitle 16px above its card, and the Results title
+        24px above the first group, so the subtitle reads as part of its heading and not of the card."""
+        flat = re.sub(r"\s+", " ", CSS)
+        self.assertIn("#scores > .section-heading { margin-bottom: var(--space-5); }", flat)
+        self.assertIn(".results-group h3 + :is(.stat-caption, .band-caption) "
+                      "{ margin: calc(-1 * var(--space-2)) 0 var(--space-4); }", flat)
+
 
 if __name__ == "__main__":
     unittest.main()

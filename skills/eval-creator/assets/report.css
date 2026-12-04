@@ -659,6 +659,14 @@ pre {
   font-size: var(--fs-4);
   margin: 0 0 var(--space-3);
 }
+/* Spacing that groups by meaning: a heading and its subtitle read as one unit (4px apart), the unit sits 16px
+   above its card, and the section title is 24px above the first unit. */
+#scores > .section-heading {
+  margin-bottom: var(--space-5);
+}
+.results-group h3 + :is(.stat-caption, .band-caption) {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+}
 .group-heading {
   display: flex;
   flex-wrap: wrap;
