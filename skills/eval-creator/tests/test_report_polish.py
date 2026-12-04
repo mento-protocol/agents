@@ -367,8 +367,10 @@ class InfoTipTests(unittest.TestCase):
         self.assertIn("anchor-name: --cell;", rule(block, ".outcome-cell"))
         tip = rule(block, ".cell-tip")
         for declaration in ("position: fixed;", "position-anchor: --cell;", "position-area: bottom span-right;",
-                            "position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;"):
+                            "position-try-fallbacks:"):
             self.assertIn(declaration, tip)
+        # Prettier puts each fallback on its own line.
+        self.assertRegex(tip, r"position-try-fallbacks:\s+flip-inline,\s+flip-block,\s+flip-block flip-inline;")
         self.assertIn("max-width: min(28rem, 100%)", rule(CSS, ".cell-tip"))
 
     def test_info_control_is_a_plain_button(self):
