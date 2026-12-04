@@ -92,5 +92,4 @@ Verified on v0.65.6 unless marked. Each item names the fix.
     widget types other than `date/range`, and for a date field filter under a
     report timezone other than UTC; `cache_ttl` on a dashboard (free edition);
     whether a card-backed filter loads its values on page load or when the
-    widget opens; the Admin > Performance labels and the default
-    `min_duration_ms`.
+    widget opens; the default `min_duration_ms`.
