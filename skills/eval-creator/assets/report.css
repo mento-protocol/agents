@@ -1095,7 +1095,9 @@ ol.question-list li::marker,
    right edge for a tile in the right column, opens rightward from the icon, where the room is. A phone opens every
    tip in the flow. */
 @media (min-width: 701px) and (max-width: 1199px) {
-  .verdict-tiles:not(:has(> .tile-compare)) > .tile:last-child:nth-child(odd) .tip-end {
+  .verdict-tiles:not(:has(> .tile-compare))
+    > .tile:last-child:nth-child(odd)
+    .tip-end {
     left: 0;
     right: auto;
   }
