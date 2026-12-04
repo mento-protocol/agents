@@ -311,7 +311,8 @@ class ReportSummaryTests(unittest.TestCase):
         data["run"]["status"] = "incomplete"
         validate(data)
         summary = section(render(data, "digest"), "summary")
-        tiles = summary[summary.index('<dl class="verdict-tiles">'):summary.index('<div class="answer')]
+        start = summary.index('<dl class="verdict-tiles">')
+        tiles = summary[start:summary.index("</dl>", start) + len("</dl>")]
         labels = tile_names(tiles)
         self.assertEqual(labels[0], "Passed")
         self.assertNotIn("Known defects missed", labels)
@@ -319,7 +320,8 @@ class ReportSummaryTests(unittest.TestCase):
     def test_comparison_count_tile_states_the_shared_trial_count_once(self):
         """Count tiles say 'over 4 trials each' when both versions share it; a rate tile adds no count line."""
         summary, _ = self.tile_labels(self.data)
-        tiles = summary[summary.index('<dl class="verdict-tiles">'):summary.index("</dl>")]
+        start = summary.index('<dl class="verdict-tiles">')
+        tiles = summary[start:summary.index("</dl>", start)]
         missed = tiles[tiles.index('<dt>Known defects <span class="label-end">missed'):]
         missed = missed[:missed.index("</div>")]
         self.assertIn('<dd class="tile-sub">over 4 trials each</dd>', missed)
@@ -388,10 +390,11 @@ class ReportSummaryTests(unittest.TestCase):
         output = render(data, "digest")
         summary = section(output, "summary")
         link = '<a class="case-ref" href="#case-missing-check">missing-check</a>'
-        self.assertIn('<div class="verdict-question"><p class="label">Questions</p><ul class="question-list">'
+        # Several questions are numbered, so each answer can say which question it answers.
+        self.assertIn('<div class="verdict-question"><p class="label">Questions</p><ol class="question-list">'
                       '<li class="question-text">Does the fictional review find the defect in '
                       f'{link}?</li><li class="question-text">Which fictional checks decide a pass?</li>'
-                      '<li class="question-text">What does a later comparison compare?</li></ul></div>', summary)
+                      '<li class="question-text">What does a later comparison compare?</li></ol></div>', summary)
         # The decision is not shown twice.
         self.assertNotIn(data["decision"], output)
         # One question reads like the decision did: one line, the singular label.

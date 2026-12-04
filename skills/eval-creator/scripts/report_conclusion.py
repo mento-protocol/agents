@@ -49,22 +49,31 @@ def next_line(data, conclusion):
 
 
 def answer_box(data):
-    """The answer, its status word (none for a baseline-only run) and the next step; empty until a conclusion
-    exists."""
+    """The answers, the status word (none for a baseline-only run) and the next step; empty until a conclusion
+    exists. With `answers`, each question has its own numbered answer, in the order of `questions`; otherwise one
+    answer (or the explanation when there is none) answers the decision."""
     conclusion = data.get("conclusion")
     if not conclusion:
         return ""
     status = conclusion["status"]
     chip = f'<span class="answer-status">{esc(STATUS_LABELS[status])}</span>' if status in STATUS_LABELS else ""
+    answers = conclusion.get("answers") or []
+    if len(answers) > 1:
+        body = ('<ol class="answer-list">'
+                + "".join(f'<li class="answer-text">{prose(data, a)}</li>' for a in answers) + "</ol>")
+    else:
+        single = answers[0] if answers else conclusion.get("answer", conclusion["text"])
+        body = f'<p class="answer-text">{prose(data, single)}</p>'
+    label = "Answers" if len(answers) > 1 else "Answer"
     return (f'<div class="answer answer-{esc(status)}">'
-            f'<p class="answer-head"><span class="label">Answer</span>{chip}</p>'
-            f'<p class="answer-text">{prose(data, conclusion.get("answer", conclusion["text"]))}</p>'
-            f'{next_line(data, conclusion)}</div>')
+            f'<p class="answer-head"><span class="label">{label}</span>{chip}</p>'
+            f'{body}{next_line(data, conclusion)}</div>')
 
 
 def lead(data, conclusion):
-    """The explanation, only when it differs from the answer shown in the summary."""
-    if "answer" not in conclusion or conclusion["text"] == conclusion["answer"]:
+    """The explanation, only when it differs from the answer shown in the summary. Per-question answers never
+    equal the explanation, so it always shows with them."""
+    if "answers" not in conclusion and ("answer" not in conclusion or conclusion["text"] == conclusion["answer"]):
         return ""
     return f'<p class="conclusion-lead">{prose(data, conclusion["text"])}</p>'
 

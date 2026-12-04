@@ -235,15 +235,17 @@ class CssFloorTests(unittest.TestCase):
         self.assertIn("display: inline-block", labels)
         self.assertIn("display: block", self.rule(".tile-arm"))
 
-    def test_phone_puts_the_answer_after_the_question(self):
-        """Below 700 px the answer and its Next line move up; an unfinished-run line stays first, then About."""
+    def test_the_answer_follows_the_questions_in_the_page_itself(self):
+        """The reading order is the markup order, on a phone too: an unfinished-run line, About, the questions, the
+        answer, the terms, the tiles and the outcome strip. No rule reorders the card."""
         phone = CSS[CSS.index("@media (max-width: 700px)"):]
-        self.assertIn(".verdict > .run-line:first-child {\n    order: -4;", phone)
-        self.assertIn(".verdict > .verdict-about {\n    order: -3;", phone)
-        self.assertIn(".verdict > .verdict-question {\n    order: -2;", phone)
-        self.assertIn(".verdict > .answer {\n    order: -1;", phone)
+        self.assertIsNone(re.search(r"(?<![-\w])order:", phone))
+        output = render(demo(), "digest")
+        summary = output[output.index('<section id="summary"'):]
+        parts = ["verdict-about", "verdict-question", 'class="answer ', "verdict-terms", "verdict-tiles",
+                 "outcome-strip"]
+        self.assertEqual(sorted(parts, key=summary.index), parts)
         self.assertIn(".demo-more {\n    display: none;", phone)
-        self.assertNotIn(".answer {\n  order", CSS[:CSS.index("@media (max-width: 700px)")])
         output = render(demo(), "digest")
         self.assertIn('<span class="demo-more">All test cases, revisions, scores and usage below are fictional.', output)
 
@@ -388,11 +390,13 @@ class InfoTipTests(unittest.TestCase):
         self.assertIn("inset: -3px;", rule(CSS, ".info::after"))
 
     def test_summary_card_groups_its_parts_with_a_three_step_rhythm(self):
-        """16 px inside a group, 32 px where the questions end and the numbers begin, 24 px around the verdict. The
-        gap and the margins add up, so a margin never repeats the gap."""
+        """16 px inside a group, 24 px between the questions and their answers and before the outcome strip, 32 px
+        after the answers. The gap and the margins add up, so a margin never repeats the gap. The strip's cells
+        and its count line are 16 px apart."""
         self.assertIn("gap: var(--space-4);", rule(CSS, ".verdict"))
-        self.assertIn("margin-top: var(--space-4);", rule(CSS, ".verdict > * + .verdict-tiles"))
         self.assertIn("margin-top: var(--space-2);", rule(CSS, ".verdict > .answer,\n.verdict > .outcome-strip"))
+        self.assertIn("margin-top: var(--space-4);", rule(CSS, ".verdict > .answer + *"))
+        self.assertIn("gap: var(--space-4);", rule(CSS, ".outcome-strip"))
         self.assertIn("--space-2: 8px;", CSS)
 
     def test_phone_opens_the_tip_in_flow_and_print_hides_it(self):

@@ -60,6 +60,60 @@ class ConclusionTests(unittest.TestCase):
         self.assertNotIn('class="answer-status"', output)
         self.assertNotIn("Baseline only", output)
 
+    def asked_and_answered(self, questions, answers):
+        data = self.one_arm()
+        data["questions"] = questions
+        data["conclusion"].pop("answer", None)
+        data["conclusion"]["answers"] = answers
+        validate(data)
+        return data
+
+    def test_each_question_gets_its_own_numbered_answer(self):
+        """Several questions are numbered, and so are the answers, in the same order; the label says Answers."""
+        data = self.asked_and_answered(["Fictional first question?", "Fictional second question?"],
+                                       ["Fictional first answer.", "Fictional second answer."])
+        summary = section(render(data, "digest"), "summary")
+        self.assertIn('<ol class="question-list"><li class="question-text">Fictional first question?</li>', summary)
+        box = summary[summary.index('<div class="answer '):]
+        box = box[:box.index("</ol>")]
+        self.assertIn('<span class="label">Answers</span>', box)
+        self.assertIn('<ol class="answer-list"><li class="answer-text">Fictional first answer.</li>'
+                      '<li class="answer-text">Fictional second answer.</li>', box + "</ol>")
+        # The questions come first, then their answers, then the terms and the tiles.
+        order = [summary.index(m) for m in ('class="question-list"', 'class="answer-list"', "verdict-terms",
+                                            "verdict-tiles")]
+        self.assertEqual(order, sorted(order))
+        # The explanation still leads What we learned: it is not any one answer.
+        self.assertIn(f'<p class="conclusion-lead">{data["conclusion"]["text"]}</p>',
+                      section(render(data, "digest"), "conclusion"))
+
+    def test_one_question_and_one_answer_read_like_a_single_answer(self):
+        data = self.asked_and_answered(["Fictional only question?"], ["Fictional only answer."])
+        summary = section(render(data, "digest"), "summary")
+        self.assertIn('<p class="label">Question</p><ul class="question-list">', summary)
+        self.assertIn('<span class="label">Answer</span></p><p class="answer-text">Fictional only answer.</p>',
+                      summary)
+        self.assertNotIn("answer-list", summary)
+
+    def test_answers_need_one_per_question_and_replace_answer(self):
+        data = self.asked_and_answered(["Fictional first question?", "Fictional second question?"],
+                                       ["Fictional first answer.", "Fictional second answer."])
+        cases = {
+            "too few": (lambda d: d["conclusion"].update(answers=["Only one."]), r"^conclusion.answers: give one"),
+            "too many": (lambda d: d["conclusion"].update(answers=["a", "b", "c"]), r"^conclusion.answers: give one"),
+            "no questions": (lambda d: d.pop("questions"), r"^conclusion.answers: give one"),
+            "both forms": (lambda d: d["conclusion"].update(answer="Fictional answer."), r"not both"),
+            "empty": (lambda d: d["conclusion"].update(answers=[]), r"^conclusion.answers: expected 1 to 4"),
+            "too long": (lambda d: d["conclusion"].update(answers=["x" * 301, "y"]), r"answers\[0\]"),
+            "not text": (lambda d: d["conclusion"].update(answers=["ok", 7]), r"answers\[1\]"),
+        }
+        for name, (change, message) in cases.items():
+            with self.subTest(case=name):
+                broken = copy.deepcopy(data)
+                change(broken)
+                with self.assertRaisesRegex(ValueError, message):
+                    validate(broken)
+
     def test_answer_box_has_no_author_note(self):
         """The answer box holds the answer and the next step only; the page adds no note about who wrote it."""
         for data in (self.data, self.one_arm()):
@@ -168,13 +222,13 @@ class ConclusionTests(unittest.TestCase):
         self.data.pop("conclusion")
         self.assertEqual(term_names(render(self.data, "digest"))[:2], ["Test case", "Trial"])
 
-    def test_terms_row_sits_in_the_summary_between_tiles_and_answer(self):
+    def test_terms_row_sits_in_the_summary_between_answer_and_tiles(self):
         output = render(self.data, "digest")
         summary = section(output, "summary")
         self.assertIn('<div class="verdict-terms"><p class="label">How to read this</p><dl class="terms">'
                       '<div><dt>Test case</dt><dd>', summary)
-        self.assertLess(summary.index("verdict-tiles"), summary.index("verdict-terms"))
-        self.assertLess(summary.index("verdict-terms"), summary.index('class="answer '))
+        self.assertLess(summary.index('class="answer '), summary.index("verdict-terms"))
+        self.assertLess(summary.index("verdict-terms"), summary.index("verdict-tiles"))
         self.assertNotIn("Terms used in this report", output)
         self.assertNotIn('class="terms"', section(output, "conclusion"))
 

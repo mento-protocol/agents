@@ -422,17 +422,19 @@ def question_block(data):
                 f'<p class="question-text">{prose(data, data["decision"])}</p></div>')
     label = "Question" if len(questions) == 1 else "Questions"
     items = "".join(f'<li class="question-text">{prose(data, q)}</li>' for q in questions)
+    # Several questions are numbered, so the answers can say which question each one answers.
+    tag = "ul" if len(questions) == 1 else "ol"
     return (f'<div class="verdict-question"><p class="label">{label}</p>'
-            f'<ul class="question-list">{items}</ul></div>')
+            f'<{tag} class="question-list">{items}</{tag}></div>')
 
 
 def summary_section(data, outcome_strip=""):
-    """The verdict strip: run alert (only for a run that is not complete), about, question, headline tiles,
-    the "How to read this" terms, answer and next step, outcome strip."""
+    """The verdict strip: run alert (only for a run that is not complete), about, questions, the answers and next
+    step, the "How to read this" terms, headline tiles, outcome strip."""
     line = "" if data["run"]["status"] == "complete" else run_line(data)
     return ('<section id="summary" aria-labelledby="summary-title">'
             '<h2 id="summary-title" class="visually-hidden">Summary</h2><div class="verdict">'
-            + line + about_block(data) + question_block(data) + tiles(data) + terms(data) + answer_box(data)
+            + line + about_block(data) + question_block(data) + answer_box(data) + terms(data) + tiles(data)
             + outcome_strip
             + '</div></section>')
 

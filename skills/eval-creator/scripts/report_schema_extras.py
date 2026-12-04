@@ -9,6 +9,7 @@ SUBJECT_LIMIT = 300
 METRIC_SUMMARY_LIMIT = 160
 QUESTION_COUNT = 4
 QUESTION_LIMIT = 200
+ANSWER_LIMIT = 300
 
 
 def is_outcome_candidate(metric):
@@ -118,8 +119,14 @@ def validate_text_list(items, name, count, limit):
 
 
 def validate_conclusion_detail(data, case_ids):
-    """Check learnings, failures, findings, limits and next_steps. Call after the conclusion's own fields pass."""
+    """Check answers, learnings, failures, findings, limits and next_steps. Call after the conclusion's own fields
+    pass."""
     conclusion = data["conclusion"]
+    if "answers" in conclusion:
+        validate_text_list(conclusion["answers"], "answers", QUESTION_COUNT, ANSWER_LIMIT)
+        require("answer" not in conclusion, "conclusion.answers: use answers or answer, not both")
+        require(len(conclusion["answers"]) == len(data.get("questions") or ()),
+                "conclusion.answers: give one answer per question in questions")
     if "learnings" in conclusion:
         validate_text_list(conclusion["learnings"], "learnings", 6, 300)
     if "failures" in conclusion:

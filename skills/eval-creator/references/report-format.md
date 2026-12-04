@@ -27,9 +27,9 @@ tooltip under the pointer until the pointer leaves it; the page reads in full
 without it. The Content Security Policy allows that script
 by its SHA-256 hash and nothing else. Open the page in a browser. Test case outputs,
 grading reasons and search remain in the framework export. The page opens with
-a summary: what the eval is about, the question, headline numbers, the "How to
-read this" row, the author's answer, the next step and the outcome strip; a run that is not complete
-also shows one line of run progress. The sections below it follow the order in
+a summary: what the eval is about, the questions, the answers, the next step, the
+"How to read this" row, headline numbers and the outcome strip; a run that is not
+complete also shows one line of run progress. The sections below it follow the order in
 "Page layout".
 In visible text and in hover titles, the page shows a macOS or Linux home
 folder (the user's folder under `Users` or `home` at the root, with or without
@@ -71,12 +71,15 @@ One template renders every run. The page has these parts, in order:
    not write it. A one-version page has no subtitle, because the title and the
    About block already say what ran.
 2. Summary: the run line (only for a run that is not complete), "About this
-   eval" (`subject`, then `purpose`), the question, the tiles, the "How to
-   read this" row, the answer with its `Next` line, and the outcome strip. The
-   question shows large, with its label above it. With `questions`, each
-   question shows on a line of its own at the same size, without bullets,
-   across the full width of the card, and the label reads "Questions" for two
-   or more; `decision` is then not shown. The tiles are up to 4
+   eval" (`subject`, then `purpose`), the questions, the answers with their
+   `Next` line, the "How to read this" row, the tiles, and the outcome strip.
+   The same order holds on a phone. The question shows large, with its label
+   above it. With `questions`, each question shows on a line of its own at the
+   same size across the full width of the card, and the label reads
+   "Questions" for two or more, which are numbered; `decision` is then not
+   shown. With `conclusion.answers`, the answers show in one box under the
+   questions, numbered the same way, one answer per question; a single question
+   has no number. The box then reads "Answers". The tiles are up to 4
    headline numbers, then the cost tile (described below) and the repair tile
    when they apply. The summary holds at most 5 tiles; when both extra tiles
    apply, the last headline number drops. The "How to read this" row defines
@@ -103,8 +106,8 @@ One template renders every run. The page has these parts, in order:
    the pointer opened, until the pointer leaves the icon. The label's
    last word and the icon never wrap apart. A complete run shows no run line; any other run
    puts it first, with its status in words, and keeps stage, budget and plan
-   behind it. Below 700 px the answer and its `Next` line come right after the
-   question, before the tiles, so they fit the first screen.
+   behind it. The cells of the outcome strip and the count line under them sit
+   16 px apart.
 3. What we learned: `text` as a one-paragraph intro (when it differs from the
    answer), the numbered `learnings`, then the labelled rows (Failures,
    findings, Limits, Next steps).
@@ -299,6 +302,7 @@ All of these are optional. A report without them stays valid.
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `subject`                            | 1 to 300 characters: what is under test, in plain words, such as the app or skill and the kind of work it does. Shown first under "About this eval", before `purpose`.                                               |
 | `questions`                          | 1 to 4 questions (200 characters each), one question of the decision per item. Shown under "Question" (or "Questions") instead of `decision`, one per line; `decision` stays required for older readers.             |
+| `conclusion.answers`                 | 1 to 4 answers (300 characters each), one per question in `questions`, in the same order. Shown numbered in one box under the questions. Replaces `answer`; `questions` must have the same count.                    |
 | `variants[].usage.list_price_usd`    | Nonnegative number or null: what all trials would cost at API list prices, in US dollars. Adds the total "Cost at API list prices". Unknown stays unknown.                                                           |
 | `variants[].overhead.list_price_usd` | Nonnegative number or null: what setup and grading would cost at API list prices. Adds "Setup and grading cost at API list prices".                                                                                  |
 | `headline_metric_ids`                | 1 to 4 unique IDs from `metrics`: the numbers to show first.                                                                                                                                                         |
@@ -419,14 +423,18 @@ results section, with raw agreement beside the floor. It computes none of these
 numbers and sets no pass bar. Report the class counts and the confusion matrix
 as well; the block holds only this agreement summary.
 
-Optional `conclusion` contains `status`, `text`, optional `answer`, and the
-optional structured keys in the table above. Status is
+Optional `conclusion` contains `status`, `text`, optional `answer` or `answers`,
+and the optional structured keys in the table above. Status is
 `baseline-only`, `improvement`, `regression`, `inconclusive`, or `incomplete`.
 `answer` gives a direct answer to `decision`, or to `questions` when supplied,
-in one or two sentences. The viewer
-shows it in the summary at the top, below the question, with the first next step.
+in one or two sentences. `answers` replaces `answer` when `questions` has
+several items: 1 to 4 answers of at most 300 characters, exactly one per
+question and in the same order. A report with `answers` must also have
+`questions` with the same count, and cannot have `answer`. The viewer
+shows the answers in the summary, below the questions, with the first next step.
 A different `text` leads the "What we learned" section, which follows the
-summary, as a one-paragraph intro. Without `answer`, the summary shows `text`.
+summary, as a one-paragraph intro; with `answers`, it always leads. Without
+`answer` or `answers`, the summary shows `text`.
 The viewer never derives either. The numbered `learnings` follow the intro: write
 one learning per item, not a paragraph. Then "What we learned" shows labelled
 rows in a fixed order: Failures (case defects first), each finding in the
@@ -434,7 +442,7 @@ author's order, Limits, and Next steps (only with two or more steps; the
 summary links to it). A prose-only conclusion (a long `text` and no structured
 keys) still renders as one paragraph. The section is left out when
 it would repeat the answer box. The summary's "How to read this" row, between
-the tiles and the answer, defines test case and trial, and each of these that
+the answers and the tiles, defines test case and trial, and each of these that
 the page shows: required check, reported check, each failure kind, Regressed
 and Fixed. Each definition is one or two complete sentences of at most 17
 words, so the row fits the first screen. A reported check is an extra check:
@@ -451,7 +459,8 @@ eval". Write every text field for that reader:
   and why that matters, and one sentence says what a later comparison
   compares. Do not write sentences about what the run does not do, such as
   "Nothing is compared in this run."
-- Put each question of the decision into `questions`, one question per item.
+- Put each question of the decision into `questions`, one question per item,
+  and answer each one in `conclusion.answers`, in the same order.
 - Write complete sentences with a subject and a verb. Repeat the noun instead
   of "it". Say who does what, such as "the grader scores each trial".
 - Explain each domain word in plain words the first time it appears, such as
@@ -490,7 +499,12 @@ Write the answer so that it agrees with the tiles beside it. The reader
 compares the two. Follow these rules:
 
 - Write `answer` as the verdict in plain words. Do not repeat a number that a
-  tile already shows, and do not contradict the tiles.
+  tile already shows, and do not contradict the tiles. An answer to a question
+  that asks for a number, such as "How many tokens does a trial use?", states
+  that number.
+- Write one answer per question in `answers`, in the order of `questions`.
+  Start each answer with the reply to its question: "Yes", "No", "Mostly yes",
+  or the figure asked for.
 - In `text`, `learnings` and findings, give each sentence at most one measure.
   When two counts have the same value, name what each one counts.
 - When you cite a number that a tile, a stat or the title shows, use the

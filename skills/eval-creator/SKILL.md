@@ -254,7 +254,7 @@ Lead the results title with the one or two main findings. The renderer
 writes a comparison's subtitle from the run's shape; a one-version page has
 none. Keep the original question visible and put a visually highlighted answer
 directly below it. Put each question of the decision into `questions`, one per
-item. Use the terms test case, trial, trials per test case, eval run and
+item, and answer each one in `conclusion.answers`, in the same order. Use the terms test case, trial, trials per test case, eval run and
 version; never call a test case a task, sample or candidate. Supply `subject`
 (what is under test) and `purpose` (why this run exists and which decision it
 feeds) so a reader who knows nothing sees both in the first screen.

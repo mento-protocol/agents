@@ -940,25 +940,24 @@ pre {
   color: var(--muted);
 }
 
-/* Verdict strip: about, question, headline tiles, terms, answer, outcome strip. */
+/* Verdict strip, in reading order: about, questions, answers, terms, headline tiles, outcome strip. */
 .verdict {
   background: var(--white);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 20px var(--space-6) var(--space-5);
   display: grid;
-  /* The rhythm is 16 px inside a group and more between groups. The groups are the context (About, Question), the
-     numbers (tiles, terms) and the verdict (answer, outcome strip). One 32 px break follows the questions, where
-     the page turns from words to numbers; the answer and the strip each get 24 px. Together with the 16 px base
-     this keeps H1, About, Question, tiles, terms and the whole answer in one 900 px screen. */
+  /* The rhythm is 16 px inside a group and more between groups. The groups are the context (About, questions), the
+     verdict (answers, which sit 24 px under the questions they answer) and the numbers (terms, tiles, then the
+     outcome strip at 24 px). One 32 px break follows the answers, where the page turns from words to numbers. */
   gap: var(--space-4);
-}
-.verdict > * + .verdict-tiles {
-  margin-top: var(--space-4);
 }
 .verdict > .answer,
 .verdict > .outcome-strip {
   margin-top: var(--space-2);
+}
+.verdict > .answer + * {
+  margin-top: var(--space-4);
 }
 .verdict .label {
   margin-bottom: var(--space-1);
@@ -984,13 +983,24 @@ pre {
   letter-spacing: -0.015em;
   text-wrap: pretty;
 }
-/* Several questions: one per line, no bullets, a small gap between them. */
+/* Several questions: one per line, a small gap between them. One question has no bullet; several are numbered, so
+   each answer can say which question it answers. */
 .question-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   gap: var(--space-2);
+}
+ol.question-list {
+  list-style: decimal;
+  padding-left: 2.25rem;
+}
+.question-list li::marker {
+  content: counter(list-item) ".\00a0\00a0";
+  color: var(--muted);
+  font-size: var(--fs-5);
+  font-variant-numeric: tabular-nums;
 }
 .verdict-key {
   float: left;
@@ -1141,6 +1151,18 @@ pre {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--answer-ink);
+}
+/* One answer per question, numbered like the questions. */
+.answer-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: 1.75rem;
+}
+.answer-list li::marker {
+  color: var(--answer-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .answer-text {
   max-width: var(--measure);
@@ -1395,9 +1417,10 @@ pre {
 .outcome-case-defect .glyph {
   stroke-width: 1.5;
 }
+/* The cells and the count line under them are two groups: 16 px between them, where 8 px read as one block. */
 .outcome-strip {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-4);
 }
 .outcome-cells {
   position: relative;
@@ -1956,20 +1979,6 @@ section > .run-facts {
   /* Verdict strip: two tiles per row; an odd last tile spans the row. */
   .verdict {
     padding: var(--space-4);
-  }
-  /* The takeaway and the next step come right after the question, inside the first screen. A run line that
-     reports an unfinished run stays on top, then what the eval is about. */
-  .verdict > .run-line:first-child {
-    order: -4;
-  }
-  .verdict > .verdict-about {
-    order: -3;
-  }
-  .verdict > .verdict-question {
-    order: -2;
-  }
-  .verdict > .answer {
-    order: -1;
   }
   /* A wrapped question takes two lines; the wider gap keeps it apart from the next one. */
   .question-list {
