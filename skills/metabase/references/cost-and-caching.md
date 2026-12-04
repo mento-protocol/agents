@@ -175,9 +175,12 @@ docs, not here.
   request about one dashboard does not authorize it: get the instance owner's
   approval first.
 - Setting the policy needs a superuser. The drafts-only key that SKILL.md
-  recommends cannot do it. Prefer a human admin in the UI (Admin > Performance)
-  to an admin key in the agent session. The route comes from the docs and was
-  not seen. [U-medium]
+  recommends cannot do it. Prefer a human admin in the UI to an admin key in
+  the agent session. The page is Admin > Performance > Database caching
+  (`/admin/performance/databases`). Its fields are "Cache invalidation policy"
+  (Adaptive), "Minimum query duration" in seconds (the API's `min_duration_ms`
+  is in milliseconds) and "Multiplier" in times. [U-high: read in the UI on
+  v0.65.6, 2026-12-03]
 - If an agent drives the admin UI in the user's own browser, re-read the window
   title and the address bar's origin and path right before each action. The
   active tab can change between two snapshots. A changed title or URL means
