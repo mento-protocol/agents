@@ -650,8 +650,9 @@ class ReportResultsTests(unittest.TestCase):
         The totals note fills the row beside the table; two versions pair up."""
         css = (ROOT / "assets/report.css").read_text()
         stat_grid = block(css, ".stat-grid {", "}")
+        # Prettier may break the track list over lines; the tracks are what matter.
         self.assertIn("grid-template-columns: minmax(0, var(--name)) minmax(10rem, max-content) minmax(0, 1fr);",
-                      stat_grid)
+                      " ".join(stat_grid.split()))
         self.assertIn("--name: 13rem;", stat_grid)
         self.assertIn("@media (min-width: 1100px) {\n  .stat-grid {\n    --name: 17rem;", css)
         self.assertNotIn("auto-fit", stat_grid)
