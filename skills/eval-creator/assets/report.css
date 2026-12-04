@@ -669,34 +669,106 @@ pre {
 .group-heading .hint {
   margin: 0 0 var(--space-3);
 }
-.stat-grid {
-  display: grid;
-  /* auto-fit: the stats share the row, so no empty track sits at the end. */
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-  margin: 0;
+/* A one-version page's Results: one card built like the summary card.
+   - Every group is a row with the same two columns from 960 px: the card's uppercase label on the left, the
+     content on the right, and a hairline between rows. Below 960 px the label sits above its content.
+   - A group's stats are a list, one line per stat: the name, the value, then the small words. The three parts
+     keep the same columns in every group, so the values line up down the card, and a name that wraps does not
+     push its value down.
+   - The text uses the summary card's three sizes and two weights: the value is lead and semibold (18 on 28), a
+     name is small and semibold (14 on 20), and the captions and the small words are small and regular. */
+.results-card {
+  --pad: 2.5rem;
+  --small-lh: 1.25rem;
+  --body-lh: 1.5rem;
+  --lead-lh: 1.75rem;
   background: var(--white);
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
+  border-radius: var(--radius);
+  padding: var(--space-2) var(--pad);
 }
-.stat-caption {
+.results-card > .results-group {
+  margin-top: 0;
+  padding-block: var(--space-5);
+}
+.results-card > .results-group + .results-group {
+  border-top: 1px solid var(--line);
+}
+/* The group heading is the card's label. It keeps the line of the summary card's labels. */
+.results-card .label {
   margin: 0 0 var(--space-2);
+  font-size: var(--fs-1);
+  line-height: 1.55;
+  text-wrap: balance;
+}
+@media (min-width: 960px) {
+  .results-card > .results-group {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    column-gap: 2.5rem;
+    align-items: baseline;
+  }
+  /* A label of two lines spans the rows beside it, so it does not push the second row down. */
+  .results-card .label {
+    grid-row: 1 / span 8;
+    margin-bottom: 0;
+  }
+  .results-card > .results-group > :not(.label) {
+    grid-column: 2;
+  }
+  /* A table needs the card's full width, so its row keeps the label above it. */
+  .results-card > .results-group:has(> .table-wrap) {
+    display: block;
+  }
+  .results-card > .results-group:has(> .table-wrap) > .label {
+    margin-bottom: var(--space-3);
+  }
+}
+/* A table in the card has no frame of its own: the card is its frame. A column heading breaks between words
+   there, not inside one, because the card is narrower than the page. */
+.results-card .table-wrap {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.results-card thead th {
+  overflow-wrap: break-word;
+}
+.results-card > .results-group:has(> .table-wrap) > .label {
+  margin-bottom: var(--space-3);
+}
+/* The stat list: the name, the value and the small words of each stat share three columns. From 1100 px the
+   name column holds the longest name on one line and the small words still have room for a note; below that
+   the name column is narrower, so the small words keep their room. */
+.stat-grid {
+  --name: 13rem;
+  display: grid;
+  grid-template-columns: minmax(0, var(--name)) minmax(10rem, max-content) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+}
+@media (min-width: 1100px) {
+  .stat-grid {
+    --name: 17rem;
+  }
+}
+.stat-caption,
+.band-caption {
+  max-width: var(--measure);
+  margin: 0 0 var(--space-3);
   font-size: var(--fs-2);
+  line-height: var(--small-lh);
   color: var(--muted);
 }
 .stat {
   display: grid;
-  /* Three rows: label, value and meta, so the values of one row line up. */
-  grid-row: span 3;
-  grid-template-rows: subgrid;
-  row-gap: 0;
-  padding: 14px var(--space-4) var(--space-4);
-  box-shadow: -1px -1px 0 var(--line);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
   min-width: 0;
 }
-/* The grid clips its hairlines to its rounded edge. A stat's tip takes its place from the page, not from the
-   icon, so the clip never cuts it; it opens under the label, as wide as the label, so it never runs past the
-   screen edge. The container sits on the label: on the stat it would break the subgrid that aligns the values. */
+/* A stat's tip opens under its name, as wide as the name's column, so it never runs past the screen edge. The
+   container sits on the name: on the stat it would break the subgrid that aligns the values. */
 .stat dt {
   container-type: inline-size;
 }
@@ -712,40 +784,36 @@ pre {
 }
 .stat dt {
   font-size: var(--fs-2);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--muted);
-  line-height: 1.35;
+  line-height: var(--small-lh);
   overflow-wrap: anywhere;
 }
 .stat dd {
   margin: 0;
 }
 .stat-value {
-  align-self: end;
-  padding-top: 6px;
-  font-size: var(--fs-6);
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  font-size: var(--fs-4);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: var(--lead-lh);
 }
 /* The colour scale: a short bar under a rate. Its fill shows the raw value (0% is empty, 100% is full), and its
    colour names the band of closeness to the best possible, from green (close) to red (far). Hidden words and the
    caption say the same, so colour is never the only signal. The track's outline takes the band colour, so an empty
    bar still shows its band. Each band colour has at least 3:1 contrast with the white card, and the five differ
    in lightness, not only in hue. */
-.band-caption {
-  margin: 0 0 var(--space-2);
-  font-size: var(--fs-2);
-  color: var(--muted);
-}
-/* A stats group with a bar reserves the bar's row under every value, so values with and without a bar share a
-   baseline and the lines under them stay level. */
+/* In a group with a bar, every value keeps a column of its own and the bars start on one line beside it, so
+   the bars of the group line up. */
 .stat-grid:has(.band) .stat-value {
-  position: relative;
-  padding-bottom: var(--band-room);
+  display: grid;
+  grid-template-columns: 4.5rem 4.5rem;
+  column-gap: var(--space-3);
+  align-items: center;
 }
-.stat-grid:has(.band) {
-  --band-room: 14px;
+.stat-value .band {
+  position: static;
+  width: 4.5rem;
 }
 /* A tile's bar sits in its sub-line, not in the value row, so the value and the sub-line of every tile keep the
    same gap. Where the four tiles are wide enough it shares the line with the words; below that it sits above them,
@@ -799,12 +867,11 @@ pre {
   --band-colour: var(--bad);
 }
 .stat-value .unknown {
-  font-size: var(--fs-4);
   font-weight: 400;
 }
 .stat-meta {
-  padding-top: var(--space-1);
   font-size: var(--fs-2);
+  line-height: var(--small-lh);
   color: var(--muted);
 }
 .stat-meta .numeric,
@@ -924,19 +991,21 @@ pre {
 .totals-table .scope-row th {
   background: #edf1ed;
 }
-/* One-arm run totals: a stat row per scope; a scope with no values is one quiet line. */
+/* One-arm run totals: a stat list per scope; a scope with no values is one quiet line. A scope's caption names
+   the list under it, so it is semibold and ink, where a caption that explains is regular and muted. */
+.stat-caption:has(+ .totals-grid) {
+  color: var(--ink);
+  font-weight: 600;
+}
 .totals-grid + .stat-caption,
 .totals-grid + .totals-missing,
 .totals-missing + .stat-caption {
   margin-top: var(--space-4);
 }
-/* The elapsed time alone in its row: one stat's width, not the whole row. */
-.totals-elapsed {
-  max-width: 16rem;
-}
 .totals-missing {
   margin: 0;
   font-size: var(--fs-2);
+  line-height: var(--small-lh);
   color: var(--muted);
 }
 
@@ -2203,12 +2272,33 @@ section > .run-facts {
     padding-left: 0;
   }
 
-  /* Results: two stats per row; an odd last stat spans the row. */
-  .stat-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Results: the card's rows keep their order, with less padding. A stat is one line with its name on the left
+     and its value on the right; a bar sits under its value, and the small words take a line of their own. */
+  .results-card {
+    --pad: var(--space-4);
+    padding-block: 0;
   }
-  .stat:last-child:nth-child(odd) {
+  .results-card > .results-group {
+    padding-block: var(--space-4);
+  }
+  .stat-grid {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    column-gap: var(--space-4);
+    row-gap: var(--space-3);
+  }
+  .stat-value,
+  .stat-grid:has(.band) .stat-value {
+    display: grid;
+    grid-template-columns: max-content;
+    justify-content: end;
+    justify-items: end;
+    text-align: right;
+  }
+  .stat-meta {
     grid-column: 1 / -1;
+  }
+  .stat-meta:empty {
+    display: none;
   }
   .totals-body > .table-wrap {
     flex-basis: 100%;

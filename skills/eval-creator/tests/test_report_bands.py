@@ -99,11 +99,16 @@ class BandTests(unittest.TestCase):
         for colour, lum in zip(colours, lums):
             self.assertGreaterEqual(1.05 / (lum + 0.05), 3.0, colour)
 
-    def test_a_stats_group_with_a_bar_reserves_its_row_under_every_value(self):
+    def test_the_bars_of_a_stats_group_start_on_one_line(self):
+        """In a group with a bar every value keeps a column of its own and its bar sits beside it, so the bars
+        line up down the list and a value with no bar keeps the same place."""
         rule_text = rule(CSS, ".stat-grid:has(.band) .stat-value")
-        self.assertIn("padding-bottom: var(--band-room)", rule_text)
-        self.assertIn("position: absolute", rule(CSS, ".band"))
-        self.assertIn("bottom: 0", rule(CSS, ".band"))
+        self.assertIn("grid-template-columns: 4.5rem 4.5rem;", rule_text)
+        self.assertIn("align-items: center;", rule_text)
+        bar = rule(CSS, ".stat-value .band")
+        self.assertIn("position: static;", bar)
+        self.assertIn("width: 4.5rem;", bar)
+        self.assertNotIn("--band-room", CSS)
 
     def test_a_tile_bar_adds_no_row_so_the_other_tiles_keep_their_spacing(self):
         self.assertNotIn(".verdict-tiles:has(.band)", CSS)
@@ -167,7 +172,8 @@ class BandPageTests(unittest.TestCase):
         data["headline_metric_ids"] = ["missed"]
         scores = section(render(data, "digest"), "scores")
         quality = group(scores, "quality")
-        self.assertIn(f'<h3>Quality of the solutions</h3><p class="band-caption">{BAND_CAPTION}</p>', quality)
+        self.assertIn(f'<h3 class="label">Quality of the solutions</h3><p class="band-caption">{BAND_CAPTION}</p>',
+                      quality)
         units = {m["id"]: m["unit"] for m in data["metrics"]}
         stats = re.findall(r'<div class="stat" data-metric="([^"]+)">(.*?)</div>', quality)
         self.assertTrue(stats)
