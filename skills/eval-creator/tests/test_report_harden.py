@@ -357,15 +357,38 @@ class PhoneLayoutTests(unittest.TestCase):
         self.assertIn("overflow-wrap: break-word", pre)
         self.assertNotIn("anywhere", pre)
 
-    def test_a_hairline_marks_off_each_tile_at_every_width(self):
-        """The rule sits above the tile, so it never dangles at the start of a wrapped row; the phone block adds
-        no second divider style."""
-        tile = self.rule(self.css, ".tile")
-        self.assertIn("padding: var(--space-3) 0 0", tile)
-        self.assertIn("border-top: 1px solid", tile)
-        self.assertNotIn("border-left", tile)
+    def test_space_marks_off_each_tile_at_every_width(self):
+        """A tile has no rule of its own: the hairline above the Key numbers row and the space between tiles mark
+        it off, so no rule dangles at the start of a wrapped row. The grid has no row gap, because a tile spans
+        five of its rows; each tile carries the 24 px above it and the grid's negative margin takes it back from
+        the first row. The phone block adds no divider style."""
+        self.assertNotIn("border", self.rule(self.css, ".tile"))
+        grid = self.rule(self.css, ".verdict-tiles")
+        self.assertIn("gap: 0 var(--space-6);", grid)
+        self.assertIn("margin: calc(-1 * var(--space-5)) 0 0;", grid)
+        tile = self.rule(self.css, ".tile:not(.tile-compare)")
+        self.assertIn("padding-top: var(--space-5);", tile)
+        self.assertNotIn("border", tile)
         phone = self.block("@media (max-width: 700px)", "@media (pointer: coarse)")
-        self.assertNotIn("border-left", phone[phone.index(".verdict-tiles"):phone.index(".answer {")])
+        self.assertNotIn("border-left", phone[phone.index(".verdict-tiles"):phone.index(".answer-text {")])
+
+    def test_a_tile_note_takes_a_row_of_its_own_under_the_sub_line(self):
+        """A one-version tile shares five rows with the tiles beside it: label, value, sub-line and up to two
+        notes. A tile with three rows put its note on its sub-line. On a comparison every tile keeps its own flow
+        and the grid has an ordinary row gap."""
+        tile = self.rule(self.css, ".tile:not(.tile-compare)")
+        self.assertIn("grid-row: span 5;", tile)
+        self.assertIn("grid-template-rows: subgrid;", tile)
+        compare = self.rule(self.css, ".verdict-tiles:has(> .tile-compare)")
+        self.assertIn("gap: var(--space-5) var(--space-6);", compare)
+        self.assertIn("margin-top: 0;", compare)
+        wide = self.block("@media (min-width: 1200px)", "/* A comparison has fewer, wider tiles.")
+        self.assertIn("grid-template-columns: repeat(4, auto);", self.rule(wide, ".verdict-tiles"))
+        self.assertIn("max-width: 17rem;", self.rule(wide, ".tile:not(.tile-compare)"))
+        own_flow = self.rule(self.css, ".verdict-tiles:has(> .tile-compare) > .tile")
+        self.assertIn("display: block;", own_flow)
+        self.assertIn("grid-row: auto;", own_flow)
+        self.assertIn("padding-top: 0;", own_flow)
 
 
 class HostileTextTests(unittest.TestCase):

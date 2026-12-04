@@ -942,63 +942,71 @@ pre {
 
 /* Verdict strip, in reading order: about, questions, answers, terms, key numbers, outcome strip.
    One system holds the card together:
-   - Every block opens with the same small uppercase label.
-   - Every block starts at the same left edge. The numbers of the questions and answers hang in the margin, and
-     the answer box's tint reaches 24 px past the text instead of inset it.
-   - Every row of columns uses the same tracks and the same 32 px gap: four tracks from 960 px, two below. About
-     takes half of them, each term and each tile takes one, so a term sits above the tile with the same left edge.
-   - Text has six styles: label, display (questions and tile values), lead (answers), body, small and small bold. */
+   - Every block is one row of the same two columns: its small uppercase label on the left, its content on the
+     right. So the card has one label edge and one content edge, and the eye reads the labels down the left.
+   - A hairline splits the rows. The answers are the one tinted row: a band from edge to edge of the card.
+   - The numbers of the questions and the answers hang in the gap between the two columns, at the size of their
+     text, so the text keeps the content edge and a number reads as a list number.
+   - Text has five styles: label, small (terms, tile labels), body, lead (answers) and display (questions and
+     tile values).
+   Below 960 px there is no room for the label column: the label sits above its content. */
 .verdict {
-  --bleed: var(--space-5);
-  --tracks: repeat(2, minmax(0, 1fr));
+  --pad: 2.5rem;
   background: var(--white);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 20px 2.5rem var(--space-5);
-  display: grid;
-  /* 24 px between blocks, and 32 px after the answers, where the page turns from words to numbers. */
-  gap: var(--space-5);
+  padding: var(--space-2) var(--pad);
 }
-.verdict > .answer + * {
-  margin-top: var(--space-2);
+.verdict > * {
+  padding-block: var(--space-5);
 }
-@media (min-width: 960px) {
-  .verdict {
-    --tracks: repeat(4, minmax(0, 1fr));
-  }
-  /* Five tiles share the row instead of leaving one alone on the next. */
-  .verdict-tiles:has(> .tile:nth-child(5)) {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
+.verdict > * + * {
+  border-top: 1px solid var(--line);
 }
 .verdict .label {
-  margin-bottom: var(--space-1);
+  margin-bottom: var(--space-2);
 }
-/* What is under test and why the run exists: two short paragraphs, on the first two of the four tracks and the
-   last two. */
+@media (min-width: 960px) {
+  .verdict > :not(.run-line),
+  .verdict-next {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    column-gap: 2.5rem;
+    align-items: baseline;
+  }
+  .verdict .label {
+    margin-bottom: 0;
+  }
+}
+/* A run that is not complete opens the card with its alert: a box of its own, not a row. */
+.verdict > .run-line {
+  margin-block: var(--space-4) var(--space-2);
+}
+.verdict > .run-line + * {
+  border-top: 0;
+}
+/* What is under test and why the run exists: two short paragraphs, one under the other, at reading width. */
 .about-text {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2) var(--space-6);
+  gap: var(--space-3);
 }
 .about-text p {
   margin: 0;
   max-width: var(--measure);
   text-wrap: pretty;
 }
-/* The question is the page's second voice: one step below the h1, as large as a tile value. It uses the card's
-   full width; a balanced wrap would end every line short of the edge. */
+/* The question is large and light: as large as a section heading and a tile value, well below the h1 and one
+   clear step above the answers. It has no bold, so the answers under it are the card's one strong voice. */
 .question-text {
   margin: 0;
-  font-size: var(--fs-6);
-  font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
+  font-size: var(--fs-5);
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
   text-wrap: pretty;
 }
 /* Several questions: one per line, a small gap between them. One question has no number; several are numbered, so
-   each answer can say which question it answers. The number hangs in the margin, so the text keeps the card's
-   left edge. */
+   each answer can say which question it answers. */
 .question-list {
   list-style: none;
   margin: 0;
@@ -1006,56 +1014,78 @@ pre {
   display: grid;
   gap: var(--space-2);
 }
-ol.question-list {
+/* A number is as large as its text, lighter and muted. It hangs to the left of the text: in the gap between the
+   label column and the content from 960 px, in the card's padding below that. A phone has no room there, so its
+   lists indent. */
+ol.question-list,
+.answer-list {
   list-style: decimal outside;
+  padding-left: 0;
 }
 .question-list li::marker,
 .answer-list li::marker {
-  content: counter(list-item) "\00a0\00a0";
+  content: counter(list-item) "\2002";
   color: var(--muted);
-  font-size: var(--fs-2);
-  font-weight: 600;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
-.verdict-key {
-  float: left;
-  width: 3rem;
-  margin-left: -3rem;
-  margin-right: 0;
-  line-height: 1.5rem;
-  color: var(--muted);
-  font-size: var(--fs-1);
-  font-weight: 750;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-/* The tiles sit on the card's tracks; a comparison has fewer, wider tiles. */
+/* The tiles: two equal columns, and one row of four from 1200 px, where the content column is wide enough. In
+   that row each tile is as wide as its own text, up to 17rem, and the gap between tiles is constant, so no label
+   wraps while another tile has room to spare; a tile whose text is longer than the row allows wraps inside its
+   column. Five tiles go three and two, so none is alone on a row.
+   The grid has no row gap, because a tile spans five of its rows and a gap would open inside the tile. Each tile
+   carries the 24 px above it instead, and the grid's negative margin takes it back from the first row. */
 .verdict-tiles {
   display: grid;
-  grid-template-columns: var(--tracks);
-  gap: var(--space-4) var(--space-6);
-  margin: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--space-6);
+  margin: calc(-1 * var(--space-5)) 0 0;
 }
-.verdict-tiles:has(> .tile-compare) {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-}
-/* A hairline above each tile marks it off from the next, at every width and however the row wraps. */
+/* A tile has no rule or box of its own: the row's hairline and the space between tiles mark it off. */
 .tile {
-  padding: var(--space-3) 0 0;
-  border-top: 1px solid var(--line);
   min-width: 0;
 }
-/* A one-version tile has three rows: label, value and sub-line, so the values of one row line up when a label
-   wraps to two lines. A note under the sub-line takes a row of its own that only this tile sizes. A comparison
-   tile lists every version, so its height varies and it keeps its own flow. */
+/* A one-version tile shares five rows with the tiles beside it: label, value, sub-line and up to two notes, so
+   the values of one row line up when a label wraps to two lines, and a note never lands on the sub-line. A row
+   that no tile uses has no height. */
 .tile:not(.tile-compare) {
   display: grid;
-  grid-row: span 3;
+  grid-row: span 5;
   grid-template-rows: subgrid;
-  row-gap: 0;
   align-content: start;
+  padding-top: var(--space-5);
 }
+@media (min-width: 1200px) {
+  .verdict-tiles {
+    grid-template-columns: repeat(4, auto);
+    justify-content: start;
+    column-gap: var(--space-7);
+  }
+  .verdict-tiles:has(> .tile:nth-child(5)) {
+    grid-template-columns: repeat(3, auto);
+  }
+  .tile:not(.tile-compare) {
+    max-width: 17rem;
+  }
+}
+/* A comparison has fewer, wider tiles. A comparison tile lists every version, so its height varies: every tile
+   of that grid keeps its own flow, and the grid has an ordinary row gap. */
+.verdict-tiles:has(> .tile-compare) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  justify-content: normal;
+  gap: var(--space-5) var(--space-6);
+  margin-top: 0;
+}
+.verdict-tiles:has(> .tile-compare) > .tile {
+  display: block;
+  grid-row: auto;
+  max-width: none;
+  padding-top: 0;
+}
+/* A label sits on its value: when the label beside it wraps to two lines, a one-line label moves down to its
+   value and does not leave a gap. */
 .tile dt {
+  align-self: end;
   font-size: var(--fs-2);
   color: var(--muted);
   font-weight: 600;
@@ -1065,10 +1095,10 @@ ol.question-list {
 }
 .tile-value {
   margin-top: var(--space-1);
-  font-size: var(--fs-6);
+  font-size: var(--fs-5);
   font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
   color: var(--ink);
   white-space: normal;
   overflow-wrap: anywhere;
@@ -1121,17 +1151,22 @@ ol.question-list {
   color: var(--bad);
 }
 
-/* Answer box: the author's verdict, tinted by its status word. */
+/* Answer band: the author's verdict, tinted by its status word. It is the card's one tinted row and runs from
+   edge to edge of the card, so its label and its text stay on the card's two edges. */
 .answer {
   --answer-bg: var(--neutral-bg);
   --answer-ink: var(--neutral);
   background: var(--answer-bg);
-  border: 1px solid color-mix(in srgb, var(--answer-ink) 30%, transparent);
-  border-radius: var(--radius-sm);
-  /* The tint reaches past the text, so the text keeps the card's left edge and the numbers hang in the padding. */
-  padding: var(--space-4) var(--bleed);
-  margin-inline: calc(-1 * var(--bleed));
+  margin-inline: calc(-1 * var(--pad));
+  padding-inline: var(--pad);
+  row-gap: var(--space-4);
   overflow-wrap: anywhere;
+}
+.verdict > .answer {
+  border-block: 1px solid color-mix(in srgb, var(--answer-ink) 30%, transparent);
+}
+.verdict > .answer + * {
+  border-top: 0;
 }
 .answer-baseline-only {
   --answer-bg: var(--info-bg);
@@ -1154,10 +1189,12 @@ ol.question-list {
   --answer-bg: var(--neutral-bg);
   --answer-ink: var(--neutral);
 }
+/* The label and, under it, the status word. Below 960 px they share the line above the answer. */
 .answer-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-2);
+  gap: 0 var(--space-2);
   margin: 0 0 var(--space-2);
 }
 .answer-head .label {
@@ -1175,8 +1212,6 @@ ol.question-list {
   display: grid;
   gap: var(--space-2);
   margin: 0;
-  padding: 0;
-  list-style: decimal outside;
 }
 .answer-list li::marker {
   color: var(--answer-ink);
@@ -1189,16 +1224,27 @@ ol.question-list {
   line-height: 1.5;
   font-weight: 600;
 }
-/* A wrapped Next line hangs under its text, not under the key: the key floats into a 3rem gutter. */
+/* The next step is a second row of the band: its label under the Answers label, its text under the answers. */
 .verdict-next {
-  /* Its text ends where the answer's text ends: the answer is one step larger, so its measure is 9/8 of this one. */
-  max-width: calc(var(--measure) * 9 / 8 + 3rem);
-  display: flow-root;
-  padding-left: 3rem;
+  margin: var(--space-4) 0 0;
   line-height: 1.5;
+}
+.next-text {
+  /* Its text ends where the answer's text ends: the answer is one step larger, so its measure is 9/8 of this one. */
+  max-width: calc(var(--measure) * 9 / 8);
   text-wrap: pretty;
-  margin: var(--space-3) 0 0;
-  font-size: var(--fs-3);
+}
+@media (min-width: 960px) {
+  .answer-head {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+  }
+  .verdict-next {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    margin: 0;
+  }
 }
 
 /* What we learned: the explanation, then labelled rows split by hairlines. */
@@ -1312,25 +1358,28 @@ ol.question-list {
 .next-list li + li {
   margin-top: var(--space-2);
 }
-/* How to read this: each term above its short definition, in columns that fill the row. */
+/* How to read this: a short glossary, one line per term, the term on the left and its meaning beside it. It is
+   reference text, so it is small and has no rules of its own. */
 .terms {
   display: grid;
-  grid-template-columns: var(--tracks);
-  gap: var(--space-3) var(--space-6);
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-5);
   margin: 0;
   font-size: var(--fs-2);
-  line-height: 1.4;
+  line-height: 1.45;
 }
-/* Each term is marked off like a tile, by a hairline above it, so the two rows read as one kind of block. */
 .terms > div {
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--line);
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
 }
 .terms dt {
   font-weight: 600;
 }
 .terms dd {
   margin: 0;
+  max-width: var(--measure);
   color: var(--muted);
 }
 
@@ -1439,16 +1488,26 @@ ol.question-list {
 .outcome-case-defect .glyph {
   stroke-width: 1.5;
 }
-/* The cells and the count line under them are two groups: 16 px between them, where 8 px read as one block. */
-.outcome-strip {
-  display: grid;
-  gap: 0;
-}
+/* The cells and the count line under them are two groups: 24 px between them, so the line never crowds the
+   cells. From 960 px the label sits in the label column, level with the middle of the first row of cells. */
 .outcome-strip > * + * {
-  margin-top: var(--space-4);
+  margin-top: var(--space-5);
 }
 .outcome-strip > .label + * {
   margin-top: 0;
+}
+/* On a comparison the note under the count line explains its words, so it stays close to it. */
+.outcome-strip > .outcome-legend + .outcome-source {
+  margin-top: var(--space-3);
+}
+@media (min-width: 960px) {
+  .outcome-strip > :not(.label) {
+    grid-column: 2;
+  }
+  .outcome-strip > .label:has(+ .outcome-cells) {
+    align-self: start;
+    line-height: 44px;
+  }
 }
 .outcome-cells {
   position: relative;
@@ -1602,8 +1661,8 @@ ol.question-list {
 .outcome-cell:focus-visible {
   outline-offset: 2px;
 }
-.outcome-row + .outcome-row {
-  margin-top: var(--space-1);
+.outcome-strip > .outcome-row + .outcome-row {
+  margin-top: var(--space-3);
 }
 .outcome-row-label {
   margin: 0 0 6px;
@@ -2003,13 +2062,14 @@ section > .run-facts {
     outline-offset: -3px;
   }
 
-  /* Verdict strip: two tiles per row; an odd last tile spans the row. */
+  /* Verdict strip: the card's rows keep their order, with less padding; two tiles per row; an odd last tile
+     spans the row. */
   .verdict {
-    --bleed: 0px;
-    padding: var(--space-4);
+    --pad: var(--space-4);
+    padding-block: 0;
   }
-  .about-text {
-    grid-template-columns: minmax(0, 1fr);
+  .verdict > * {
+    padding-block: var(--space-4);
   }
   /* A phone has no margin to hang the numbers in, so the lists indent instead. */
   ol.question-list,
@@ -2021,8 +2081,7 @@ section > .run-facts {
     gap: var(--space-4);
   }
   .terms {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--space-4);
+    column-gap: var(--space-3);
   }
   /* The demonstration banner keeps its one-line warning; the detail sentence shows on wider screens. */
   .demo {
@@ -2042,9 +2101,6 @@ section > .run-facts {
   /* A comparison tile lists every version; it takes the full row so names and values do not wrap. */
   .verdict-tiles > .tile-compare {
     grid-column: 1 / -1;
-  }
-  .answer {
-    padding: 14px var(--space-4);
   }
   .answer-text {
     font-size: var(--fs-3);

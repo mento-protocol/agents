@@ -374,13 +374,15 @@ class ReportSummaryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "subject"):
                 validate(data)
 
-    def test_question_label_sits_above_the_large_question(self):
+    def test_question_label_comes_before_the_large_question(self):
         summary = section(render(self.one_arm(), "digest"), "summary")
         self.assertIn('<div class="verdict-question"><p class="label">Question</p>'
                       f'<p class="question-text">{self.data["decision"]}</p></div>', summary)
         css = (ROOT / "assets" / "report.css").read_text(encoding="utf-8")
         rule = css[css.index(".question-text {"):]
-        self.assertIn("font-size: var(--fs-6);", rule[:rule.index("}")])
+        # One step below the old size: as large as a section heading, well below the title.
+        self.assertIn("font-size: var(--fs-5);", rule[:rule.index("}")])
+        self.assertIn("font-weight: 400;", rule[:rule.index("}")])
 
     def test_questions_replace_the_decision_one_per_line_at_full_width(self):
         data = self.one_arm()
@@ -667,8 +669,9 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertIn(answer, summary)
         self.assertIn('class="answer answer-regression"', summary)
         self.assertIn('<span class="answer-status">Regression</span>', summary)
-        self.assertIn('<span class="verdict-key">Next</span> Keep the current /review skill.'
-                      ' <a href="#next-steps">Both next steps</a></p>', summary)
+        self.assertIn('<p class="verdict-next"><span class="label">Next</span> '
+                      '<span class="next-text">Keep the current /review skill.'
+                      ' <a href="#next-steps">Both next steps</a></span></p>', summary)
         self.assertLess(summary.index("verdict-question"), summary.index('class="answer '))
         self.assertNotIn("The eval author wrote this answer.", output)
         del self.data["conclusion"]["next_steps"]

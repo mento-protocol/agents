@@ -416,8 +416,9 @@ def about_block(data):
 
 
 def question_block(data):
-    """The decision the run informs, large, with its label above it as in the tiles. `questions`, when supplied,
-    replaces `decision`: one question per line, so a decision made of several questions reads as a list."""
+    """The decision the run informs, large and light, with the card's label before it. `questions`, when
+    supplied, replaces `decision`: one question per line, so a decision made of several questions reads as a
+    list."""
     questions = data.get("questions")
     if not questions:
         return (f'<div class="verdict-question"><p class="label">Question</p>'

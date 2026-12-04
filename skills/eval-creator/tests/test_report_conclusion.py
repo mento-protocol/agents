@@ -320,6 +320,12 @@ class ConclusionTests(unittest.TestCase):
         validate(data)
         output = render(data, "digest")
         self.assertIn(f'<dd class="tile-note">{note}</dd>', section(output, "summary"))
+        # This tile has a sub-line and a note: four parts, one for each of four rows. The stylesheet gives a tile
+        # five rows (test_report_harden), so the note does not land on the sub-line.
+        summary = section(output, "summary")
+        tile = summary[summary.rindex('<div class="tile">', 0, summary.index('<dd class="tile-note">')):]
+        self.assertEqual(re.findall(r'<dd class="([\w-]+)', tile[:tile.index("</div>")]),
+                         ["tile-value", "tile-sub", "tile-note"])
         self.assertNotIn(note, section(output, "scores"))
         # As a stat, it keeps a short flag under the value, so the row stays even; its tip stays two lines.
         data["headline_metric_ids"] = ["correct"]

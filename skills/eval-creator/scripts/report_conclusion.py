@@ -40,14 +40,17 @@ KIND_TERMS = {
 
 
 def next_line(data, conclusion):
-    """The first next step, with a link to the full list when there are more; nothing when the author gave none."""
+    """The first next step, with a link to the full list when there are more; nothing when the author gave none.
+    Its label is the card's label and its text has an element of its own, so the two sit on the card's two
+    columns like every other block."""
     steps = conclusion.get("next_steps") or []
     if not steps:
         return ""
     first = prose(data, steps[0])
     count = "Both" if len(steps) == 2 else f"All {len(steps)}"
     more = f' <a href="#next-steps">{count} next steps</a>' if len(steps) >= 2 else ""
-    return f'<p class="verdict-next"><span class="verdict-key">Next</span> {first}{more}</p>'
+    return (f'<p class="verdict-next"><span class="label">Next</span> '
+            f'<span class="next-text">{first}{more}</span></p>')
 
 
 def answer_box(data):

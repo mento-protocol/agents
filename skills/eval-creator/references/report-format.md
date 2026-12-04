@@ -74,19 +74,27 @@ One template renders every run. The page has these parts, in order:
    eval" (`subject`, then `purpose`), the questions, the answers with their
    `Next` line, the "How to read this" row, the tiles under the label "Key
    numbers", and the outcome strip under the label "Test case outcomes". Every
-   block of the card opens with the same small uppercase label. The same order
-   holds on a phone. The question shows large, with its label
-   above it. With `questions`, each question shows on a line of its own at the
-   same size across the full width of the card, and the label reads
+   block of the card is one row with the same small uppercase label. The same
+   order holds on a phone. From 960 px every row has the same two columns: the
+   label on the left and the content on the right, so the card has one label
+   edge and one content edge. Below 960 px the label sits above its content. A
+   hairline splits the rows. The About paragraphs sit one under the other at
+   reading width. The question shows large and light: as large as a tile
+   value, in regular weight, and well below the title. With `questions`, each question
+   shows on a line of its own at the same size, and the label reads
    "Questions" for two or more, which are numbered; `decision` is then not
-   shown. With `conclusion.answers`, the answers show in one box under the
-   questions, numbered the same way, one answer per question; a single question
-   has no number. The box then reads "Answers". The numbers hang in the margin,
-   so every line of text starts at the left edge of the card, and the box's
-   tint reaches past the text. From 960 px, About, the terms and the tiles share
-   four tracks with a 32 px gap, so a term, a tile and half of About start at
-   the same left edge; below that they share two. Each term and each tile has a
-   hairline above it. The tiles are up to 4
+   shown. The answer box is the card's one tinted row: a band from edge to edge
+   of the card. With `conclusion.answers`, the answers show in that band under
+   the questions, numbered the same way, one answer per question; a single
+   question has no number. The label then reads "Answers". The answers are
+   semibold, so they are the strongest text of the card. The `Next` line is a
+   second row of the band, with its own label. A number is as large as its
+   text and hangs to the left of it, so every line of text starts at the
+   content edge; a phone indents the two lists instead. The "How to read this"
+   row is a short glossary: one line per term, the term on the left and its
+   meaning beside it. The tiles sit two per row, and in one row from 1200 px,
+   where each tile is as wide as its text; five tiles go three and two. A term
+   and a tile have no rule of their own. The tiles are up to 4
    headline numbers, then the cost tile (described below) and the repair tile
    when they apply. The summary holds at most 5 tiles; when both extra tiles
    apply, the last headline number drops. The "How to read this" row defines
@@ -114,7 +122,7 @@ One template renders every run. The page has these parts, in order:
    last word and the icon never wrap apart. A complete run shows no run line; any other run
    puts it first, with its status in words, and keeps stage, budget and plan
    behind it. The cells of the outcome strip and the count line under them sit
-   16 px apart.
+   24 px apart.
 3. What we learned: `text` as a one-paragraph intro (when it differs from the
    answer), the numbered `learnings`, then the labelled rows (Failures,
    findings, Limits, Next steps).
