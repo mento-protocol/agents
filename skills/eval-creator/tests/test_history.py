@@ -121,7 +121,7 @@ class HistoryTests(unittest.TestCase):
         self.assertIn("does not rank candidates", output)
         self.assertNotIn("comparison-better", output)
         self.assertIn("7 min 41 sec", output)
-        self.assertIn('title="' + "a" * 40 + '">aaaaaaa</a>', output)
+        self.assertIn('title="' + "a" * 40 + '">aaaaaaaa</a>', output)
 
     def test_cancelled_is_unknown_and_unlimited_is_explicit(self):
         run = self.data["runs"][0]
@@ -338,7 +338,7 @@ class HistoryTests(unittest.TestCase):
         output = render(self.data, "digest")
         self.assertIn("Installed · checked 2026-10-08", output)
         self.assertIn("No saved evaluation of this configuration", output)
-        self.assertIn('title="' + 'c' * 40 + '">ccccccc</a>', output)
+        self.assertIn('title="' + 'c' * 40 + '">cccccccc</a>', output)
         self.data["installed_candidate_id"] = "missing"
         with self.assertRaisesRegex(ValueError, "unknown installed candidate"):
             validate(self.data)

@@ -7,7 +7,7 @@ import math
 from pathlib import Path
 
 from report_comparison import scoped_results
-from report_schema import USAGE_FIELDS, is_artifact_filename, require, validate
+from report_schema import MEASURED_USAGE_FIELDS, is_artifact_filename, require, validate
 
 
 def numeric(value):
@@ -152,7 +152,7 @@ def saved_result(row, case, trial, metrics):
 
 
 def resources(rows, expected, overhead=False):
-    result = dict.fromkeys(USAGE_FIELDS)
+    result = dict.fromkeys(MEASURED_USAGE_FIELDS)
     if len(rows) != expected:
         return result
     # Promptfoo can fill missing fields with zero in both provider and grader

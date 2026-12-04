@@ -121,9 +121,9 @@ class PromptfooTests(unittest.TestCase):
                 native, brief = scoped_fixture()
                 row = native["results"]["results"][0]
                 if missing:
-                    row["namedScores"].pop("Correct case verdicts")
+                    row["namedScores"].pop("Correct test case verdicts")
                 else:
-                    row["namedScores"]["Correct case verdicts"] = None
+                    row["namedScores"]["Correct test case verdicts"] = None
                 report = import_results(native, brief)
                 variant = report["variants"][0]
                 self.assertEqual((report["run"]["status"], variant["status"], variant["completed"]),
@@ -287,6 +287,7 @@ class PromptfooTests(unittest.TestCase):
         native, brief = fixture()
         metric = next(m for m in brief["metrics"] if m["unit"] == "percent")
         metric.pop("aggregation", None)
+        brief["conclusion"].pop("failures")  # failures need an outcome metric, which this brief no longer has
         native["config"]["metadata"]["evalCreator"]["brief_sha256"] = "sha256:" + digest(brief)
         report = import_results(native, brief)
         imported = next(m for m in report["metrics"] if m["id"] == metric["id"])
@@ -570,7 +571,7 @@ class PromptfooTests(unittest.TestCase):
         self.assertEqual(report["variants"][0]["completed"], 4)
 
     def test_nonbinary_rates_and_fractional_counts_are_rejected(self):
-        for label in ("Correct case verdicts", "False findings"):
+        for label in ("Correct test case verdicts", "False findings"):
             native, brief = fixture()
             native["results"]["results"][0]["namedScores"][label] = 0.5
             with self.assertRaises(ValueError):

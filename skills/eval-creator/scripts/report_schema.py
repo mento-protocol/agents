@@ -7,7 +7,9 @@ from report_comparison import count_coverage_issue, graded_trials, paired_eviden
 
 VARIANT_STATES = {"planned", "running", "complete", "incomplete", "failed"}
 RESULT_STATES = {"pending", "running", "completed", "error", "skipped"}
-USAGE_FIELDS = ("input_tokens", "cached_input_tokens", "output_tokens", "seconds", "cost_usd")
+# What a runner measures; the importer fills these. `list_price_usd` is the author's own figure.
+MEASURED_USAGE_FIELDS = ("input_tokens", "cached_input_tokens", "output_tokens", "seconds", "cost_usd")
+USAGE_FIELDS = MEASURED_USAGE_FIELDS + ("list_price_usd",)
 
 
 def require(condition, message):
@@ -187,6 +189,7 @@ def validate_results(rows, case_ids, metrics, path):
 
 
 def validate(data):
+    from report_schema_extras import validate_conclusion_detail, validate_presentation  # extras import this module
     obj(data, "report")
     require(type(data.get("schema_version")) is int and data["schema_version"] == 1, "schema_version must be 1")
     require(type(data.get("demonstration")) is bool, "demonstration must be explicit boolean")
@@ -235,6 +238,7 @@ def validate(data):
             if metric["unit"] in ("percent", "fraction"):
                 require(0 <= best <= (100 if metric["unit"] == "percent" else 1),
                         "metric.best_possible: rate outside unit range")
+    validate_presentation(data, metrics, case_ids)
     texts(data.get("guardrails"), "guardrails")
     budget = obj(data.get("budget"), "budget")
     text(budget.get("status"), "budget.status")
@@ -334,4 +338,5 @@ def validate(data):
                         and summary_direction(baseline, candidate, metric) == expected
                         for candidate in candidates for metric in data["metrics"]),
                     f"{claim} needs a measured difference in the claimed direction")
+        validate_conclusion_detail(data, case_ids)
     return data

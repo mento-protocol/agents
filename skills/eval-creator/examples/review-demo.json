@@ -8,17 +8,50 @@
   },
   "conclusion": {
     "status": "regression",
-    "answer": "No, keep the current /review skill: the candidate misses the renamed-keyword defect, which the stated requirement does not allow.",
-    "text": "Keep the current /review skill in this fictional example. The added check removes one false finding but misses the renamed-keyword defect. It also takes longer and uses more tokens. Missing a known defect breaks the stated requirement."
+    "answer": "No, keep the current /review skill: the candidate missed a known defect, the renamed keyword call, and the stated requirement allows none.",
+    "text": "Keep the current /review skill in this fictional example. The candidate cut false findings from 1 to 0. It missed 1 known defect that the current skill found. Its trials took 31% more time. They used 23% more input tokens. Missing a known defect breaks the stated requirement.",
+    "learnings": [
+      "The failure-path rule removed the one false finding.",
+      "The same rule made the candidate drop a real defect that it could not trace.",
+      "A rule that blocks untraced findings costs recall when a defect has no obvious caller."
+    ],
+    "failures": [
+      {
+        "variant_id": "candidate",
+        "case_id": "plausible-noise",
+        "kind": "fair-failure",
+        "cause": "The candidate dropped the broken keyword call because it could not trace a failure path.",
+        "action": "Keep the test case. It tests the stated requirement."
+      },
+      {
+        "variant_id": "baseline",
+        "case_id": "scope-leak",
+        "kind": "fair-failure",
+        "cause": "The current skill reported a valid defect outside the changed code as a finding."
+      }
+    ],
+    "findings": [
+      {
+        "label": "False findings",
+        "text": "The candidate removed the one false finding. It found no new false findings."
+      }
+    ],
+    "limits": ["One trial per test case. Four test cases cannot show a rate."],
+    "next_steps": [
+      "Keep the current /review skill.",
+      "Try a narrower rule: require a failure path only for low-confidence findings, then rerun all four test cases."
+    ]
   },
   "title": "Requiring a failure path cut false findings but missed a known bug",
+  "subject": "A code review skill reads a small fictional pull request in each test case and reports the defects it finds.",
   "purpose": "Compare the current /review skill with a candidate that must cite the changed code, trace an affected caller, and describe a triggering input before reporting a defect.",
   "decision": "Should /review require a traced failure path for every finding?",
+  "headline_metric_ids": ["missed", "unsupported"],
   "baseline_id": "baseline",
   "dataset": {
     "name": "Review defects and clean changes",
     "version": "fictional-seed-v1",
-    "provenance": "Four handwritten cases: two known defects, one unrelated defect, and one clean change. All inputs, outputs and measurements are fictional.",
+    "provenance": "Four handwritten test cases: two known defects, one unrelated defect, and one clean change. All inputs, outputs and measurements are fictional.",
     "cases": [
       {
         "id": "scope-leak",
@@ -53,14 +86,14 @@
   "metrics": [
     {
       "id": "correct",
-      "label": "Correct case verdicts",
+      "label": "Correct test case verdicts",
       "definition": "Test cases where the review reaches the expected conclusion.",
       "unit": "percent",
       "aggregation": "binary_mean",
       "direction": "higher",
       "comparison_eligible": true,
       "best_possible": 100,
-      "best_possible_note": "Every case has the expected verdict."
+      "best_possible_note": "Every test case has the expected verdict."
     },
     {
       "id": "found",
@@ -70,12 +103,13 @@
       "direction": "higher",
       "comparison_eligible": true,
       "best_possible": 2,
-      "best_possible_note": "2 known defects; one trial per case."
+      "best_possible_note": "2 known defects; one trial per test case."
     },
     {
       "id": "unsupported",
       "label": "False findings",
       "definition": "Reported findings confirmed wrong or outside the reviewed change.",
+      "summary": "Findings that were wrong or outside the reviewed change, over all trials.",
       "unit": "count",
       "direction": "lower",
       "comparison_eligible": true,
@@ -86,6 +120,7 @@
       "id": "missed",
       "label": "Known defects missed",
       "definition": "Known defects the review did not identify. This count covers the labeled defects only.",
+      "summary": "Known defects the review did not report, over all trials.",
       "unit": "count",
       "direction": "lower",
       "comparison_eligible": true,
@@ -96,11 +131,11 @@
   "guardrails": [
     "Retain detection of both known defects: the removed authorization check and the broken keyword call.",
     "Reduce false findings without excluding valid defects from the review.",
-    "Use real, human-reviewed cases before making a change to the installed skill."
+    "Use real, human-reviewed test cases before making a change to the installed skill."
   ],
   "budget": {
     "status": "Subscription usage",
-    "note": "One shared limit covers both versions, grader calls, retries, and cleanup. This example represents a single comparison on the full four-case dataset.",
+    "note": "One shared limit covers both versions, grader calls, retries, and cleanup. This example represents a single comparison on all four test cases.",
     "max_calls": 12,
     "max_seconds": 1200
   },
@@ -122,7 +157,7 @@
           "value": 75,
           "numerator": 3,
           "denominator": 4,
-          "note": "3 of 4 case verdicts match the expected conclusion."
+          "note": "3 of 4 test case verdicts match the expected conclusion."
         },
         {
           "metric_id": "found",
@@ -208,7 +243,7 @@
             "unsupported": 0,
             "missed": 0
           },
-          "evidence": "Returned no finding, as required for this case.",
+          "evidence": "Returned no finding, as required for this test case.",
           "note": "Fictional example; not a live model result."
         }
       ]
@@ -230,7 +265,7 @@
           "value": 75,
           "numerator": 3,
           "denominator": 4,
-          "note": "3 of 4 case verdicts match the expected conclusion."
+          "note": "3 of 4 test case verdicts match the expected conclusion."
         },
         {
           "metric_id": "found",
@@ -277,7 +312,7 @@
             "unsupported": 0,
             "missed": 0
           },
-          "evidence": "Returned no finding, as required for this case.",
+          "evidence": "Returned no finding, as required for this test case.",
           "note": "Fictional example; not a live model result."
         },
         {
@@ -316,7 +351,7 @@
             "unsupported": 0,
             "missed": 0
           },
-          "evidence": "Returned no finding, as required for this case.",
+          "evidence": "Returned no finding, as required for this test case.",
           "note": "Fictional example; not a live model result."
         }
       ]

@@ -195,8 +195,10 @@ existing authorization for the same scope. Obtain execution approval before
 additional billed API work or an expanded campaign that lacks authorization.
 Do not silently switch providers or billing routes after a quota failure.
 For subscription execution, report tokens as the primary consumption measure.
-Do not calculate API-equivalent dollar estimates by default. Preserve genuine
-billing evidence when applicable; a requested estimate must state its basis.
+Calculate an API list-price total only when the owner wants a proxy for spend,
+and supply it as `usage.list_price_usd` (and `overhead.list_price_usd`); the
+report shows it as "Cost at API list prices". Preserve genuine billing
+evidence when applicable; an estimate must state its basis.
 
 ## Preserve evidence and account for calls
 
