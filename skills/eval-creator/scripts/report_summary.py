@@ -252,14 +252,15 @@ def metric_tile(data, metric, last=False):
     label = f'<dt>{label_info(name, tip, "tile-" + metric["id"], end=last)}</dt>'
     note = f'<dd class="tile-note">{check_note(metric)}</dd>' if check_note(metric) else ""
     if is_one_arm(data):
+        # A rate's bar shows how close it is to the best possible, as in the Results stats. It opens the sub-line, so
+        # it adds no height of its own and the tiles beside it keep their spacing.
+        bar = band_html(metric, rate_value(metric, rows[0])) if is_known(rows[0]) else ""
         sub = tile_sub(variants[0], metric, rows[0])
-        sub_html = f'<dd class="tile-sub">{sub}</dd>' if sub else ""
+        sub_html = f'<dd class="tile-sub">{bar}{sub}</dd>' if sub or bar else ""
         # Trials that carry no value are named on the tile, as in the stats, since the tile is not repeated there.
         partial = partial_text(variants[0], metric, rows[0])
         partial_html = f'<dd class="tile-note">{partial}</dd>' if partial else ""
-        # A rate's bar shows how close it is to the best possible, as in the Results stats.
-        bar = band_html(metric, rate_value(metric, rows[0])) if is_known(rows[0]) else ""
-        return (f'<div class="tile">{label}<dd class="tile-value numeric">{tile_value(metric, rows[0])}{bar}</dd>'
+        return (f'<div class="tile">{label}<dd class="tile-value numeric">{tile_value(metric, rows[0])}</dd>'
                 f'{sub_html}{partial_html}{note}</div>')
     # The same tie-break as the Results table: rounding never shows two different values as one text.
     step = row_step(metric["unit"], [rate_value(metric, r) for r in rows])

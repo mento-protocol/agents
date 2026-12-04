@@ -376,6 +376,15 @@ class InfoTipTests(unittest.TestCase):
         for declaration in ("padding: 0;", "background: none;", "font-family: inherit;", "cursor: help;"):
             self.assertIn(declaration, info)
 
+    def test_info_ring_stays_round_under_the_global_button_floor(self):
+        """The 24 px button floor stretched the 18 px ring into an oval. The ring drops the floor, and an invisible
+        hit area of at least 24 px keeps the target size."""
+        info = rule(CSS, ".info")
+        self.assertIn("min-height: 0;", info)
+        self.assertIn("min-width: 0;", info)
+        self.assertIn("position: relative;", info)
+        self.assertIn("inset: -3px;", rule(CSS, ".info::after"))
+
     def test_phone_opens_the_tip_in_flow_and_print_hides_it(self):
         phone = CSS[CSS.index("@media (max-width: 700px)"):CSS.index("@media (pointer: coarse)")]
         shown = rule(phone, ".has-info:is(:hover, :focus-within) > .tip")

@@ -99,11 +99,17 @@ class BandTests(unittest.TestCase):
         for colour, lum in zip(colours, lums):
             self.assertGreaterEqual(1.05 / (lum + 0.05), 3.0, colour)
 
-    def test_a_group_with_a_bar_reserves_its_row_under_every_value(self):
-        rule_text = rule(CSS, ".stat-grid:has(.band) .stat-value,\n.verdict-tiles:has(.band) .tile-value")
+    def test_a_stats_group_with_a_bar_reserves_its_row_under_every_value(self):
+        rule_text = rule(CSS, ".stat-grid:has(.band) .stat-value")
         self.assertIn("padding-bottom: var(--band-room)", rule_text)
         self.assertIn("position: absolute", rule(CSS, ".band"))
         self.assertIn("bottom: 0", rule(CSS, ".band"))
+
+    def test_a_tile_bar_adds_no_row_so_the_other_tiles_keep_their_spacing(self):
+        self.assertNotIn(".verdict-tiles:has(.band)", CSS)
+        bar = rule(CSS, ".tile-sub .band")
+        self.assertIn("position: static", bar)
+        self.assertIn("display: inline-block", bar)
 
 
 def luminance(colour):
@@ -148,8 +154,9 @@ class BandPageTests(unittest.TestCase):
         data["headline_metric_ids"] = ["correct"]
         summary = section(render(data, "digest"), "summary")
         passed = summary[summary.index(">Passed"):]
-        self.assertIn('<dd class="tile-value numeric">3/4<span class="band band-3" style="--fill:0.750">'
-                      '<span class="visually-hidden">Midway to the best possible.</span></span></dd>', passed)
+        self.assertIn('<dd class="tile-value numeric">3/4</dd><dd class="tile-sub">'
+                      '<span class="band band-3" style="--fill:0.750">'
+                      '<span class="visually-hidden">Midway to the best possible.</span></span>', passed)
         self.assertNotIn("band-caption", summary)
 
     def test_rate_stats_carry_bars_and_the_group_a_caption(self):

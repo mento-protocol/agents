@@ -203,6 +203,15 @@ header :focus-visible {
   letter-spacing: 0;
   cursor: help;
   vertical-align: 0.0625rem;
+  /* The global 24 px button floor would stretch the ring into an oval; an invisible hit area keeps the target. */
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+.info::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
 }
 .info:hover,
 .info:focus-visible {
@@ -720,16 +729,22 @@ pre {
   font-size: var(--fs-2);
   color: var(--muted);
 }
-/* A group with a bar reserves the bar's row under every value, so values with and without a bar share a
+/* A stats group with a bar reserves the bar's row under every value, so values with and without a bar share a
    baseline and the lines under them stay level. */
-.stat-grid:has(.band) .stat-value,
-.verdict-tiles:has(.band) .tile-value {
+.stat-grid:has(.band) .stat-value {
   position: relative;
   padding-bottom: var(--band-room);
 }
-.stat-grid:has(.band),
-.verdict-tiles:has(.band) {
+.stat-grid:has(.band) {
   --band-room: 14px;
+}
+/* A tile's bar opens its sub-line instead: no row of its own, so the tiles beside it keep their spacing. */
+.tile-sub .band {
+  position: static;
+  display: inline-block;
+  width: 4.5rem;
+  margin-right: var(--space-2);
+  vertical-align: 0.0625rem;
 }
 .band {
   position: absolute;
@@ -2128,12 +2143,7 @@ section > .run-facts {
 /* Touch: 44 px targets at any width, so a phone in landscape and a touch laptop get them too. */
 @media (pointer: coarse) {
   /* A 44 px hit area around the small info control that does not move the text. */
-  .info {
-    position: relative;
-  }
   .info::after {
-    content: "";
-    position: absolute;
     inset: -13px;
   }
   header nav a,
