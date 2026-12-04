@@ -387,6 +387,14 @@ class InfoTipTests(unittest.TestCase):
         self.assertIn("position: relative;", info)
         self.assertIn("inset: -3px;", rule(CSS, ".info::after"))
 
+    def test_summary_card_groups_its_parts_with_a_three_step_rhythm(self):
+        """16 px inside a group, 32 px where the questions end and the numbers begin, 24 px around the verdict. The
+        gap and the margins add up, so a margin never repeats the gap."""
+        self.assertIn("gap: var(--space-4);", rule(CSS, ".verdict"))
+        self.assertIn("margin-top: var(--space-4);", rule(CSS, ".verdict > * + .verdict-tiles"))
+        self.assertIn("margin-top: var(--space-2);", rule(CSS, ".verdict > .answer,\n.verdict > .outcome-strip"))
+        self.assertIn("--space-2: 8px;", CSS)
+
     def test_phone_opens_the_tip_in_flow_and_print_hides_it(self):
         phone = CSS[CSS.index("@media (max-width: 700px)"):CSS.index("@media (pointer: coarse)")]
         shown = rule(phone, ".has-info:is(:hover, :focus-within) > .tip")

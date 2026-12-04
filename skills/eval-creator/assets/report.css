@@ -947,8 +947,18 @@ pre {
   border-radius: var(--radius);
   padding: 20px var(--space-6) var(--space-5);
   display: grid;
-  /* 16 px between the summary's parts keeps H1, About, Question, tiles, terms and answer in one 900 px screen. */
+  /* The rhythm is 16 px inside a group and more between groups. The groups are the context (About, Question), the
+     numbers (tiles, terms) and the verdict (answer, outcome strip). One 32 px break follows the questions, where
+     the page turns from words to numbers; the answer and the strip each get 24 px. Together with the 16 px base
+     this keeps H1, About, Question, tiles, terms and the whole answer in one 900 px screen. */
   gap: var(--space-4);
+}
+.verdict > * + .verdict-tiles {
+  margin-top: var(--space-4);
+}
+.verdict > .answer,
+.verdict > .outcome-strip {
+  margin-top: var(--space-2);
 }
 .verdict .label {
   margin-bottom: var(--space-1);
@@ -1142,7 +1152,8 @@ pre {
 }
 /* A wrapped Next line hangs under its text, not under the key: the key floats into a 3rem gutter. */
 .verdict-next {
-  max-width: var(--measure);
+  /* Its text ends where the answer's text ends: the answer is one step larger, so its measure is 9/8 of this one. */
+  max-width: calc(var(--measure) * 9 / 8 + 3rem);
   display: flow-root;
   padding-left: 3rem;
   line-height: 1.5;
