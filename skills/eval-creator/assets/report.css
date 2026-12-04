@@ -465,7 +465,16 @@ td strong {
   gap: 6px var(--space-3);
   min-height: 44px;
   padding: var(--space-3) var(--space-4);
+  border-radius: calc(var(--radius-sm) - 1px);
   font-size: var(--fs-2);
+  cursor: pointer;
+}
+.case[open] > summary {
+  border-radius: calc(var(--radius-sm) - 1px) calc(var(--radius-sm) - 1px) 0 0;
+}
+/* A row answers the pointer: a faint tint says the whole row opens, not only the marker. */
+.case > summary:hover {
+  background: color-mix(in srgb, var(--teal) 5%, var(--white));
 }
 .case-content {
   padding: 0 var(--space-5) var(--space-5);
@@ -738,13 +747,21 @@ pre {
 .stat-grid:has(.band) {
   --band-room: 14px;
 }
-/* A tile's bar opens its sub-line instead: no row of its own, so the tiles beside it keep their spacing. */
+/* A tile's bar sits in its sub-line, not in the value row, so the value and the sub-line of every tile keep the
+   same gap. Where the four tiles are wide enough it shares the line with the words; below that it sits above them,
+   so the words never wrap around it. */
 .tile-sub .band {
   position: static;
-  display: inline-block;
+  display: block;
   width: 4.5rem;
-  margin-right: var(--space-2);
-  vertical-align: 0.0625rem;
+  margin: var(--space-1) 0 var(--space-2);
+}
+@media (min-width: 960px) {
+  .tile-sub .band {
+    display: inline-block;
+    margin: 0 var(--space-2) 0 0;
+    vertical-align: 0.0625rem;
+  }
 }
 .band {
   position: absolute;
@@ -966,8 +983,12 @@ pre {
   gap: var(--space-2);
 }
 .verdict-key {
+  float: left;
+  width: 3rem;
+  margin-left: -3rem;
+  margin-right: 0;
+  line-height: 1.5rem;
   font-weight: 700;
-  margin-right: var(--space-2);
   color: var(--muted);
   font-size: var(--fs-1);
   letter-spacing: 0.04em;
@@ -983,6 +1004,16 @@ pre {
   padding: var(--space-1) var(--space-5);
   border-left: 1px solid var(--line);
   min-width: 0;
+}
+/* A one-version tile has three rows: label, value and sub-line, so the values of one row line up when a label
+   wraps to two lines. A note under the sub-line takes a row of its own that only this tile sizes. A comparison
+   tile lists every version, so its height varies and it keeps its own flow. */
+.tile:not(.tile-compare) {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  align-content: start;
 }
 .tile:first-child {
   padding-left: 0;
@@ -1103,13 +1134,19 @@ pre {
 }
 .answer-text {
   max-width: var(--measure);
+  text-wrap: pretty;
   margin: 0;
   font-size: var(--fs-4);
   line-height: 1.5;
   font-weight: 600;
 }
+/* A wrapped Next line hangs under its text, not under the key: the key floats into a 3rem gutter. */
 .verdict-next {
   max-width: var(--measure);
+  display: flow-root;
+  padding-left: 3rem;
+  line-height: 1.5;
+  text-wrap: pretty;
   margin: var(--space-3) 0 0;
   font-size: var(--fs-3);
 }
@@ -1117,6 +1154,7 @@ pre {
 /* What we learned: the explanation, then labelled rows split by hairlines. */
 .conclusion-lead {
   max-width: var(--measure);
+  text-wrap: pretty;
   font-size: var(--fs-4);
   line-height: 1.5;
   margin: 0 0 var(--space-4);
@@ -1124,6 +1162,7 @@ pre {
 /* The learnings: one numbered point each, at reading size, between the intro and the rows. */
 .learning-list {
   max-width: var(--measure);
+  text-wrap: pretty;
   margin: 0 0 var(--space-5);
   padding-left: var(--space-5);
   font-size: var(--fs-4);
@@ -1176,6 +1215,7 @@ pre {
 }
 .failure p {
   margin: 0 0 var(--space-1);
+  text-wrap: pretty;
 }
 /* The title leads; the ID link, the mark and, on a comparison, the version follow it on the same line and wrap
    with the text. The space sits after each part, not before, so a part that wraps to a new line starts at the
@@ -1688,10 +1728,14 @@ pre {
 .case-result {
   margin-top: var(--space-4);
 }
+/* The first group of an open row is labelled like the groups after it (Tags, Input, Checks). */
 .case-result-title {
-  margin: 0 0 6px;
-  font-weight: 650;
-  font-size: var(--fs-2);
+  margin: 0 0 7px;
+  color: var(--muted);
+  font-size: var(--fs-1);
+  font-weight: 750;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
 }
 .trial-list {
   margin: 0 0 var(--space-3);

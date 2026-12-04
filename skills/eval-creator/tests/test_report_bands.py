@@ -109,7 +109,10 @@ class BandTests(unittest.TestCase):
         self.assertNotIn(".verdict-tiles:has(.band)", CSS)
         bar = rule(CSS, ".tile-sub .band")
         self.assertIn("position: static", bar)
-        self.assertIn("display: inline-block", bar)
+        # Narrow tiles stack the bar above the words; wide ones put it in front of them on the same line.
+        self.assertIn("display: block", bar)
+        wide = CSS[CSS.index("@media (min-width: 960px)"):]
+        self.assertIn("display: inline-block", rule(wide, "  .tile-sub .band"))
 
 
 def luminance(colour):

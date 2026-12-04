@@ -179,9 +179,10 @@ so write a `summary` for every metric. Words that every stat in a group shares, 
 
 A one-arm page shows a colour scale for each rate: a `percent` or `fraction`
 metric whose direction is `higher` or `lower`. A short bar under the value of
-each such stat, and at the start of the sub-line of each such summary tile
-(such as "Passed"), shows the value and how close the value is to the best
-possible. The bar's length shows
+each such stat, and in the sub-line of each such summary tile (such as
+"Passed"), shows the value and how close the value is to the best possible. In
+a tile the bar stands before the words on a wide screen and above them on a
+narrow one, so it never adds a row of its own. The bar's length shows
 the raw value: 0% is an empty bar and 100% a full one, whatever the direction.
 The bar's colour shows the closeness. The best possible is `best_possible`
 when supplied; otherwise it is 100% when higher is better and 0% when lower
