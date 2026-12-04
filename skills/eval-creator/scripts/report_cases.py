@@ -226,7 +226,8 @@ def outcome_strip(data):
             f'<span class="outcome-row-count">{row_count(data, outcomes, v["id"])}</span></p>'
             f'{cell_block(data, outcomes, v)}</div>'
             for v in variants) + legend(data, outcomes)
-    return f'<nav class="outcome-strip" aria-label="Outcome of each test case">{rows}{strip_note(data, outcomes)}</nav>'
+    return ('<nav class="outcome-strip" aria-label="Outcome of each test case"><p class="label">Test case outcomes</p>'
+            f'{rows}{strip_note(data, outcomes)}</nav>')
 
 
 def strip_note(data, outcomes):

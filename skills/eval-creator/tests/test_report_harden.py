@@ -357,10 +357,15 @@ class PhoneLayoutTests(unittest.TestCase):
         self.assertIn("overflow-wrap: break-word", pre)
         self.assertNotIn("anywhere", pre)
 
-    def test_tiles_keep_space_beside_their_divider(self):
+    def test_a_hairline_marks_off_each_tile_at_every_width(self):
+        """The rule sits above the tile, so it never dangles at the start of a wrapped row; the phone block adds
+        no second divider style."""
         tile = self.rule(self.css, ".tile")
-        self.assertIn("padding: var(--space-1) var(--space-5)", tile)
-        self.assertIn("border-left: 1px solid", tile)
+        self.assertIn("padding: var(--space-3) 0 0", tile)
+        self.assertIn("border-top: 1px solid", tile)
+        self.assertNotIn("border-left", tile)
+        phone = self.block("@media (max-width: 700px)", "@media (pointer: coarse)")
+        self.assertNotIn("border-left", phone[phone.index(".verdict-tiles"):phone.index(".answer {")])
 
 
 class HostileTextTests(unittest.TestCase):

@@ -363,7 +363,9 @@ def tiles(data):
     kept, extra = tile_plan(data)
     # Built again with `last` so the right-most metric tile, when no extra tile follows, opens its tip leftward.
     found = [metric_tile(data, m, last=not extra and i == len(kept) - 1) for i, m in enumerate(kept)] + extra
-    return f'<dl class="verdict-tiles">{"".join(found)}</dl>' if found else ""
+    if not found:
+        return ""
+    return f'<div class="verdict-numbers"><p class="label">Key numbers</p><dl class="verdict-tiles">{"".join(found)}</dl></div>'
 
 
 def article(spoken_number):

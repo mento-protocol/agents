@@ -14,6 +14,9 @@ STATUS_LABELS = {
 }
 KIND_LABELS = {"case-defect": "Case defect", "fair-failure": "Fair failure"}
 KIND_ORDER = ("case-defect", "fair-failure")
+# The terms read the normal case first: a fair failure, then a case defect. The failures list keeps KIND_ORDER, so a
+# case defect, which needs a repair, comes first there.
+TERM_KIND_ORDER = ("fair-failure", "case-defect")
 TERMS = (
     ("Test case", "One input for the agent, with the checks that decide whether a trial passes."),
     ("Trial", "One attempt at one test case."),
@@ -21,9 +24,8 @@ TERMS = (
 FAIR_ACTION = "none. The test case is fair and stays."
 REPORTED_NOTE = "Reported checks only: they are not part of the required-check count or the grade."
 NO_ACTION = "none supplied."
+# The test case term already says that checks decide whether a trial passes, so a required check needs no term.
 CHECK_TERMS = (
-    ("Required check", re.compile(r"\brequired checks?\b", re.IGNORECASE),
-     "A check of the test case. A trial passes only when all its required checks pass."),
     ("Reported check", re.compile(r"\breported checks?\b", re.IGNORECASE),
      "An extra check. Its result is a warning signal and never changes pass or fail."),
 )
@@ -140,7 +142,7 @@ def rows(data):
         found.append(row("Failures", f'<ul class="failure-list">{items}</ul>', "failures"))
     for finding in conclusion.get("findings", []):
         # A constant note, so a reported-check count never reads as the required-check count beside it.
-        note = f'<p class="finding-note">{REPORTED_NOTE}</p>' if CHECK_TERMS[1][1].search(finding["label"]) else ""
+        note = f'<p class="finding-note">{REPORTED_NOTE}</p>' if CHECK_TERMS[0][1].search(finding["label"]) else ""
         found.append(row(esc(finding["label"]), f'<p>{prose(data, finding["text"])}</p>{note}'))
     if conclusion.get("limits"):
         items = "".join(f"<li>{prose(data, v)}</li>" for v in conclusion["limits"])
@@ -168,7 +170,7 @@ def terms(data):
     text = page_text(data)
     shown = {o["shown"] for o in case_outcomes(data).values()}
     entries = list(TERMS) + [(term, meaning) for term, pattern, meaning in CHECK_TERMS if pattern.search(text)]
-    entries += [(KIND_LABELS[k], KIND_TERMS[k]) for k in KIND_ORDER if k in kinds]
+    entries += [(KIND_LABELS[k], KIND_TERMS[k]) for k in TERM_KIND_ORDER if k in kinds]
     entries += [(WORDS[k], meaning) for k, meaning in CHANGE_TERMS.items() if k in shown]
     body = "".join(f"<div><dt>{term}</dt><dd>{text}</dd></div>" for term, text in entries)
     return f'<div class="verdict-terms"><p class="label">How to read this</p><dl class="terms">{body}</dl></div>'

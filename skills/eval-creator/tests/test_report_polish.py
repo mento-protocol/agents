@@ -390,14 +390,46 @@ class InfoTipTests(unittest.TestCase):
         self.assertIn("inset: -3px;", rule(CSS, ".info::after"))
 
     def test_summary_card_groups_its_parts_with_a_three_step_rhythm(self):
-        """16 px inside a group, 24 px between the questions and their answers and before the outcome strip, 32 px
-        after the answers. The gap and the margins add up, so a margin never repeats the gap. The strip's cells
-        and its count line are 16 px apart."""
-        self.assertIn("gap: var(--space-4);", rule(CSS, ".verdict"))
-        self.assertIn("margin-top: var(--space-2);", rule(CSS, ".verdict > .answer,\n.verdict > .outcome-strip"))
-        self.assertIn("margin-top: var(--space-4);", rule(CSS, ".verdict > .answer + *"))
-        self.assertIn("gap: var(--space-4);", rule(CSS, ".outcome-strip"))
+        """24 px between the blocks of the card and 32 px after the answers; the margin adds to the gap. The strip's
+        cells and its count line are 16 px apart, and its label sits close to its cells."""
+        self.assertIn("gap: var(--space-5);", rule(CSS, ".verdict"))
+        self.assertIn("margin-top: var(--space-2);", rule(CSS, ".verdict > .answer + *"))
+        self.assertIn("margin-top: var(--space-4);", rule(CSS, ".outcome-strip > * + *"))
+        self.assertIn("margin-top: 0;", rule(CSS, ".outcome-strip > .label + *"))
+        self.assertNotIn("margin", rule(CSS, ".outcome-legend"))
         self.assertIn("--space-2: 8px;", CSS)
+
+    def test_summary_card_shares_one_set_of_tracks_and_a_label_per_block(self):
+        """About, the terms and the tiles use the same four tracks and the same 32 px gap, so the left edges of a
+        term, a tile and half of About line up. Every block carries a label, and the numbers hang in the margin."""
+        verdict = rule(CSS, ".verdict")
+        self.assertIn("--tracks: repeat(2, minmax(0, 1fr));", verdict)
+        wide = CSS[CSS.index("@media (min-width: 960px)"):]
+        self.assertIn("--tracks: repeat(4, minmax(0, 1fr));", rule(wide, "  .verdict"))
+        for selector in (".terms", ".verdict-tiles"):
+            with self.subTest(selector=selector):
+                self.assertIn("grid-template-columns: var(--tracks);", rule(CSS, selector))
+                self.assertIn("var(--space-6)", rule(CSS, selector))
+        self.assertIn("repeat(2, minmax(0, 1fr))", rule(CSS, ".about-text"))
+        self.assertIn("list-style: decimal outside;", rule(CSS, "ol.question-list"))
+        self.assertIn("margin-inline: calc(-1 * var(--bleed));", rule(CSS, ".answer"))
+        output = render(demo(), "digest")
+        summary = output[output.index('<section id="summary"'):output.index("</section>", output.index('<section id="summary"'))]
+        self.assertEqual(re.findall(r'class="label">([^<]+)<', summary),
+                         ["About this eval", "Question", "Answer", "How to read this", "Key numbers",
+                          "Test case outcomes"])
+
+    def test_the_card_uses_six_text_styles(self):
+        """The label style is shared by the block labels, the Next key and the status word."""
+        label = rule(CSS, ".label")
+        for key in (".verdict-key", ".answer-status"):
+            with self.subTest(key=key):
+                body = rule(CSS, key)
+                for declaration in ("font-size: var(--fs-1);", "font-weight: 750;", "letter-spacing: 0.07em;",
+                                    "text-transform: uppercase;"):
+                    self.assertIn(declaration, body)
+        for declaration in ("font-weight: 750;", "letter-spacing: 0.07em;", "text-transform: uppercase;"):
+            self.assertIn(declaration, label)
 
     def test_phone_opens_the_tip_in_flow_and_print_hides_it(self):
         phone = CSS[CSS.index("@media (max-width: 700px)"):CSS.index("@media (pointer: coarse)")]

@@ -210,10 +210,11 @@ class ConclusionTests(unittest.TestCase):
     def test_terms_define_only_the_words_in_use(self):
         self.assertEqual(term_names(render(self.data, "digest")),
                          ["Test case", "Trial", "Fair failure", "Regressed", "Fixed"])
-        # A case defect is never a version change, so the candidate's miss no longer reads as Regressed.
+        # A case defect is never a version change, so the candidate's miss no longer reads as Regressed. The terms
+        # read the normal case first: a fair failure, then a case defect.
         self.data["conclusion"]["failures"][0]["kind"] = "case-defect"
         self.assertEqual(term_names(render(self.data, "digest")),
-                         ["Test case", "Trial", "Case defect", "Fair failure", "Fixed"])
+                         ["Test case", "Trial", "Fair failure", "Case defect", "Fixed"])
         del self.data["conclusion"]["failures"]
         self.assertEqual(term_names(render(self.data, "digest")), ["Test case", "Trial", "Regressed", "Fixed"])
         self.setUp()
@@ -239,8 +240,9 @@ class ConclusionTests(unittest.TestCase):
         for meaning in definitions:
             self.assertLessEqual(len(meaning.split()), 16, meaning)
             self.assertTrue(meaning[0].isupper() and meaning.endswith("."), meaning)
+        # The test case term already says that checks decide whether a trial passes, so no term defines a required
+        # check.
         self.assertEqual(dict((t, m) for t, _, m in CHECK_TERMS), {
-            "Required check": "A check of the test case. A trial passes only when all its required checks pass.",
             "Reported check": "An extra check. Its result is a warning signal and never changes pass or fail."})
         self.assertEqual(KIND_TERMS, {
             "fair-failure": "The version really failed what the test case asks. The test case stays.",
@@ -288,14 +290,13 @@ class ConclusionTests(unittest.TestCase):
         validate(data)
         return data
 
-    def test_terms_define_required_and_reported_checks_when_shown(self):
+    def test_terms_define_a_reported_check_when_shown_and_never_a_required_check(self):
         output = render(self.required_and_reported(self.one_arm()), "digest")
         learned = section(output, "conclusion")
         terms = terms_row(output)
-        self.assertEqual(term_names(output),
-                         ["Test case", "Trial", "Required check", "Reported check", "Fair failure"])
+        self.assertEqual(term_names(output), ["Test case", "Trial", "Reported check", "Fair failure"])
         self.assertIn(f"<dd>{CHECK_TERMS[0][2]}</dd>", terms)
-        self.assertIn(f"<dd>{CHECK_TERMS[1][2]}</dd>", terms)
+        self.assertNotIn("Required check", terms)
         # The author's labels stay as supplied.
         self.assertIn('<dt>Failed required <span class="label-end">checks<', output)
         self.assertIn("<dt>Reported checks</dt>", learned)
@@ -306,10 +307,10 @@ class ConclusionTests(unittest.TestCase):
         self.assertNotIn('<p class="finding-note">', plain)
         self.assertNotIn("Required check", terms_row(plain))
         self.assertNotIn("Reported check", terms_row(plain))
-        # A learning alone that names both kinds of check also brings their terms.
+        # A learning alone that names both kinds of check brings the term of the reported one only.
         learned = self.one_arm()
         learned["conclusion"]["learnings"] = ["One required check and one reported check disagreed."]
-        self.assertEqual(term_names(render(learned, "digest"))[2:4], ["Required check", "Reported check"])
+        self.assertEqual(term_names(render(learned, "digest"))[2:4], ["Reported check", "Fair failure"])
 
     def test_required_check_count_carries_a_constant_note(self):
         note = ("Counts required checks only, the checks that decide pass or fail. "

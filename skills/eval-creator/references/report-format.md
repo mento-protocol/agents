@@ -72,14 +72,21 @@ One template renders every run. The page has these parts, in order:
    About block already say what ran.
 2. Summary: the run line (only for a run that is not complete), "About this
    eval" (`subject`, then `purpose`), the questions, the answers with their
-   `Next` line, the "How to read this" row, the tiles, and the outcome strip.
-   The same order holds on a phone. The question shows large, with its label
+   `Next` line, the "How to read this" row, the tiles under the label "Key
+   numbers", and the outcome strip under the label "Test case outcomes". Every
+   block of the card opens with the same small uppercase label. The same order
+   holds on a phone. The question shows large, with its label
    above it. With `questions`, each question shows on a line of its own at the
    same size across the full width of the card, and the label reads
    "Questions" for two or more, which are numbered; `decision` is then not
    shown. With `conclusion.answers`, the answers show in one box under the
    questions, numbered the same way, one answer per question; a single question
-   has no number. The box then reads "Answers". The tiles are up to 4
+   has no number. The box then reads "Answers". The numbers hang in the margin,
+   so every line of text starts at the left edge of the card, and the box's
+   tint reaches past the text. From 960 px, About, the terms and the tiles share
+   four tracks with a 32 px gap, so a term, a tile and half of About start at
+   the same left edge; below that they share two. Each term and each tile has a
+   hairline above it. The tiles are up to 4
    headline numbers, then the cost tile (described below) and the repair tile
    when they apply. The summary holds at most 5 tiles; when both extra tiles
    apply, the last headline number drops. The "How to read this" row defines
@@ -356,8 +363,9 @@ line. The cause follows on its own line in regular weight, then an `Action:` lin
 Without an `action`, a fair
 failure reads `Action: none. The test case is fair and stays.` and a case defect reads
 `Action: none supplied.` The "How to read this" row defines each word the page shows. It
-adds `Required check` and `Reported check` when a metric or a finding names
-them. A tile whose metric label names required checks carries the constant note
+adds `Reported check` when a metric or a finding names reported checks. It never
+defines a required check, because the test case term already says that checks
+decide whether a trial passes. A tile whose metric label names required checks carries the constant note
 `Counts required checks only, the checks that decide pass or fail. Reported
 checks are counted apart, under What we learned.`; such a stat shows the short
 flag `required checks only` under its value. A finding whose label names
@@ -443,8 +451,8 @@ summary links to it). A prose-only conclusion (a long `text` and no structured
 keys) still renders as one paragraph. The section is left out when
 it would repeat the answer box. The summary's "How to read this" row, between
 the answers and the tiles, defines test case and trial, and each of these that
-the page shows: required check, reported check, each failure kind, Regressed
-and Fixed. Each definition is one or two complete sentences of at most 17
+the page shows: reported check, each failure kind (a fair failure first, then a
+case defect), Regressed and Fixed. Each definition is one or two complete sentences of at most 17
 words, so the row fits the first screen. A reported check is an extra check:
 its result shows as a warning signal and never changes pass or fail. Define any other
 harness-specific word where it first appears, in `answer`, `text`, a learning
