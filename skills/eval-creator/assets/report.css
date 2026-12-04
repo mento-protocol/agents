@@ -924,20 +924,13 @@ pre {
 .totals-table .scope-row th {
   background: #edf1ed;
 }
-/* One-arm run totals: a stat row per scope; a scope with no values is one quiet line. */
-.totals-grid + .stat-caption,
-.totals-grid + .totals-missing,
-.totals-missing + .stat-caption {
+/* One-arm run totals: a stat row per scope; a scope with no values is a subtitle under the heading. */
+.totals-grid + .stat-caption {
   margin-top: var(--space-4);
 }
 /* The elapsed time alone in its row: one stat's width, not the whole row. */
 .totals-elapsed {
   max-width: 16rem;
-}
-.totals-missing {
-  margin: 0;
-  font-size: var(--fs-2);
-  color: var(--muted);
 }
 
 /* Verdict strip, in reading order: about, questions, answers, terms, key numbers, outcome strip.

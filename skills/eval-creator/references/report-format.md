@@ -756,8 +756,8 @@ shows wall-clock time for the whole run, and a complete run shows it as the
 "Elapsed time" total. On a comparison they form a table, and a scope with no value in any version
 shows one "Not recorded." row. A one-arm run shows the totals as a stat
 row, each total with an info tooltip that says what it adds up, and a scope
-with no value is one line, such as "Setup and grading overhead: not recorded."
-or "Trials: not recorded."
+with no value is a subtitle under the "Totals for the whole run" heading, such as
+"Setup and grading overhead: not recorded." or "Trials: not recorded."
 On a comparison, each candidate cell names its difference from the baseline
 with an arrow and words, such as "Worse · 31% more than baseline". More time
 or tokens in the trials counts as worse. Cached input and eval

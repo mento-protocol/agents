@@ -326,11 +326,9 @@ def total_tip(data, scope, key):
 
 
 def scope_totals(data, scope, label, captioned, lead=""):
-    """One version's totals for one scope as a stat row, or one line when the scope has no values. Each total
-    carries a constant info tooltip that says what it adds up. `lead` is a stat that opens the row."""
+    """One version's totals for one scope as a stat row. Each total carries a constant info tooltip that says
+    what it adds up. `lead` is a stat that opens the row."""
     variant = data["variants"][0]
-    if not has_values(variant, scope):
-        return f'<p class="totals-missing" data-scope="{scope}">{label}: not recorded.</p>'
     values = variant[scope]
     names = [(key, OVERHEAD_NAMES[key] if scope == "overhead" else name)
              for key, name in resources([variant], scope)]
@@ -365,17 +363,19 @@ def one_arm_totals(data):
     """A one-arm run: the totals as a stat row, with no table, no version column and no note under it.
 
     A complete run's elapsed time opens the trials' row. When both scopes have values, each row has
-    a caption and the elapsed time, which spans both, gets a row of its own. A scope with no values is one line,
-    such as `Setup and grading overhead: not recorded.`
+    a caption and the elapsed time, which spans both, gets a row of its own. A scope with no values is a
+    subtitle under the heading, such as `Setup and grading overhead: not recorded.`
     """
     variant = data["variants"][0]
     captioned = all(has_values(variant, scope) for scope, _ in SCOPES)
     elapsed = elapsed_stat(data)
     alone = elapsed and (captioned or not has_values(variant, "usage"))
     lead = f'<dl class="stat-grid totals-grid totals-elapsed">{elapsed}</dl>' if alone else ""
+    missing = "".join(f'<p class="stat-caption totals-missing" data-scope="{scope}">{label}: not recorded.</p>'
+                      for scope, label in SCOPES if not has_values(variant, scope))
     scopes = "".join(scope_totals(data, scope, label, captioned, "" if alone or scope != "usage" else elapsed)
-                     for scope, label in SCOPES)
-    return f'<div class="results-group" id="usage"><h3>{TOTALS_TITLE}</h3>{lead}{scopes}</div>'
+                     for scope, label in SCOPES if has_values(variant, scope))
+    return f'<div class="results-group" id="usage"><h3>{TOTALS_TITLE}</h3>{missing}{lead}{scopes}</div>'
 
 
 def run_totals(data):

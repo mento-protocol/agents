@@ -667,7 +667,7 @@ class ReportResultsTests(unittest.TestCase):
         self.assertNotIn("scope-row", totals)
         self.assertNotIn("delta", totals)
         # One scope has values, so the group heading names the row and no caption repeats it.
-        self.assertIn('<h3>Totals for the whole run</h3><dl class="stat-grid totals-grid">', totals)
+        self.assertIn('<dl class="stat-grid totals-grid">', totals)
         # A complete run's elapsed time opens the row, so the summed time's tip compares with a number on the page.
         self.assertEqual(dt_labels(totals),
                          ["Elapsed time", "Summed trial time", "Input tokens", "Cached input (part of input)",
@@ -679,8 +679,9 @@ class ReportResultsTests(unittest.TestCase):
         # The time limit stays beside the elapsed time after a complete run.
         self.assertIn('<dd class="stat-value"><span class="numeric" title="202 s">3 min 22 s</span></dd>'
                       '<dd class="stat-meta">of a 20 min limit</dd></div>', totals)
-        self.assertIn('<p class="totals-missing" data-scope="overhead">Setup and grading overhead: not recorded.</p>',
-                      totals)
+        # A scope with no values is a subtitle right under the heading, before any stat row.
+        self.assertIn('<h3>Totals for the whole run</h3><p class="stat-caption totals-missing" data-scope="overhead">'
+                      'Setup and grading overhead: not recorded.</p><dl class="stat-grid totals-grid">', totals)
         self.assertEqual(totals.count("not recorded"), 1)
         # Each total says what it adds up in its tooltip; no note sits under the totals. Summed trial time names
         # parallel trials only when it is more than the elapsed time on the page.
