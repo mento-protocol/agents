@@ -743,7 +743,9 @@ pre {
 .stat-grid {
   --name: 13rem;
   display: grid;
-  grid-template-columns: minmax(0, var(--name)) minmax(10rem, max-content) minmax(0, 1fr);
+  grid-template-columns:
+    minmax(0, var(--name)) minmax(10rem, max-content)
+    minmax(0, 1fr);
   gap: var(--space-2) var(--space-5);
   margin: 0;
 }
