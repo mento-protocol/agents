@@ -9,7 +9,7 @@
   "conclusion": {
     "status": "regression",
     "answer": "No, keep the current /review skill: the candidate missed a known defect, the renamed keyword call, and the stated requirement allows none.",
-    "text": "Keep the current /review skill in this fictional example. The candidate cut false findings from 1 to 0. It missed 1 known defect that the current skill found. Its trials took 31% more time. They used 23% more input tokens. Missing a known defect breaks the stated requirement.",
+    "text": "The candidate cut false findings from 1 to 0, but the candidate missed 1 known defect that the current skill found. The candidate's trials took 31% more time and used 23% more input tokens. Missing a known defect breaks the stated requirement.",
     "learnings": [
       "The failure-path rule removed the one false finding.",
       "The same rule made the candidate drop a real defect that it could not trace.",

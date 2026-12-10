@@ -409,7 +409,7 @@ def short_revision(variant):
 def run_facts(data, subtitle_text):
     """A one-arm run that has started has no setup section. One quiet line under the Test cases heading says what
     the version is, what ran it and, when no Raw results section lists it, which revision produced the result; the
-    title and the About block say what ran, so the line leaves out the words of the run-shape sentence
+    title and the Eval scope block say what ran, so the line leaves out the words of the run-shape sentence
     (`subtitle`), which names the version and the test case count. The dataset provenance and version stay in the
     JSON and in Raw results. The line holds about RUN_FACTS_LIMIT characters at most, cut at a word. A revision
     links to its `revision_url`, whose title holds the full revision."""

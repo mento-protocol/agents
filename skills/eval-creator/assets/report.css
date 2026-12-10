@@ -941,15 +941,17 @@ pre {
   max-width: 16rem;
 }
 
-/* Verdict strip, in reading order: about, questions, answers, terms, key numbers, outcome strip.
-   One system holds the card together:
+/* The Summary card, in reading order: eval scope, questions, answers, what we learned, next. The Results card
+   (key numbers, glossary, test case outcomes, failures) is a second .verdict card and uses the same rules.
+   One system holds the cards together:
    - Every block is one row of the same two columns: its small uppercase label on the left, its content on the
      right. So the card has one label edge and one content edge, and the eye reads the labels down the left.
    - A hairline splits the rows. The answers are the one tinted row: a band from edge to edge of the card.
    - The numbers of the questions and the answers hang in the gap between the two columns, at the size of their
      text, so the text keeps the content edge and a number reads as a list number.
    - The content column has three text sizes, three neighbours on the page's scale: small 14 on a 20 px line
-     (terms, tile labels and sub-lines, the count line), body 16 on 24 (About, Next) and lead 18 on 28
+     (terms, tile labels and sub-lines, the count line), body 16 on 24 (Eval scope, What we learned, Next, the
+     failures) and lead 18 on 28
      (questions, answers, tile values). Each step adds 2 px of size and 4 px of line, so every line sits on a
      4 px grid, and every gap between two pieces of text is a multiple of 4 px. The lead is the size of the
      lead text under the card.
@@ -978,8 +980,7 @@ pre {
   margin-bottom: var(--space-2);
 }
 @media (min-width: 960px) {
-  .verdict > :not(.run-line),
-  .verdict-next {
+  .verdict > :not(.run-line) {
     display: grid;
     grid-template-columns: 11rem minmax(0, 1fr);
     column-gap: 2.5rem;
@@ -996,7 +997,12 @@ pre {
 .verdict > .run-line + * {
   border-top: 0;
 }
-/* What is under test and why the run exists: up to three short paragraphs, one under the other, at reading width. */
+/* The Results card follows the section heading like the Summary card; the metric groups keep 32 px from it. */
+#scores > .verdict + * {
+  margin-top: var(--space-6);
+}
+/* Eval scope: what is under test and why the run exists. Up to three short paragraphs, one under the other, at
+   reading width. */
 .about-text {
   display: grid;
   gap: var(--space-3);
@@ -1268,46 +1274,35 @@ ol.question-list li::marker,
   letter-spacing: -0.01em;
   font-weight: 600;
 }
-/* The next step is a second row of the band: its label under the Answers label, its text under the answers. */
-.verdict-next {
-  margin: var(--space-4) 0 0;
-  line-height: var(--body-lh);
-}
-.next-text {
-  /* Its text ends where the answer's text ends: the answer is one step larger, so its measure is 9/8 of this one. */
-  max-width: calc(var(--measure) * 9 / 8);
-  text-wrap: pretty;
-}
 @media (min-width: 960px) {
   .answer-head {
     display: grid;
     gap: var(--space-1);
     margin: 0;
   }
-  .verdict-next {
-    grid-column: 1 / -1;
-    grid-template-columns: subgrid;
-    margin: 0;
-  }
+}
+/* What we learned and Next: plain rows after the answers, body text at reading width. The card ends with the
+   action. */
+.learned-text,
+.next-text {
+  max-width: var(--measure);
+  margin: 0;
+  line-height: var(--body-lh);
+  text-wrap: pretty;
+}
+/* Failures: the Results card's last row, body text. Its anchor keeps clear of the window's top edge. */
+.verdict-failures {
+  line-height: var(--body-lh);
+  scroll-margin-top: var(--space-5);
 }
 
-/* What we learned: the intro, then one card built like the summary card.
+/* Learnings in detail: one card built like the summary card.
    - Every row has the same two columns from 960 px: the card's uppercase label on the left, the content on the
      right, and a hairline between rows. Below 960 px the label sits above its content.
    - The text uses the summary card's three sizes and two weights. The learnings are the lead (18 on 28),
-     regular. A failure's title, cause and the other rows are body (16 on 24); the title is semibold, because it
-     is a name. A failure's action, its version name and a note are small (14 on 20).
+     regular. The other rows are body (16 on 24). A note is small (14 on 20).
    - Numbers and bullets have the summary card's number style: the size of their text, regular and muted. They
-     hang to the left of the text, so every line starts at the content edge; a phone indents the lists.
-   - A row has no rules inside: space parts one failure from the next. */
-/* The intro reads as the heading's subtitle: it pulls up under the heading (8 px instead of the heading's 16) and
-   keeps 24 px from the card it introduces, so the heading, intro and card read top-down as one group. */
-.conclusion-lead {
-  max-width: var(--measure);
-  text-wrap: pretty;
-  line-height: 1.5rem;
-  margin: calc(-1 * var(--space-2)) 0 var(--space-5);
-}
+     hang to the left of the text, so every line starts at the content edge; a phone indents the lists. */
 .conclusion-rows {
   --pad: 2.5rem;
   --small-lh: 1.25rem;
@@ -1391,7 +1386,9 @@ ol.question-list li::marker,
 .plain-list li:only-child {
   list-style: none;
 }
-/* The failures: 24 px between two of them, and 4 px between the lines of one. */
+/* The failures, in the Results card: a failure's title, cause and action follow the card's sizes. The title is
+   semibold, because it is a name; the action and the version name are small. A row has no rules inside: 24 px
+   parts one failure from the next, and 4 px parts the lines of one. */
 .failure-list {
   list-style: none;
   margin: 0;
@@ -1451,8 +1448,8 @@ ol.question-list li::marker,
 .failure-action-label {
   font-weight: 600;
 }
-/* How to read this: a short glossary, one line per term, the term on the left and its meaning beside it. It is
-   reference text, so it is small and has no rules of its own. */
+/* Glossary: one line per term, the term on the left and its meaning beside it. The author's terms come first, then
+   the page's own. It is reference text, so it is small and has no rules of its own. */
 .terms {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -2159,8 +2156,8 @@ section > .run-facts {
     outline-offset: -3px;
   }
 
-  /* Verdict strip: the card's rows keep their order, with less padding; two tiles per row; an odd last tile
-     spans the row. */
+  /* The Summary and Results cards: the rows keep their order, with less padding; two tiles per row; an odd last
+     tile spans the row. */
   .verdict {
     --pad: var(--space-4);
     padding-block: 0;
@@ -2208,7 +2205,7 @@ section > .run-facts {
     flex-basis: 100%;
   }
 
-  /* What we learned: the card's rows keep their order, with less padding. A phone has no margin to hang the
+  /* Learnings in detail: the card's rows keep their order, with less padding. A phone has no margin to hang the
      numbers and bullets in, so the lists indent. */
   .conclusion-rows {
     --pad: var(--space-4);

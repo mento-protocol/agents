@@ -1,11 +1,11 @@
-"""The top of the report: a comparison's header subtitle, verdict strip with tiles and run line, and the setup
-section."""
+"""The top of the report: a comparison's header subtitle, the Summary card with its run line, the Results card with
+its tiles, and the setup section."""
 import re
 
 from report_about import about_block
-from report_cases import case_outcomes, cut
+from report_cases import case_outcomes, cut, outcome_strip
 from report_comparison import comparison, scoped_results
-from report_conclusion import answer_box, terms
+from report_conclusion import answer_box, failures_row, learned_row, next_row, terms
 from report_cost import cost_tile
 from report_format import (band_html, check_note, counts_trials, display_label, format_duration,
                            informative_note, is_binary_rate, metric_tip, partial_text, per_trial_text, rate_value,
@@ -93,7 +93,7 @@ def heading_title(data):
 
 def subtitle(data):
     """One sentence that names the run's shape: a baseline run or a comparison. The header shows it only on a
-    comparison; a one-version page's title and About block already say what ran, and the Test cases line uses
+    comparison; a one-version page's title and Eval scope block already say what ran, and the Test cases line uses
     this sentence to leave out words it already holds. A comparison's sentence has a verb, and each version's
     label stands in quotation marks, so a label that holds "and" or reads like part of the sentence stays one
     name."""
@@ -427,15 +427,21 @@ def question_block(data):
             f'<{tag} class="question-list">{items}</{tag}></div>')
 
 
-def summary_section(data, outcome_strip=""):
-    """The verdict strip: run alert (only for a run that is not complete), about, questions, the answers and next
-    step, the "How to read this" terms, headline tiles, outcome strip."""
+def summary_section(data):
+    """The Summary card, read top-down and ending with the action: run alert (only for a run that is not complete),
+    Eval scope, questions, answers, What we learned, Next."""
     line = "" if data["run"]["status"] == "complete" else run_line(data)
     return ('<section id="summary" aria-labelledby="summary-title">'
-            '<h2 id="summary-title" class="visually-hidden">Summary</h2><div class="verdict">'
-            + line + about_block(data) + question_block(data) + answer_box(data) + terms(data) + tiles(data)
-            + outcome_strip
+            f'{heading("Summary", ident="summary-title")}<div class="verdict">'
+            + line + about_block(data) + question_block(data) + answer_box(data) + learned_row(data) + next_row(data)
             + '</div></section>')
+
+
+def results_card(data):
+    """The first card of Results: Key numbers, Glossary, Test case outcomes and Failures, each only when it has
+    content. It reuses the Summary card's frame and rows, so the two cards read alike."""
+    found = tiles(data) + terms(data) + outcome_strip(data) + failures_row(data)
+    return f'<div class="verdict results-card">{found}</div>' if found else ""
 
 
 def variant_card(data, variant):
@@ -466,7 +472,7 @@ def is_briefing(data):
 
 def has_setup_section(data):
     """A comparison and a briefing show the setup section. A one-arm run that has started does not: the title and
-    the About block say what ran, and the Test cases heading carries the rest."""
+    the Eval scope block say what ran, and the Test cases heading carries the rest."""
     return not is_one_arm(data) or is_briefing(data)
 
 
@@ -486,7 +492,7 @@ def guardrails_block(data):
 
 def setup_section(data):
     """Each version and the dataset, each stated once; a briefing adds the rules. The purpose is in the
-    summary's About block. Empty for a one-arm run that has started."""
+    summary's Eval scope block. Empty for a one-arm run that has started."""
     if not has_setup_section(data):
         return ""
     title, rules = setup_title(data), guardrails_block(data)

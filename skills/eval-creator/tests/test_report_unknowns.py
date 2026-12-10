@@ -23,6 +23,14 @@ def section(output, ident):
     return output[start:output.index("</section>", start)]
 
 
+def results_card(output):
+    """The first card of the Results section: key numbers, glossary, test case outcomes and failures."""
+    start = output.index('<div class="verdict results-card">')
+    ends = [i for i in (output.find(m, start) for m in ('<div class="results-group"', '<details class="methods"',
+                                                         "</section>")) if i != -1]
+    return output[start:min(ends)]
+
+
 class ReportUnknownsTests(unittest.TestCase):
     def setUp(self):
         self.data = json.loads((ROOT / "examples/review-demo.json").read_text())
@@ -92,7 +100,7 @@ class ReportUnknownsTests(unittest.TestCase):
         data["headline_metric_ids"] = ["correct"]
         next(r for r in data["variants"][0]["summary"] if r["metric_id"] == "correct")["value"] = None
         validate(data)
-        summary = section(render(data, "digest"), "summary")
+        summary = results_card(render(data, "digest"))
         self.assertNotIn("3/4", summary)
         self.assertNotIn("75%", summary)
         self.assertIn("Unknown", section(render(data, "digest"), "scores"))
@@ -125,7 +133,7 @@ class ReportUnknownsTests(unittest.TestCase):
     def test_the_repair_tile_counts_fit_cases_only_when_every_case_is_settled(self):
         data = self.one_arm()
         data["conclusion"]["failures"][0]["kind"] = "case-defect"
-        tile = section(render(data, "digest"), "summary")
+        tile = results_card(render(data, "digest"))
         self.assertIn("3 of 4 test cases fit", tile)
         data["variants"][0].update(status="incomplete", completed=3,
                                    results=[r for r in data["variants"][0]["results"] if r["case_id"] != "clean-change"])
@@ -136,7 +144,7 @@ class ReportUnknownsTests(unittest.TestCase):
             row["denominator"] = 3
             if row["numerator"] is not None:
                 row.update(numerator=2, value=66.7)
-        tile = section(render(data, "digest"), "summary")
+        tile = results_card(render(data, "digest"))
         self.assertIn('<dd class="tile-sub">of 4 test cases · ', tile)
         self.assertNotIn("cases fit", tile)
 
@@ -149,7 +157,7 @@ class ReportUnknownsTests(unittest.TestCase):
             variant["summary"].append({"metric_id": "tokens", "value": None, "numerator": None, "denominator": 4})
         data["headline_metric_ids"] = ["correct", "tokens"]
         validate(data)
-        self.assertIn("Time and input tokens", section(render(data, "digest"), "summary"))
+        self.assertIn("Time and input tokens", results_card(render(data, "digest")))
 
     def test_nonzero_values_that_round_to_zero_stay_apart(self):
         for unit in ("seconds", "usd", "ms", "percent", "custom"):

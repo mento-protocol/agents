@@ -1,11 +1,12 @@
-"""The author's conclusion: the answer box in the summary and the What we learned section."""
+"""The author's conclusion: the Answer, What we learned and Next rows of the summary, the Glossary and Failures rows
+of the Results card, and the Learnings in detail section."""
 import re
 
 from report_cases import WORDS, case_outcomes, glyph
 from report_html import arm_labels, esc, heading, is_one_arm, ordered_variants, prose
 
-# A baseline-only answer has no status chip: a one-version page is a baseline run, and its title and About block
-# say what ran.
+# A baseline-only answer has no status chip: a one-version page is a baseline run, and its title and Eval scope
+# block say what ran.
 STATUS_LABELS = {
     "improvement": "Improvement",
     "regression": "Regression",
@@ -37,26 +38,58 @@ KIND_TERMS = {
     "fair-failure": "The version really failed what the test case asks. The test case stays.",
     "case-defect": "The test case is wrong. Its failures say nothing about the version. Repair the test case.",
 }
+# Every word the Glossary row can define on its own. An author's `terms` entry may not define one of them again.
+PAGE_TERMS = (tuple(term for term, _ in TERMS) + tuple(term for term, _, _ in CHECK_TERMS)
+              + tuple(KIND_LABELS[k] for k in TERM_KIND_ORDER) + tuple(WORDS[k] for k in CHANGE_TERMS))
 
 
-def next_line(data, conclusion):
-    """The first next step, with a link to the full list when there are more; nothing when the author gave none.
-    Its label is the card's label and its text has an element of its own, so the two sit on the card's two
-    columns like every other block."""
-    steps = conclusion.get("next_steps") or []
+def all_link(count, target, noun):
+    """` Both next steps` or ` All 3 learnings`: the link from a summary row to the full list, for two or more."""
+    if count < 2:
+        return ""
+    words = "Both" if count == 2 else f"All {count}"
+    return f' <a href="#{target}">{words} {noun}</a>'
+
+
+def next_row(data):
+    """The summary's Next row: the first next step, with a link to the full list when there are more; nothing when
+    the author gave none. It is a plain row of its own, after What we learned, so the card ends with the action."""
+    steps = (data.get("conclusion") or {}).get("next_steps") or []
     if not steps:
         return ""
-    first = prose(data, steps[0])
-    count = "Both" if len(steps) == 2 else f"All {len(steps)}"
-    more = f' <a href="#next-steps">{count} next steps</a>' if len(steps) >= 2 else ""
-    return (f'<p class="verdict-next"><span class="label">Next</span> '
-            f'<span class="next-text">{first}{more}</span></p>')
+    more = all_link(len(steps), "next-steps", "next steps")
+    return (f'<div class="verdict-next"><p class="label">Next</p>'
+            f'<p class="next-text">{prose(data, steps[0])}{more}</p></div>')
+
+
+def learned_text(data):
+    """The explanation (`conclusion.text`) when the summary shows it as What we learned, else None. It shows only
+    when it differs from the answer; without `answer` or `answers` the answer row already shows it. Per-question
+    answers never equal the explanation, so it always shows with them."""
+    conclusion = data.get("conclusion")
+    if not conclusion:
+        return None
+    if "answers" not in conclusion and ("answer" not in conclusion or conclusion["text"] == conclusion["answer"]):
+        return None
+    return conclusion["text"]
+
+
+def learned_row(data):
+    """The summary's What we learned row: the author's two or three sentences that sum up the run, with a link to
+    the numbered learnings in Learnings in detail when there are two or more."""
+    text = learned_text(data)
+    if text is None:
+        return ""
+    # Two or more learnings always render the Learnings in detail section, so the link always has a target.
+    more = all_link(len(data["conclusion"].get("learnings") or []), "conclusion", "learnings")
+    return (f'<div class="verdict-learned"><p class="label">What we learned</p>'
+            f'<p class="learned-text">{prose(data, text)}{more}</p></div>')
 
 
 def answer_box(data):
-    """The answers, the status word (none for a baseline-only run) and the next step; empty until a conclusion
-    exists. With `answers`, each question has its own numbered answer, in the order of `questions`; otherwise one
-    answer (or the explanation when there is none) answers the decision."""
+    """The answers and the status word (none for a baseline-only run); empty until a conclusion exists. With
+    `answers`, each question has its own numbered answer, in the order of `questions`; otherwise one answer (or the
+    explanation when there is none) answers the decision. The next step has a row of its own."""
     conclusion = data.get("conclusion")
     if not conclusion:
         return ""
@@ -72,15 +105,7 @@ def answer_box(data):
     label = "Answers" if len(answers) > 1 else "Answer"
     return (f'<div class="answer answer-{esc(status)}">'
             f'<p class="answer-head"><span class="label">{label}</span>{chip}</p>'
-            f'{body}{next_line(data, conclusion)}</div>')
-
-
-def lead(data, conclusion):
-    """The explanation, only when it differs from the answer shown in the summary. Per-question answers never
-    equal the explanation, so it always shows with them."""
-    if "answers" not in conclusion and ("answer" not in conclusion or conclusion["text"] == conclusion["answer"]):
-        return ""
-    return f'<p class="conclusion-lead">{prose(data, conclusion["text"])}</p>'
+            f'{body}</div>')
 
 
 def learnings(data, conclusion):
@@ -135,19 +160,25 @@ def row(label, body, ident=""):
     return f'<div class="conclusion-row"{id_attr}><dt class="label">{label}</dt><dd>{body}</dd></div>'
 
 
+def failures_row(data):
+    """The Results card's Failures row: every reviewed failure, case defects first. Its `failures` anchor is the
+    target of the test case rows' "Read the cause and action" links. Empty without reviewed failures."""
+    if not (data.get("conclusion") or {}).get("failures"):
+        return ""
+    outcomes = case_outcomes(data)
+    items = "".join(failure_item(data, f, outcomes) for f in ordered_failures(data))
+    return (f'<div class="verdict-failures" id="failures"><p class="label">Failures</p>'
+            f'<ul class="failure-list">{items}</ul></div>')
+
+
 def rows(data):
-    """Labelled rows in a fixed order: Learnings, Failures, the author's findings, Limits, Next steps (two or
-    more)."""
+    """Labelled rows in a fixed order: Learnings, the author's findings, Limits, Next steps (two or more). The
+    failures are in the Results card."""
     conclusion = data["conclusion"]
     found = []
     points = learnings(data, conclusion)
     if points:
         found.append(row("Learnings", points))
-    failures = ordered_failures(data)
-    if failures:
-        outcomes = case_outcomes(data)
-        items = "".join(failure_item(data, f, outcomes) for f in failures)
-        found.append(row("Failures", f'<ul class="failure-list">{items}</ul>', "failures"))
     for finding in conclusion.get("findings", []):
         # A constant note, so a reported-check count never reads as the required-check count beside it.
         note = f'<p class="finding-note">{REPORTED_NOTE}</p>' if CHECK_TERMS[0][1].search(finding["label"]) else ""
@@ -171,31 +202,37 @@ def page_text(data):
     return " ".join(parts)
 
 
-def terms(data):
-    """The "How to read this" row in the summary: test case and trial always; each other word only when the page
-    shows it. Each definition stays short, so the row fits the first screen."""
+def page_terms(data):
+    """The page's own terms as (term, meaning) pairs: test case and trial always; each other word only when the
+    page shows it."""
     kinds = {f["kind"] for f in (data.get("conclusion") or {}).get("failures", [])}
     text = page_text(data)
     shown = {o["shown"] for o in case_outcomes(data).values()}
     entries = list(TERMS) + [(term, meaning) for term, pattern, meaning in CHECK_TERMS if pattern.search(text)]
     entries += [(KIND_LABELS[k], KIND_TERMS[k]) for k in TERM_KIND_ORDER if k in kinds]
     entries += [(WORDS[k], meaning) for k, meaning in CHANGE_TERMS.items() if k in shown]
-    body = "".join(f"<div><dt>{term}</dt><dd>{text}</dd></div>" for term, text in entries)
-    return f'<div class="verdict-terms"><p class="label">How to read this</p><dl class="terms">{body}</dl></div>'
+    return entries
+
+
+def terms(data):
+    """The Glossary row of the Results card: first the words the eval coined (the author's `terms`), then the
+    page's own terms. Each definition stays short, so the row stays a quick reference."""
+    own = "".join(f"<div><dt>{esc(t['term'])}</dt><dd>{prose(data, t['meaning'])}</dd></div>"
+                  for t in data.get("terms") or [])
+    body = own + "".join(f"<div><dt>{term}</dt><dd>{text}</dd></div>" for term, text in page_terms(data))
+    return f'<div class="verdict-terms"><p class="label">Glossary</p><dl class="terms">{body}</dl></div>'
 
 
 def has_conclusion_section(data):
-    conclusion = data.get("conclusion")
-    return bool(conclusion) and bool(lead(data, conclusion) or rows(data))
+    """True when Learnings in detail has a row: learnings, a finding, limits or two or more next steps."""
+    return bool(data.get("conclusion")) and bool(rows(data))
 
 
 def conclusion_section(data):
-    """What we learned: the intro, then one card of labelled rows, the numbered learnings first. Empty when the
-    answer box already says everything."""
+    """Learnings in detail: one card of labelled rows, the numbered learnings first. Empty when the summary already
+    says everything."""
     if not has_conclusion_section(data):
         return ""
-    found = rows(data)
-    listing = f'<dl class="conclusion-rows">{"".join(found)}</dl>' if found else ""
     return (f'<section id="conclusion" aria-labelledby="conclusion-title">'
-            f'{heading("What we learned", ident="conclusion-title")}'
-            f'{lead(data, data["conclusion"])}{listing}</section>')
+            f'{heading("Learnings in detail", ident="conclusion-title")}'
+            f'<dl class="conclusion-rows">{"".join(rows(data))}</dl></section>')

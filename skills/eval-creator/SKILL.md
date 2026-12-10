@@ -259,7 +259,7 @@ terms test case, trial, trials per test case, eval run and
 version; never call a test case a task, sample or candidate. Supply `subject`
 (what is under test) and `purpose` (why this run exists and which decision it
 feeds) so a reader who knows nothing sees both in the first screen.
-Keep "About this eval" to at most three paragraphs of at most two sentences
+Keep "Eval scope" to at most three paragraphs of at most two sentences
 each: `subject` is the first paragraph, and a blank line in `purpose` starts a
 new one. The renderer prints a warning past either limit; a finished page has
 no warning. Write `subject` as full sentences that say what the thing under
@@ -285,8 +285,9 @@ a tile already shows, and do not contradict the tiles. Supply
 `conclusion.answers` when the report has `questions`; use `conclusion.answer`
 only for a report that has none, because the two fields exclude each other.
 Use `text`
-for a one-paragraph intro and `learnings` for what the run taught, one point
-per item. Existing reports can use `text` alone. In `text`, `learnings` and
+for "What we learned" in the Summary card: two or three sentences that sum up
+the run. The renderer warns past three sentences. Use `learnings` for what the
+run taught, one point per item. Existing reports can use `text` alone. In `text`, `learnings` and
 findings, give each sentence at most one measure; when you cite a number that
 a tile shows, use the same unit and rounding, such as `1.73M tokens` and
 `3 min 7 s`. Say what each count counts. Give each number its noun and its
@@ -312,7 +313,9 @@ failed test case in `failures` with its kind and cause. Repair a defective test
 case and rerun it before you render the final report: a final report lists no
 test case that needs repair, so a `case-defect` failure belongs only in an
 interim report. Use `findings` for other labelled results and `limits` for what
-the run cannot show. Define a harness word where it first appears. Write `title` as the run
+the run cannot show. Define a harness word where it first appears. Put each word
+that the eval coined into `terms`, at most six; the Glossary shows them. Still
+introduce each actor in the text. Write `title` as the run
 and its main result in about 80 characters; do not start with `Results:` or use
 arm IDs such as `A`. Color the answer by its conclusion: green for improvement, red for regression,
 amber for inconclusive, blue for baseline-only, and gray for incomplete. Each

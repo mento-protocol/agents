@@ -145,6 +145,14 @@ def section(output, ident):
     return output[start:output.index("</section>", start)]
 
 
+def results_card(output):
+    """The first card of the Results section: key numbers, glossary, test case outcomes and failures."""
+    start = output.index('<div class="verdict results-card">')
+    ends = [i for i in (output.find(m, start) for m in ('<div class="results-group"', '<details class="methods"',
+                                                         "</section>")) if i != -1]
+    return output[start:min(ends)]
+
+
 def group(scores, ident):
     start = scores.index(f'<div class="results-group" id="{ident}">')
     end = scores.find('<div class="results-group"', start + 1)
@@ -155,7 +163,7 @@ class BandPageTests(unittest.TestCase):
     def test_passed_tile_carries_a_bar(self):
         data = one_arm(demo())
         data["headline_metric_ids"] = ["correct"]
-        summary = section(render(data, "digest"), "summary")
+        summary = results_card(render(data, "digest"))
         passed = summary[summary.index(">Passed"):]
         self.assertIn('<dd class="tile-value numeric">3/4</dd><dd class="tile-sub">'
                       '<span class="band band-3" style="--fill:0.750">'

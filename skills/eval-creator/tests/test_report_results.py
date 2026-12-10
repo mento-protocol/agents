@@ -19,6 +19,14 @@ def section(output, ident):
     return output[start:output.index("</section>", start)]
 
 
+def results_card(output):
+    """The first card of the Results section: key numbers, glossary, test case outcomes and failures."""
+    start = output.index('<div class="verdict results-card">')
+    ends = [i for i in (output.find(m, start) for m in ('<div class="results-group"', '<details class="methods"',
+                                                         "</section>")) if i != -1]
+    return output[start:min(ends)]
+
+
 def block(text, start_marker, end_marker):
     start = text.index(start_marker)
     return text[start:text.index(end_marker, start)]
@@ -81,7 +89,7 @@ class ReportResultsTests(unittest.TestCase):
         scores = section(output, "scores")
         self.assertEqual(re.findall(r'data-metric="([^"]+)"', scores), ["correct", "found"])
         for ident in ("missed", "unsupported"):
-            self.assertIn(f'id="tip-tile-{ident}"', section(output, "summary"))
+            self.assertIn(f'id="tip-tile-{ident}"', results_card(output))
         # A comparison table needs every metric, so it keeps the headline metrics too.
         rows = re.findall(r'<tr role="row"><th scope="row" role="rowheader"><strong>([^<]+)', section(
             render(self.data, "digest"), "scores"))
@@ -157,7 +165,7 @@ class ReportResultsTests(unittest.TestCase):
             validate(data)
             with self.subTest(aggregation=aggregation):
                 data["headline_metric_ids"] = ["correct", "tokens"]
-                summary = section(render(data, "digest"), "summary")
+                summary = results_card(render(data, "digest"))
                 tile = block(summary, 'aria-label="About ' + label + '"', "</div>")
                 self.assertIn('title="1,732,419.25">1.73M</span></dd>', tile)
                 if sub:
@@ -183,9 +191,9 @@ class ReportResultsTests(unittest.TestCase):
         data["headline_metric_ids"] = ["correct", "tokens", "answer_seconds"]
         output = render(data, "digest")
         self.assertNotIn("(seconds)", output)
-        self.assertIn('<dt>Time to <span class="label-end">answer<span class="has-info">', section(output, "summary"))
-        self.assertIn("3 min 7 s", section(output, "summary"))
-        tile = block(section(output, "summary"), '<dt>Tokens per <span class="label-end">trial', "</div>")
+        self.assertIn('<dt>Time to <span class="label-end">answer<span class="has-info">', results_card(output))
+        self.assertIn("3 min 7 s", results_card(output))
+        tile = block(results_card(output), '<dt>Tokens per <span class="label-end">trial', "</div>")
         self.assertIn("1.73M", tile)
         # The tiles show the three headline metrics, so Results does not repeat them.
         self.assertNotIn('data-metric="answer_seconds"', section(output, "scores"))
@@ -388,7 +396,7 @@ class ReportResultsTests(unittest.TestCase):
                       '<a href="#case-missing-check">missing-check</a></span>', stat)
         # As a headline tile the metric leaves the stat grid, so the tile names the missing trial itself.
         data["headline_metric_ids"] = ["correct", "unsupported"]
-        tile = block(section(render(data, "digest"), "summary"), '<dt>False <span class="label-end">findings', "</div>")
+        tile = block(results_card(render(data, "digest")), '<dt>False <span class="label-end">findings', "</div>")
         self.assertIn('<dd class="tile-note"><span class="partial">1 trial without a value · test case '
                       '<a href="#case-missing-check">missing-check</a></span></dd>', tile)
 

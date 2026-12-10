@@ -239,14 +239,15 @@ class CssFloorTests(unittest.TestCase):
         self.assertIn("display: block", self.rule(".tile-arm"))
 
     def test_the_answer_follows_the_questions_in_the_page_itself(self):
-        """The reading order is the markup order, on a phone too: an unfinished-run line, About, the questions, the
-        answer, the terms, the tiles and the outcome strip. No rule reorders the card."""
+        """The reading order is the markup order, on a phone too: an unfinished-run line, Eval scope, the questions,
+        the answer, What we learned and Next; then, in Results, the tiles, the glossary, the outcome strip and the
+        failures. No rule reorders a card."""
         phone = CSS[CSS.index("@media (max-width: 700px)"):]
         self.assertIsNone(re.search(r"(?<![-\w])order:", phone))
         output = render(demo(), "digest")
         summary = output[output.index('<section id="summary"'):]
-        parts = ["verdict-about", "verdict-question", 'class="answer ', "verdict-terms", "verdict-tiles",
-                 "outcome-strip"]
+        parts = ["verdict-about", "verdict-question", 'class="answer ', "verdict-learned", "verdict-next",
+                 "verdict-tiles", "verdict-terms", "outcome-strip", "verdict-failures"]
         self.assertEqual(sorted(parts, key=summary.index), parts)
         self.assertIn(".demo-more {\n    display: none;", phone)
         output = render(demo(), "digest")
@@ -408,19 +409,20 @@ class InfoTipTests(unittest.TestCase):
         self.assertIn("--space-5: 24px;", CSS)
 
     def test_summary_card_rows_share_two_columns_and_a_label_per_block(self):
-        """From 960 px every row of the card, and the Next line inside the answer band, uses the same two columns:
-        the label on the left, the content on the right. So the card has one label edge and one content edge. The
-        numbers of the questions and answers hang to the left of the text, and the band runs from edge to edge of
-        the card. No block has columns of its own except the tiles, and no term or tile has a rule above it."""
+        """From 960 px every row of both cards uses the same two columns: the label on the left, the content on the
+        right. So a card has one label edge and one content edge. The numbers of the questions and answers hang to
+        the left of the text, and the band runs from edge to edge of the card. No block has columns of its own
+        except the tiles, and no term or tile has a rule above it."""
         wide = CSS[CSS.index("@media (min-width: 960px)"):]
-        rows = rule(wide, "  .verdict > :not(.run-line),\n  .verdict-next")
+        rows = rule(wide, "  .verdict > :not(.run-line)")
         for declaration in ("display: grid;", "grid-template-columns: 11rem minmax(0, 1fr);", "column-gap: 2.5rem;",
                             "align-items: baseline;"):
             self.assertIn(declaration, rows)
         # Below 960 px a row is a plain block: the label sits above its content.
         for selector in (".verdict", ".verdict > *"):
             self.assertNotIn("display", rule(CSS, selector))
-        self.assertIn("grid-template-columns: subgrid;", rule(CSS[CSS.index(".next-text {"):], "  .verdict-next"))
+        # Next is a plain row of its own now, not a second row inside the answer band.
+        self.assertNotIn("subgrid", CSS[CSS.index("\n.answer {"):CSS.index("/* Learnings in detail:")])
         self.assertIn("grid-column: 2;", rule(wide, "  .outcome-strip > :not(.label)"))
         self.assertNotIn("grid-template-columns", rule(CSS, ".about-text"))
         numbered = rule(CSS, "ol.question-list,\n.answer-list")
@@ -437,8 +439,10 @@ class InfoTipTests(unittest.TestCase):
         output = render(demo(), "digest")
         summary = output[output.index('<section id="summary"'):output.index("</section>", output.index('<section id="summary"'))]
         self.assertEqual(re.findall(r'class="label">([^<]+)<', summary),
-                         ["About this eval", "Question", "Answer", "Next", "How to read this", "Key numbers",
-                          "Test case outcomes"])
+                         ["Eval scope", "Question", "Answer", "What we learned", "Next"])
+        card = output[output.index('<div class="verdict results-card">'):output.index('<div class="results-group"')]
+        self.assertEqual(re.findall(r'class="label">([^<]+)<', card),
+                         ["Key numbers", "Glossary", "Test case outcomes", "Failures"])
 
     def test_the_card_content_uses_three_sizes_two_weights_and_one_number_style(self):
         """The content column has three sizes on a 4 px line grid: small 14 on 20, body 16 on 24 and lead 18 on 28.
@@ -452,7 +456,7 @@ class InfoTipTests(unittest.TestCase):
             self.assertIn(declaration, label)
             self.assertIn(declaration, status)
         self.assertNotIn(".verdict-key", CSS)
-        self.assertIn('<p class="verdict-next"><span class="label">Next</span> <span class="next-text">',
+        self.assertIn('<div class="verdict-next"><p class="label">Next</p><p class="next-text">',
                       render(demo(), "digest"))
         card = rule(CSS, ".verdict")
         for declaration in ("--small-lh: 1.25rem;", "--body-lh: 1.5rem;", "--lead-lh: 1.75rem;"):
@@ -470,12 +474,13 @@ class InfoTipTests(unittest.TestCase):
             with self.subTest(selector=selector):
                 self.assertIn("font-size: var(--fs-2);", rule(CSS, selector))
                 self.assertIn("line-height: var(--small-lh);", rule(CSS, selector))
-        # About and the Next line keep the page's body size and take the body line.
-        for body in (rule(CSS, ".about-text p"), rule(CSS[CSS.index("\n.answer-text {"):], ".verdict-next")):
+        # Eval scope, What we learned, Next and the failures keep the page's body size and take the body line.
+        for body in (rule(CSS, ".about-text p"), rule(CSS, ".learned-text,\n.next-text"),
+                     rule(CSS, ".verdict-failures")):
             self.assertNotIn("font-size", body)
             self.assertIn("line-height: var(--body-lh);", body)
         # No other size or weight is declared between the card's first rule and the next section's.
-        block = CSS[CSS.index("/* Verdict strip, in reading order"):CSS.index("/* What we learned:")]
+        block = CSS[CSS.index("/* The Summary card, in reading order"):CSS.index("/* Learnings in detail:")]
         self.assertEqual(set(re.findall(r"font-size: var\((--fs-\d)\)", block)), {"--fs-1", "--fs-2", "--fs-4"})
         self.assertEqual(set(re.findall(r"font-weight: (\d+)", block)), {"400", "600", "750"})
         self.assertNotIn("font-style", block)
@@ -493,7 +498,7 @@ class InfoTipTests(unittest.TestCase):
         gaps = phone[phone.index("A wrapped question takes two lines"):]
         self.assertEqual(rule(gaps, "  .answer-list").strip(), rule(gaps, "  .question-list").strip())
 
-    def test_what_we_learned_is_one_card_built_like_the_summary_card(self):
+    def test_learnings_in_detail_is_one_card_built_like_the_summary_card(self):
         """The section's card has the summary card's frame, rows, columns and label, so the two read as one
         system. Its rows have no rules inside, and its text uses the same three sizes and two weights."""
         card, frame = rule(CSS, ".verdict"), rule(CSS, ".conclusion-rows")
@@ -504,10 +509,10 @@ class InfoTipTests(unittest.TestCase):
             self.assertIn(declaration, frame)
         self.assertEqual(rule(CSS, ".conclusion-row + .conclusion-row").strip(), rule(CSS, ".verdict > * + *").strip())
         self.assertIn("padding-block: var(--space-5);", rule(CSS, ".conclusion-row"))
-        block = CSS[CSS.index("/* What we learned:"):CSS.index("/* How to read this:")]
+        block = CSS[CSS.index("/* Learnings in detail:"):CSS.index("/* Glossary:")]
         wide = block[block.index("@media (min-width: 960px)"):]
         columns = rule(CSS[CSS.index("@media (min-width: 960px)", CSS.index("\n.verdict {")):],
-                       "  .verdict > :not(.run-line),\n  .verdict-next")
+                       "  .verdict > :not(.run-line)")
         self.assertEqual(rule(wide, "  .conclusion-row").strip(), columns.strip())
         # The label is the summary card's label, not a second style.
         self.assertNotIn(".conclusion-row dt", CSS)
@@ -527,7 +532,8 @@ class InfoTipTests(unittest.TestCase):
         self.assertEqual(set(re.findall(r"font-size: var\((--fs-\d)\)", block)), {"--fs-2", "--fs-4"})
         self.assertEqual(set(re.findall(r"font-weight: (\d+)", block)), {"400", "600"})
         self.assertNotIn("monospace", block)
-        self.assertNotIn("font-size", rule(CSS, ".conclusion-lead"))
+        # The section has no intro: What we learned shows in the summary.
+        self.assertNotIn(".conclusion-lead", CSS)
         self.assertIn("line-height: var(--lead-lh);", rule(CSS, ".learning-list"))
         self.assertIn("font-size: var(--fs-4);", rule(CSS, ".learning-list"))
         self.assertIn("font-weight: 600;", rule(CSS, ".failure-title"))

@@ -11,7 +11,7 @@ python3 <skill-dir>/scripts/render_report.py \
 
 The page and this format use one set of terms. A **test case** is one input
 for the agent, with the checks that decide whether a trial passes. The page's
-"How to read this" row defines a test case as "One input for the agent"; in
+"Glossary" row defines a test case as "One input for the agent"; in
 every field you write, the name is "test case", never task, sample or candidate.
 A **trial** is one attempt at one test case. State
 **trials per test case** for repetitions. An **eval run** executes the selected
@@ -27,10 +27,11 @@ tooltip under the pointer until the pointer leaves it; the page reads in full
 without it. The Content Security Policy allows that script
 by its SHA-256 hash and nothing else. Open the page in a browser. Test case outputs,
 grading reasons and search remain in the framework export. The page opens with
-a summary: what the eval is about, the questions, the answers, the next step, the
-"How to read this" row, headline numbers and the outcome strip; a run that is not
-complete also shows one line of run progress. The sections below it follow the order in
-"Page layout".
+the Summary card: the eval scope, the questions, the answers, what we learned
+and the next step; a run that is not complete also shows one line of run
+progress. The Results section follows. It opens with a second card: the
+headline numbers, the glossary, the outcome strip and the failures. The
+sections follow the order in "Page layout".
 In visible text and in hover titles, the page shows a macOS or Linux home
 folder (the user's folder under `Users` or `home` at the root, with or without
 a path after it) as `~`. A `file://` address of a home folder in text
@@ -71,41 +72,53 @@ One template renders every run. The page has these parts, in order:
    version's label in quotation marks:
    `This eval compares “<baseline>” (the baseline) with “<candidate>” on N test cases.`
    The author does not write it. A one-version page has no subtitle, because
-   the title and the About block already say what ran.
-2. Summary: the run line (only for a run that is not complete), "About this
-   eval" (`subject`, then each paragraph of `purpose`), the questions, the answers with their
-   `Next` line, the "How to read this" row, the tiles under the label "Key
-   numbers", and the outcome strip under the label "Test case outcomes". Every
-   block of the card is one row with the same small uppercase label. The same
-   order holds on a phone. From 960 px every row has the same two columns: the
-   label on the left and the content on the right, so the card has one label
-   edge and one content edge. Below 960 px the label sits above its content. A
-   hairline splits the rows. The About paragraphs sit one under the other at
-   reading width. The content column has three text sizes: small (14 px on a
-   20 px line) for the terms, the tile labels and sub-lines and the count
-   line; body (16 on 24) for About and the `Next` line; lead (18 on 28) for the
-   questions, the answers and the tile values. It has two weights: regular for
-   sentences, and semibold for an answer, a tile value, a term, a tile label
-   and the count line. A question and its answer have the same size and differ
-   by weight alone. With `questions`, each question
+   the title and the Eval scope block already say what ran.
+2. Summary: a card under the visible title "Summary". Its rows, in order: the
+   run line (only for a run that is not complete), "Eval scope" (`subject`,
+   then each paragraph of `purpose`), the questions, the answers, "What we
+   learned" and "Next". The card ends with the next step. Every row of the
+   card has the same small uppercase label. The same order holds on a phone.
+   From 960 px every row has the same two columns: the label on the left and
+   the content on the right, so the card has one label edge and one content
+   edge. Below 960 px the label sits above its content. A hairline splits the
+   rows. The Eval scope paragraphs sit one under the other at reading width.
+   The content column has three text sizes: small (14 px on a 20 px line) for
+   the terms, the tile labels and sub-lines and the count line; body (16 on
+   24) for Eval scope, What we learned, Next and the failures; lead (18 on 28)
+   for the questions, the answers and the tile values. It has two weights:
+   regular for sentences, and semibold for an answer, a tile value, a term, a
+   tile label and the count line. A question and its answer have the same size
+   and differ by weight alone. With `questions`, each question
    shows on a line of its own at the same size, and the label reads
    "Questions" for two or more, which are numbered; `decision` is then not
    shown. The answer box is the card's one tinted row: a band from edge to edge
    of the card. With `conclusion.answers`, the answers show in that band under
    the questions, numbered the same way, one answer per question; a single
-   question has no number. The label then reads "Answers". The `Next` line is a
-   second row of the band, with its own label. A number has one style in both
-   lists: as large as its text, regular and muted. It hangs to the left of the
-   text, so every line of text starts at the content edge; a phone indents the
-   two lists instead. The "How to read this"
-   row is a short glossary: one line per term, the term on the left and its
-   meaning beside it. The tiles sit two per row, and in one row from 1200 px,
+   question has no number. The label then reads "Answers". A number has one
+   style in both lists: as large as its text, regular and muted. It hangs to
+   the left of the text, so every line of text starts at the content edge; a
+   phone indents the two lists instead. "What we learned" shows
+   `conclusion.text` as body text. It shows only when the text differs from
+   the answer. When `learnings` has two or more items, the row ends with a link
+   to Learnings in detail, such as `All 3 learnings` (`Both learnings` for
+   two). "Next" is a plain row: the first next step, and a link such as
+   `All 3 next steps` (`Both next steps` for two) when there are more. Without
+   a next step the card has no Next row. A complete run shows no run line;
+   any other run puts it first, with its status in words, and keeps stage,
+   budget and plan behind it.
+3. Results: first one card, built like the Summary card: the same frame, rows,
+   columns, sizes and weights. Its rows, in order: the tiles under the label
+   "Key numbers", the "Glossary" row, the outcome strip under the label "Test
+   case outcomes", and "Failures". A row without content is left out, so a
+   briefing has no tiles and no failures. The "Glossary" row is a short list:
+   one line per term, the term on the left and its meaning beside it. It shows
+   the author's `terms` first, then the page's own terms, each in a few words.
+   The tiles sit two per row, and in one row from 1200 px,
    where each tile is as wide as its text; five tiles go three and two. A term
    and a tile have no rule of their own. The tiles are up to 4
    headline numbers, then the cost tile (described below) and the repair tile
-   when they apply. The summary holds at most 5 tiles; when both extra tiles
-   apply, the last headline number drops. The "How to read this" row defines
-   each word the page uses in a few words.
+   when they apply. The card holds at most 5 tiles; when both extra tiles
+   apply, the last headline number drops.
    The outcome metric's tile is labelled `Passed`, with a value such as `14/16`
    and the sub-label `87.5% of 16 trials`; it says `graded trials` only when
    some planned trials have no grade. A tile whose metric says what it
@@ -126,21 +139,13 @@ One template renders every run. The page has these parts, in order:
    button named `About <label>`; its tip shows on hover and on keyboard
    focus. Escape hides it while focus stays on the button, or, for a tip that
    the pointer opened, until the pointer leaves the icon. The label's
-   last word and the icon never wrap apart. A complete run shows no run line; any other run
-   puts it first, with its status in words, and keeps stage, budget and plan
-   behind it. The cells of the outcome strip and the count line under them sit
-   24 px apart.
-3. What we learned: `text` as a one-paragraph intro (when it differs from the
-   answer), then one card of labelled rows: Learnings (the numbered
-   `learnings`), Failures, findings, Limits, Next steps. The card is built
-   like the summary card: the same frame, the same two columns from 960 px
-   with the uppercase label on the left, a hairline between rows, and the same
-   three text sizes and two weights. The learnings are lead text; the other
-   rows are body text; a failure's `Action:` line, its version name and a
-   note are small. Numbers and bullets are muted and hang to the left of the
-   text, as in the summary; a phone indents the lists. A single limit has no
-   bullet. A row has no rules inside: space parts one failure from the next.
-4. Results: "Quality of the solutions" and "Cost per trial" (plain "Cost" when
+   last word and the icon never wrap apart. The cells of the outcome strip and
+   the count line under them sit 24 px apart. The Failures row lists each
+   reviewed failure, case defects first. Its anchor is `#failures`, the target
+   of the "Read the cause and action" link in a test case row. A failure's
+   `Action:` line and its version name are small. The row has no rules inside:
+   space parts one failure from the next.
+   After the card come "Quality of the solutions" and "Cost per trial" (plain "Cost" when
    a cost metric is not a per-trial mean), grader agreement, and
    "Totals for the whole run", which a complete run opens with its elapsed
    time, and adds "Cost at API list prices" when `list_price_usd` is
@@ -149,6 +154,16 @@ One template renders every run. The page has these parts, in order:
    has one caption under its heading. A comparison adds the closed "How these
    results were measured" disclosure with the results note and the
    guardrails; a one-arm page shows no results note.
+4. Learnings in detail: one card of labelled rows: Learnings (the numbered
+   `learnings`), findings, Limits, Next steps. The section renders only when
+   one of these rows exists. The summary already shows `text` and the Results
+   card shows the failures, so this section repeats neither. The card is built
+   like the summary card: the same frame, the same two columns from 960 px
+   with the uppercase label on the left, a hairline between rows, and the same
+   three text sizes and two weights. The learnings are lead text; the other
+   rows are body text; a note is small. Numbers and bullets are muted and hang
+   to the left of the text, as in the summary; a phone indents the lists. A
+   single limit has no bullet. The nav link reads "Learnings".
 5. Test cases: the controls (a failed-only filter with its status line, and
    Expand all and Collapse all; the three need the script), then the test case
    list in groups: "Failed · N", "Not graded · N" and "Passed · N". A failed
@@ -159,7 +174,7 @@ One template renders every run. The page has these parts, in order:
    changes, and the dataset with its provenance. Its heading is
    "Versions compared" for a comparison and "What will run" for a one-arm
    briefing. A one-arm run that has started has no setup section: the title
-   and the About block say what ran, and one short quiet line under the Test
+   and the Eval scope block say what ran, and one short quiet line under the Test
    cases heading says what the version is (its `changes`, without an entry
    that only names the baseline or the version and its test case count) and
    the runtime, each part of the runtime once, such as
@@ -187,7 +202,7 @@ One template renders every run. The page has these parts, in order:
    the source digest and the offline notice are `meta` tags in the head.
 
 A planned run (`run.status` is `planned`) is a briefing. It moves the setup
-section directly after the summary, before What we learned and Results, and
+section directly after the summary, before Results and Learnings in detail, and
 shows the guardrails there as an open list, "Rules this eval follows". The
 methods disclosure then leaves them out, so the page lists them once. On a
 one-arm briefing the setup heading is "What will run". So the first screen
@@ -195,8 +210,8 @@ answers what runs, on which test cases, which version is live, which candidates
 are compared, and what must not regress. Every other status keeps the order
 above.
 
-A one-arm run shows each metric group as a stat grid. A metric that a summary
-tile shows is not repeated there. Each stat shows its label, its value and a
+A one-arm run shows each metric group as a stat grid. A metric that a headline
+tile in the Results card shows is not repeated there. Each stat shows its label, its value and a
 short coverage line, such as `0 of 16 trials`. Its info icon shows the
 metric's `summary` (or a short first sentence of `definition`), the
 direction in words ("Higher is better." or "Lower is better.") and, as on a
@@ -211,7 +226,7 @@ so write a `summary` for every metric. Words that every stat in a group shares, 
 
 A one-arm page shows a colour scale for each rate: a `percent` or `fraction`
 metric whose direction is `higher` or `lower`. A short bar under the value of
-each such stat, and in the sub-line of each such summary tile (such as
+each such stat, and in the sub-line of each such headline tile (such as
 "Passed"), shows the value and how close the value is to the best possible. In
 a tile the bar stands before the words on a wide screen and above them on a
 narrow one, so it never adds a row of its own. The bar's length shows
@@ -329,8 +344,9 @@ All of these are optional. A report without them stays valid.
 
 | Field                                | Meaning                                                                                                                                                                                                              |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `subject`                            | 1 to 300 characters: one or two full sentences that say what is under test and what it does, such as the app or skill and its kind of work. Shown first under "About this eval", before `purpose`.                   |
+| `subject`                            | 1 to 300 characters: one or two full sentences that say what is under test and what it does, such as the app or skill and its kind of work. Shown first under "Eval scope", before `purpose`.                        |
 | `questions`                          | 1 to 4 questions (200 characters each), one question of the decision per item. Shown under "Question" (or "Questions") instead of `decision`, one per line; `decision` stays required for older readers.             |
+| `terms`                              | 1 to 6 objects, each `term` (1 to 40 characters) and `meaning` (1 to 160). Shown first in "Glossary". Terms are unique, case ignored; a term the page defines itself is an error.                                    |
 | `conclusion.answers`                 | 1 to 4 answers (300 characters each), one per question in `questions`, in the same order. Shown numbered in one box under the questions. Replaces `answer`; `questions` must have the same count.                    |
 | `variants[].usage.list_price_usd`    | Nonnegative number or null: what all trials would cost at API list prices, in US dollars. Adds the total "Cost at API list prices". Unknown stays unknown.                                                           |
 | `variants[].overhead.list_price_usd` | Nonnegative number or null: what setup and grading would cost at API list prices. Adds "Setup and grading cost at API list prices".                                                                                  |
@@ -338,11 +354,11 @@ All of these are optional. A report without them stays valid.
 | `outcome_metric`                     | ID of the metric that decides pass or fail for each test case. It must be a `percent` or `fraction` metric with `aggregation: "binary_mean"` and direction `higher`. Default: the first metric that meets this rule. |
 | `metrics[].group`                    | `quality` or `cost`. Default from the unit: tokens, dollars, time, requests, calls and turns are `cost`; every other unit is `quality`.                                                                              |
 | `metrics[].summary`                  | 1 to 160 characters: what the number measures, in plain words, shown in the metric's info tooltip. For a time metric, say what is timed and per what. Default: the first sentence of `definition` when it fits.      |
-| `conclusion.learnings`               | 1 to 6 learnings (300 characters each), one point each, shown as a numbered list under "What we learned", after the intro.                                                                                           |
+| `conclusion.learnings`               | 1 to 6 learnings (300 characters each), one point each, shown as a numbered list under "Learnings in detail".                                                                                                        |
 | `conclusion.failures`                | One entry per failed test case. See below.                                                                                                                                                                           |
 | `conclusion.findings`                | 1 to 6 labelled results, each `label` (40 characters at most, unique) and `text` (480 at most).                                                                                                                      |
 | `conclusion.limits`                  | 1 to 5 sentences (240 characters each) on what the run cannot show.                                                                                                                                                  |
-| `conclusion.next_steps`              | 1 to 5 actions (200 characters each) that the result supports. Supply at least one for every finished run: without one, the page shows no `Next` line.                                                               |
+| `conclusion.next_steps`              | 1 to 5 actions (200 characters each) that the result supports. Supply at least one for every finished run: without one, the summary has no `Next` row.                                                               |
 
 The outcome metric decides each test case outcome: score `1` is a pass and score `0`
 is a fail. The default is the first metric that meets the rule above, so a
@@ -379,18 +395,18 @@ green. In the strip, a test case with no graded trial has a dashed edge. Up to 6
 test cases, a strip cell shows the whole test case ID, wrapped onto more lines when it
 is long.
 
-Every failure in What we learned has the same shape. The test case title leads,
+Every failure in the Failures row of the Results card has the same shape. The test case title leads,
 with the ID link, the mark and, on a comparison, the version behind it on the same
 line. The title is semibold and the ID is an ordinary link. The cause follows on
 its own line in regular weight, then a small `Action:` line.
 Without an `action`, a fair
 failure reads `Action: none. The test case is fair and stays.` and a case defect reads
-`Action: none supplied.` The "How to read this" row defines each word the page shows. It
+`Action: none supplied.` The "Glossary" row defines each word the page shows. It
 adds `Reported check` when a metric or a finding names reported checks. It never
 defines a required check, because the test case term already says that checks
 decide whether a trial passes. A tile whose metric label names required checks carries the constant note
 `Counts required checks only, the checks that decide pass or fail. Reported
-checks are counted apart, under What we learned.`; such a stat shows the short
+checks are counted apart, under Learnings in detail.`; such a stat shows the short
 flag `required checks only` under its value. A finding whose label names
 reported checks carries the constant note `Reported checks only: they are not
 part of the required-check count or the grade.` The renderer never renames a
@@ -462,30 +478,39 @@ in one or two sentences. `answers` replaces `answer` when `questions` has
 several items: 1 to 4 answers of at most 300 characters, exactly one per
 question and in the same order. A report with `answers` must also have
 `questions` with the same count, and cannot have `answer`. The viewer
-shows the answers in the summary, below the questions, with the first next step.
-A different `text` leads the "What we learned" section, which follows the
-summary, as a one-paragraph intro; with `answers`, it always leads. Without
-`answer` or `answers`, the summary shows `text`.
-The viewer never derives either. The numbered `learnings` follow the intro, as the
-first row of the section's card, labelled "Learnings": write
-one learning per item, not a paragraph. Then "What we learned" shows labelled
-rows in a fixed order: Failures (case defects first), each finding in the
-author's order, Limits, and Next steps (only with two or more steps; the
-summary links to it). A prose-only conclusion (a long `text` and no structured
-keys) still renders as one paragraph. The section is left out when
-it would repeat the answer box. The summary's "How to read this" row, between
-the answers and the tiles, defines test case and trial, and each of these that
-the page shows: reported check, each failure kind (a fair failure first, then a
-case defect), Regressed and Fixed. Each definition is one or two complete sentences of at most 17
-words, so the row fits the first screen. A reported check is an extra check:
-its result shows as a warning signal and never changes pass or fail. Define any other
-harness-specific word where it first appears, in `answer`, `text`, a learning
-or a finding.
+shows the answers in the summary, below the questions.
+`text` is the "What we learned" row of the summary. It sums up the run in two
+or three sentences. The row shows only when `text` differs from the answer;
+with `answers`, it always shows. Without `answer` or `answers`, the answer row
+shows `text`, and the summary has no What we learned row. When the row shows
+`text` with more than three sentences, the renderer prints a warning and still
+writes the page. The first next step follows as the "Next" row.
+The viewer never derives either. The numbered `learnings` are the first row of
+the "Learnings in detail" card, labelled "Learnings": write
+one learning per item, not a paragraph. Then the card shows labelled
+rows in a fixed order: each finding in the author's order, Limits, and Next
+steps (only with two or more steps; the summary links to it). The failures
+(case defects first) are the last row of the Results card. A prose-only
+conclusion (a long `text` and no structured keys) still renders, in the
+summary. Learnings in detail is left out when it has no row.
+The "Glossary" row of the Results card, between the tiles and the outcome
+strip, first shows the author's `terms`. Then it defines test case and trial,
+and each of these that the page shows: reported check, each failure kind (a
+fair failure first, then a case defect), Regressed and Fixed. Each definition
+is one or two complete sentences of at most 17 words, so the row stays a quick
+reference. A reported check is an extra check:
+its result shows as a warning signal and never changes pass or fail.
+Put each word that the eval coined into `terms`, at most six. A `meaning`
+holds at most 160 characters. A term that the page defines itself, such as
+"Trial" or "Fair failure", is a validation error. Still introduce each actor
+and each thing that the eval made in the text, where it first appears. Define
+any other harness-specific word where it first appears, in `answer`, `text`, a
+learning or a finding.
 
 Write `subject` (what is under test, such as the app or skill and the kind of
 work it does) and `purpose` (why this run exists and which decision it feeds) so that
-a reader who knows nothing sees both in the first screen, under "About this
-eval". Keep that block to at most three paragraphs of at most two sentences
+a reader who knows nothing sees both in the first screen, under "Eval
+scope". Keep that block to at most three paragraphs of at most two sentences
 each. `subject` is the first paragraph, and a blank line in `purpose` starts a
 new one. For a block past either limit the renderer prints a line that starts
 with `render_report: warning:` and still writes the page, so that a report
@@ -559,7 +584,7 @@ after a slash unless a linked ID ends just before that slash. So a web
 address, path or query string is not linked, while `scope-leak/tax-id`,
 `scope-leak:` and `(scope-leak)` link.
 
-Write the answer so that it agrees with the tiles beside it. The reader
+Write the answer so that it agrees with the tiles in the Results card. The reader
 compares the two. Follow these rules:
 
 - Write `answer` as the verdict in plain words. Do not repeat a number that a
@@ -593,7 +618,7 @@ reference. A manual review accepted 1 more solution than the grade.`
 
 Test the first screen on a reader who has no context from the work. In the
 independent design review, give the reviewer only the title, the subtitle,
-"About this eval", the questions and the answers. Ask for every word that the
+"Eval scope", the questions, the answers and "What we learned". Ask for every word that the
 reviewer cannot explain, every number whose group the reviewer cannot name,
 every sentence without a verb and every sentence that the reviewer read
 twice. Fix each one in the text before delivery.
@@ -602,9 +627,9 @@ The answer box uses green for improvement, red for regression, amber for
 inconclusive, blue for baseline-only, and gray for incomplete. Improvement,
 Regression, Inconclusive and Incomplete also show a status chip; baseline-only
 shows none, because a one-version page is a baseline run and its title and
-About block say what ran. The box holds
-the answer and, when `next_steps` exist, a `Next` line with the first step; it
-shows nothing for a missing next step. A planned briefing can omit the conclusion.
+Eval scope block say what ran. The box holds the answer only. The first next
+step has a "Next" row of its own at the end of the summary; without a next
+step there is no Next row. A planned briefing can omit the conclusion.
 An improvement or baseline-only claim requires a complete run. Baseline-only
 also requires exactly one variant with completed trial evidence. Improvement or
 regression requires completed trial evidence for the baseline and at least one
@@ -666,7 +691,7 @@ decimal place and fractions two; tokens show as K or M, and seconds as minutes
 and seconds. Dollars always show two places, so a whole amount reads `$1.00`
 next to `$1.46`. An amount under one cent reads `< $0.01`, and an amount of
 $1,000 or more shows whole dollars. The exact value is in each number's hover
-title. A comparison row and a summary tile add places when rounding would hide a
+title. A comparison row and a headline tile add places when rounding would hide a
 difference between versions, up to every digit of the stored value, so two
 different values never read the same. A seconds metric drops a trailing `(seconds)`,
 `(sec)` or `(s)` from its label, because its value already reads as time. A
@@ -704,7 +729,7 @@ Declaring a subset does not make an incomplete run complete or change its
 planned trial count. State the subset in the metric definition so readers can
 see what the score covers.
 Missing count coverage stays unknown and cannot establish a directional comparison.
-A missing or null summary value remains unknown; validation does not invent one. A summary tile
+A missing or null summary value remains unknown; validation does not invent one. A headline tile
 and the Results table leave a rate unknown when its value is null, even if it carries counts. Only a
 `binary_mean` in the exact unit `percent` or `fraction` shows counts as graded trials and derives its
 rate from them. A count, or a per-trial mean, also names its denominator as trials. Any other unit or
@@ -813,7 +838,7 @@ when only the baseline value is unknown the cell says "Difference unknown";
 neither computes a difference. When the candidate or the baseline
 is not complete, a trial did not complete, or the two hold different test case and
 trial keys, the cell says "Not comparable" and why, with no number and no
-Better or Worse. The summary's time and tokens tile follows the same rule.
+Better or Worse. The time and tokens tile follows the same rule.
 `list_price_usd` is what the work would cost at API list prices, in US dollars,
 as a proxy for spend when the runs use a subscription. When a version supplies
 it, the totals add "Cost at API list prices" (or "Setup and grading cost at API

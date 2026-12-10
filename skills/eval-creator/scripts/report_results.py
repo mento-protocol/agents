@@ -1,8 +1,8 @@
-"""The Results section: quality and cost groups, grader agreement, run totals and, on a comparison, the methods
-disclosure.
+"""The Results section: the Results card (key numbers, glossary, test case outcomes, failures), then quality and
+cost groups, grader agreement, run totals and, on a comparison, the methods disclosure.
 
 A one-arm run shows each group as a stat grid, with what each number measures in an info tooltip, and leaves out the
-metrics that the summary tiles already show. A multi-arm run shows a comparison table. One template, one switch.
+metrics that the card's tiles already show. A multi-arm run shows a comparison table. One template, one switch.
 """
 from report_comparison import comparison
 from report_cost import cost_issue, delta_html, is_directed
@@ -11,7 +11,7 @@ from report_format import (BAND_CAPTION, DIRECTION_WORDS, band, band_html, check
                            per_trial_text, rate_value, row_step, scope_text, unit_label, value_html)
 from report_html import (Tip, arm_label, display, esc, heading, is_one_arm, label_info, list_html, ordered_variants,
                          prose)
-from report_summary import tile_metrics, time_limit_text, trials_text
+from report_summary import results_card, tile_metrics, time_limit_text, trials_text
 
 GROUPS = (("quality", "Quality of the solutions"), ("cost", "Cost per trial"))
 # A cost group that holds any metric other than a per-trial mean is not "per trial".
@@ -440,11 +440,12 @@ def methods(data):
 
 
 def results_section(data):
-    # A one-arm page does not repeat a number that a summary tile already shows. A comparison table needs every
-    # metric, so it keeps them all.
+    """The Results card first, then the metric groups, grader agreement, totals and the methods disclosure."""
+    # A one-arm page does not repeat a number that a tile in the Results card already shows. A comparison table
+    # needs every metric, so it keeps them all.
     shown = tile_metrics(data) if is_one_arm(data) else []
     groups = {ident: [m for m in data["metrics"] if metric_group(m) == ident and m not in shown]
               for ident, _ in GROUPS}
     quality, cost = (group_block(data, groups[ident], ident, title) for ident, title in GROUPS)
-    return (f'<section id="scores">{heading("Results")}{quality}{grader_validation(data)}'
+    return (f'<section id="scores">{heading("Results")}{results_card(data)}{quality}{grader_validation(data)}'
             f'{cost}{run_totals(data)}{methods(data)}</section>')

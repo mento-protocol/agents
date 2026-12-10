@@ -121,10 +121,13 @@ class ReportTests(unittest.TestCase):
         summary = output.split('<section id="summary"', 1)[1].split('</section>', 1)[0]
         learned = output.split('<section id="conclusion"', 1)[1].split('</section>', 1)[0]
         explanation = "The &lt;em&gt;candidate&lt;/em&gt; missed the known defect."
-        self.assertNotIn(explanation, summary)
+        # The explanation differs from the answer, so the summary shows it once, as What we learned, after the
+        # answer; Learnings in detail does not repeat it.
         self.assertEqual(output.count(explanation), 1)
-        self.assertIn(f'<p class="conclusion-lead">{explanation}</p>', learned)
-        self.assertLess(output.index('<section id="conclusion"'), output.index('<section id="scores"'))
+        self.assertIn(f'<p class="learned-text">{explanation}', summary)
+        self.assertLess(summary.index('class="answer '), summary.index(explanation))
+        self.assertNotIn(explanation, learned)
+        self.assertLess(output.index('<section id="scores"'), output.index('<section id="conclusion"'))
         self.assertNotIn('<em>', output)
         self.data["conclusion"]["status"] = "inconclusive"
         self.assertIn('class="answer answer-inconclusive"', render(self.data, "digest"))

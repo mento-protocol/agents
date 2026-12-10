@@ -6,9 +6,9 @@ import json
 from pathlib import Path
 import sys
 
-from report_about import about_warnings
+from report_about import summary_warnings
 from report_schema import is_artifact_filename, validate
-from report_cases import dataset_section, outcome_strip
+from report_cases import dataset_section
 from report_conclusion import conclusion_section, has_conclusion_section
 from report_html import collapse_home, display, duration, esc, heading, is_one_arm, list_html, revision
 from report_results import results_section
@@ -49,13 +49,11 @@ def raw_facts(data):
 
 def nav(data):
     """Links to the sections that render, in page order."""
-    learned = (("conclusion", "What we learned"),) if has_conclusion_section(data) else ()
+    middle = (("scores", "Results"),) + ((("conclusion", "Learnings"),) if has_conclusion_section(data) else ())
+    middle += (("dataset", "Test cases"),)
     setup = (("setup", "Versions" if not is_one_arm(data) else setup_title(data)),) if has_setup_section(data) else ()
     raw = (("evidence", "Raw results"),) if data.get("artifacts") else ()
-    if is_briefing(data):
-        links = setup + learned + (("scores", "Results"), ("dataset", "Test cases")) + raw
-    else:
-        links = learned + (("scores", "Results"), ("dataset", "Test cases")) + setup + raw
+    links = setup + middle + raw if is_briefing(data) else middle + setup + raw
     return ('<nav aria-label="Report sections">'
             + "".join(f'<a href="#{ident}">{label}</a>' for ident, label in links) + '</nav>')
 
@@ -80,7 +78,7 @@ def page(data, digest, css, body):
     path was collapsed; the CSS and the script hold none, so the script hash is unchanged.
     """
     title, in_title = collapse_home(esc(heading_title(data)))
-    # A one-version page has no subtitle: its title and the About block already say what ran.
+    # A one-version page has no subtitle: its title and the Eval scope block already say what ran.
     sub = "" if is_one_arm(data) else f'<p class="subtitle">{subtitle(data)}</p>\n'
     head, in_head = collapse_home(f'<header><h1>{esc(heading_title(data))}</h1>\n{sub}{nav(data)}</header>')
     body, in_body = collapse_home(body)
@@ -103,11 +101,11 @@ def render(data, digest):
     demo = ('<div class="demo"><strong>SYNTHETIC DEMONSTRATION · NOT A LIVE EVALUATION</strong>'
             '<span class="demo-more">All test cases, revisions, scores and usage below are fictional. '
             'They demonstrate the report format.</span></div>') if data["demonstration"] else ''
-    sections = [conclusion_section(data), results_section(data), dataset_section(data, subtitle(data))]
+    sections = [results_section(data), conclusion_section(data), dataset_section(data, subtitle(data))]
     # A briefing must show what runs, on which cases, and the rules first; a run that has started leads with
-    # its findings and keeps the setup near the end.
+    # its results and keeps the setup near the end.
     sections.insert(0 if is_briefing(data) else 3, setup_section(data))
-    body = summary_section(data, outcome_strip(data)) + "".join(sections) + evidence_section(data)
+    body = summary_section(data) + "".join(sections) + evidence_section(data)
     return page(data, digest, css, demo + body)
 
 
@@ -149,7 +147,7 @@ def main():
         print(f"render_report: {exc}", file=sys.stderr)
         return 1
     # A warning does not stop the page: a report saved before a writing limit still renders.
-    for line in about_warnings(data):
+    for line in summary_warnings(data):
         print(f"render_report: warning: {line}", file=sys.stderr)
     print(f"Saved offline report: {args.output}")
     return 0

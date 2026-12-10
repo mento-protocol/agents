@@ -488,7 +488,7 @@ def coverage_text(metric, row):
 MAX_NAMED_CASES = 4
 REQUIRED_CHECK = re.compile(r"\brequired checks?\b", re.IGNORECASE)
 REQUIRED_NOTE = ("Counts required checks only, the checks that decide pass or fail. "
-                 "Reported checks are counted apart, under What we learned.")
+                 "Reported checks are counted apart, under Learnings in detail.")
 
 
 def check_note(metric):

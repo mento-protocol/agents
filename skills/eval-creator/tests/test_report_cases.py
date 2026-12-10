@@ -102,7 +102,7 @@ class ReportCasesTests(unittest.TestCase):
         self.assertNotIn("outcome-source", strip(output))
         self.assertNotIn("score.", strip(output))
         self.assertLess(output.index('class="outcome-strip"'), output.index('id="conclusion"'))
-        self.assertIn('class="outcome-strip"', section(output, "summary"))
+        self.assertIn('class="outcome-strip"', section(output, "scores"))
 
     def test_cell_tip_shows_id_outcome_title_and_reviewed_cause_without_a_title_attribute(self):
         data = self.one_arm(failures=True)
@@ -441,7 +441,7 @@ class ReportCasesTests(unittest.TestCase):
         summary = re.search(r'id="case-plausible-noise"><summary>(.*?)</summary>', output).group(1)
         self.assertIn('outcome-regressed', summary)
         self.assertIn('<span class="outcome-arm">Require a failure path</span>: Regressed</span>', summary)
-        learned = section(output, "conclusion")
+        learned = section(output, "scores")[section(output, "scores").index('id="failures"'):]
         head = learned.split('href="#case-plausible-noise"', 1)[1].split("</p>", 1)[0]
         self.assertIn(f'<span class="outcome outcome-regressed">', head)
         self.assertIn(GLYPHS["regressed"], head)
