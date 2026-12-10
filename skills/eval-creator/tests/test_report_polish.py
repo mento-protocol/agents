@@ -192,13 +192,16 @@ class CssFloorTests(unittest.TestCase):
             self.assertTrue(value == "inherit" or "var(--fs-" in value, value)
             self.assertNotRegex(value, r"/\s*[\d.]+[a-z%]", value)
 
-    def test_title_is_not_capped_below_the_container(self):
+    def test_title_and_subtitle_run_as_wide_as_the_card(self):
+        """No width cap and no balanced wrap: a balanced title broke into two short lines at half the header."""
         h1 = CSS[CSS.index("\nh1 {"):]
         h1 = h1[:h1.index("}")]
         self.assertIn("font-size: var(--fs-7)", h1)
-        self.assertIn("max-width: 60ch", h1)
-        self.assertIn("text-wrap: balance", h1)
-        self.assertNotIn("32ch", h1)
+        sub = CSS[CSS.index("\n.subtitle {"):]
+        sub = sub[:sub.index("}")]
+        for body in (h1, sub):
+            self.assertNotIn("max-width", body)
+            self.assertNotIn("text-wrap: balance", body)
 
     def test_skip_link_reduced_motion_and_one_print_block(self):
         self.assertIn(".skip-link:focus", CSS)

@@ -2,6 +2,7 @@
 section."""
 import re
 
+from report_about import about_block
 from report_cases import case_outcomes, cut
 from report_comparison import comparison, scoped_results
 from report_conclusion import answer_box, terms
@@ -93,9 +94,11 @@ def heading_title(data):
 def subtitle(data):
     """One sentence that names the run's shape: a baseline run or a comparison. The header shows it only on a
     comparison; a one-version page's title and About block already say what ran, and the Test cases line uses
-    this sentence to leave out words it already holds."""
+    this sentence to leave out words it already holds. A comparison's sentence has a verb, and each version's
+    label stands in quotation marks, so a label that holds "and" or reads like part of the sentence stays one
+    name."""
     variants = ordered_variants(data)
-    base, others = esc(arm_label(data, variants[0])), [esc(arm_label(data, v)) for v in variants[1:]]
+    base, others = esc(arm_label(data, variants[0])), [f"“{esc(arm_label(data, v))}”" for v in variants[1:]]
     count = cases_text(len(data["dataset"]["cases"]))
     if not others:
         return f"Baseline run of {base} on {count}."
@@ -106,8 +109,8 @@ def subtitle(data):
     elif len(others) == 3:
         named = f"{others[0]}, {others[1]}, and {others[2]}"
     else:
-        named = f"{len(others)} candidates"
-    return f"{base} compared with {named} on {count}."
+        named = f"{len(others)} candidate versions"
+    return f"This eval compares “{base}” (the baseline) with {named} on {count}."
 
 
 def change_size(data, variant, metric):
@@ -406,13 +409,6 @@ def run_line(data):
             f'<dt>Budget</dt><dd>{esc(budget["status"])}</dd>'
             f'<dt>Model call limit</dt><dd class="numeric">{display(budget.get("max_calls"))}</dd>'
             f'<dt>Plan</dt><dd>{esc(budget["note"])}</dd></dl></div></details>')
-
-
-def about_block(data):
-    """What is under test and why this run exists, under one label, so a reader who knows nothing starts here."""
-    subject = f'<p>{prose(data, data["subject"])}</p>' if data.get("subject") else ""
-    return (f'<div class="verdict-about"><p class="label">About this eval</p>'
-            f'<div class="about-text">{subject}<p>{prose(data, data["purpose"])}</p></div></div>')
 
 
 def question_block(data):

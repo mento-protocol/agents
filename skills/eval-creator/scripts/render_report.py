@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import sys
 
+from report_about import about_warnings
 from report_schema import is_artifact_filename, validate
 from report_cases import dataset_section, outcome_strip
 from report_conclusion import conclusion_section, has_conclusion_section
@@ -147,6 +148,9 @@ def main():
     except (ValueError, OSError, TypeError, KeyError) as exc:
         print(f"render_report: {exc}", file=sys.stderr)
         return 1
+    # A warning does not stop the page: a report saved before a writing limit still renders.
+    for line in about_warnings(data):
+        print(f"render_report: warning: {line}", file=sys.stderr)
     print(f"Saved offline report: {args.output}")
     return 0
 

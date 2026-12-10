@@ -114,7 +114,10 @@ class ReportDocsTest(unittest.TestCase):
         for text in (" ".join(SKILL.split()), " ".join(DOC.split())):
             for phrase in ("what a later comparison compares", "instead of \"it\"", "the grader scores each trial",
                            "burndown endpoint, a report of the work left in a list over time", "trial agent",
-                           "a fact without a consequence is not a learning", "the challenger"):
+                           "a fact without a consequence is not a learning", "the challenger",
+                           "at most three paragraphs of at most two sentences", "full name of a thing every time",
+                           "its noun and its group in the same sentence", "a session is one trial",
+                           "every sentence without a verb"):
                 self.assertIn(phrase.lower(), text.lower(), phrase)
 
     def test_doc_answer_rules_are_present(self):

@@ -66,12 +66,14 @@ the supplied evidence. It does not certify that evidence is true.
 One template renders every run. The page has these parts, in order:
 
 1. Header: the title, a generated subtitle on a comparison only, and the
-   section links. The subtitle names the comparison:
-   `<baseline> compared with <candidates> on N test cases.` The author does
-   not write it. A one-version page has no subtitle, because the title and the
-   About block already say what ran.
+   section links. The title and the subtitle run as wide as the card below
+   them. The subtitle names the comparison in one full sentence, with each
+   version's label in quotation marks:
+   `This eval compares “<baseline>” (the baseline) with “<candidate>” on N test cases.`
+   The author does not write it. A one-version page has no subtitle, because
+   the title and the About block already say what ran.
 2. Summary: the run line (only for a run that is not complete), "About this
-   eval" (`subject`, then `purpose`), the questions, the answers with their
+   eval" (`subject`, then each paragraph of `purpose`), the questions, the answers with their
    `Next` line, the "How to read this" row, the tiles under the label "Key
    numbers", and the outcome strip under the label "Test case outcomes". Every
    block of the card is one row with the same small uppercase label. The same
@@ -327,7 +329,7 @@ All of these are optional. A report without them stays valid.
 
 | Field                                | Meaning                                                                                                                                                                                                              |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `subject`                            | 1 to 300 characters: what is under test, in plain words, such as the app or skill and the kind of work it does. Shown first under "About this eval", before `purpose`.                                               |
+| `subject`                            | 1 to 300 characters: one or two full sentences that say what is under test and what it does, such as the app or skill and its kind of work. Shown first under "About this eval", before `purpose`.                   |
 | `questions`                          | 1 to 4 questions (200 characters each), one question of the decision per item. Shown under "Question" (or "Questions") instead of `decision`, one per line; `decision` stays required for older readers.             |
 | `conclusion.answers`                 | 1 to 4 answers (300 characters each), one per question in `questions`, in the same order. Shown numbered in one box under the questions. Replaces `answer`; `questions` must have the same count.                    |
 | `variants[].usage.list_price_usd`    | Nonnegative number or null: what all trials would cost at API list prices, in US dollars. Adds the total "Cost at API list prices". Unknown stays unknown.                                                           |
@@ -483,7 +485,16 @@ or a finding.
 Write `subject` (what is under test, such as the app or skill and the kind of
 work it does) and `purpose` (why this run exists and which decision it feeds) so that
 a reader who knows nothing sees both in the first screen, under "About this
-eval". Write every text field for that reader:
+eval". Keep that block to at most three paragraphs of at most two sentences
+each. `subject` is the first paragraph, and a blank line in `purpose` starts a
+new one. For a block past either limit the renderer prints a line that starts
+with `render_report: warning:` and still writes the page, so that a report
+saved before the limit stays readable. A finished page has no warning. Write
+`subject` as one or two full sentences that name the thing under test and say
+what it does, such as "The review skill reads one pull request per test case
+and reports the defects it finds." A phrase without a verb, such as "The
+review skill, on 40 pull requests with three models.", is not a sentence.
+Write every text field for that reader:
 
 - Write `purpose` so that its first two sentences say what the eval finds out
   and why that matters, and one sentence says what a later comparison
@@ -493,11 +504,34 @@ eval". Write every text field for that reader:
   and answer each one in `conclusion.answers`, in the same order.
 - Write complete sentences with a subject and a verb. Repeat the noun instead
   of "it". Say who does what, such as "the grader scores each trial".
+- Make one statement in each sentence. Split a sentence that joins two
+  statements with "and" when one of them holds another "and" or "or", such as
+  "The eval grades each trial as the agent left the work, and again after the
+  check and one note."
 - Explain each domain word in plain words the first time it appears, such as
-  "burndown endpoint, a report of the work left in a list over time".
+  "burndown endpoint, a report of the work left in a list over time". When the
+  explanation needs more than a few words, give it a sentence of its own
+  before the sentence that uses the word. Do not hang it on the end of a
+  sentence that already makes its statement.
 - Name each agent role once, the first time it appears: the trial agent that
   attempts the test case, the reviewer that judges a failure, and the
-  challenger that argues the other side.
+  challenger that argues the other side. Do the same for every other actor
+  and for every thing that the eval made. Before a sentence relies on "two
+  readers" or "a drafted document", a sentence says who or what it is and who
+  made it, such as "two models read each document that the trial agent
+  drafted".
+- Use the full name of a thing every time. Do not shorten a name and do not
+  invent a short form: when the thing under test is "the review skill's
+  second pass", do not call it "the pass" two sentences later. Say which one:
+  a bare "the rules" or "the file" makes the reader guess, so write "the
+  project's rules in “AGENTS.md”".
+- Use one name for one thing. Do not introduce a second name for a word that
+  the page defines, such as "A session is one trial". When the reader knows
+  the product's own word, such as "Claude Code session", use that word without
+  a definition.
+- Put a name that the reader must take as one unit in quotation marks: a
+  button or menu label, a version's label, a rule's title, a file name. Write
+  "the “Tell the agent” button", not "the button Tell the agent".
 - Start each learning with what it means and what to do, then give the
   evidence. A fact without a consequence is not a learning.
 - Start each failure `cause` with why the trial failed, then add detail. The
@@ -537,6 +571,12 @@ compares the two. Follow these rules:
   or the figure asked for.
 - In `text`, `learnings` and findings, give each sentence at most one measure.
   When two counts have the same value, name what each one counts.
+- Give each number its noun and its group in the same sentence. Write "of the
+  84 trials in which the agent had not seen the rules, 54 ended off track",
+  not "54 fell to 22 of 84".
+- Before you give the result of a part, say how the whole splits into its
+  parts, so that the parts add up for the reader: "The agent could read the
+  rules in 140 of the 224 trials and not in the other 84."
 - When you cite a number that a tile, a stat or the title shows, use the
   same unit and rounding: `1.73M tokens`, not `2.1 million tokens`; `3 min 7 s`,
   not `3 min 7 sec`; `31% more time`, as the time and tokens tile says it.
@@ -550,6 +590,13 @@ compares the two. Follow these rules:
 Bad answer: `15 of the 16 test cases are fit; it solved 14 test cases, and an
 audit accepts its solution in 15.` Good answer: `Yes: the baseline is a fair
 reference. A manual review accepted 1 more solution than the grade.`
+
+Test the first screen on a reader who has no context from the work. In the
+independent design review, give the reviewer only the title, the subtitle,
+"About this eval", the questions and the answers. Ask for every word that the
+reviewer cannot explain, every number whose group the reviewer cannot name,
+every sentence without a verb and every sentence that the reviewer read
+twice. Fix each one in the text before delivery.
 
 The answer box uses green for improvement, red for regression, amber for
 inconclusive, blue for baseline-only, and gray for incomplete. Improvement,

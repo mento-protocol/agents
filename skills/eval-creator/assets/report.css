@@ -114,11 +114,11 @@ h1 {
   letter-spacing: -0.025em;
   line-height: 1.2;
   margin: 0;
-  max-width: 60ch;
-  text-wrap: balance;
+  /* The title and the subtitle run as wide as the card below. A balanced title broke into two short lines and
+     looked capped at half the header. */
+  text-wrap: pretty;
 }
 .subtitle {
-  max-width: var(--measure);
   color: #d6e1dd;
   margin: var(--space-2) 0 0;
 }
@@ -996,7 +996,7 @@ pre {
 .verdict > .run-line + * {
   border-top: 0;
 }
-/* What is under test and why the run exists: two short paragraphs, one under the other, at reading width. */
+/* What is under test and why the run exists: up to three short paragraphs, one under the other, at reading width. */
 .about-text {
   display: grid;
   gap: var(--space-3);

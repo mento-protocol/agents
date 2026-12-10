@@ -6,12 +6,16 @@ import html
 import json
 import re
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
+SCRIPTS = ROOT / "scripts"
+sys.path.insert(0, str(SCRIPTS))
 from render_report import render
+from report_about import about_warnings
 from report_html import arm_labels, cases_text
 from report_schema import validate
 from report_summary import shared_sub, subtitle
@@ -70,8 +74,12 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertIsNone(re.search(r">0\d /", output))
 
     def test_subtitle_names_the_run_shape(self):
-        self.assertIn('<p class="subtitle">Current /review compared with Require a failure path on 4 test cases.</p>',
-                      render(self.data, "digest"))
+        # A full sentence with a verb; each label stands in quotation marks, so it reads as one name.
+        self.assertIn('<p class="subtitle">This eval compares “Current /review” (the baseline) with '
+                      '“Require a failure path” on 4 test cases.</p>', render(self.data, "digest"))
+        data = copy.deepcopy(self.data)
+        data["variants"][1]["label"] = "Course Keeper check and one note"
+        self.assertIn("with “Course Keeper check and one note” on 4 test cases.", subtitle(data))
         data = self.one_arm()
         data["variants"][0]["label"] = "Current <b>review</b>"
         # A one-version page has no subtitle: the title and the About block say what ran. The sentence still
@@ -169,7 +177,8 @@ class ReportSummaryTests(unittest.TestCase):
         for label in ("current /review", "require a failure path"):
             self.assertNotIn(f"A {label}", body)
             self.assertNotIn(f"B {label}", body)
-        self.assertIn('<p class="subtitle">current /review compared with require a failure path', body)
+        self.assertIn('<p class="subtitle">This eval compares “current /review” (the baseline) with '
+                      '“require a failure path”', body)
         self.assertIn('<span class="tile-arm">require a failure path</span>', body)
         self.assertIn('<th scope="col" role="columnheader">current /review</th>', section(output, "scores"))
         self.assertIn('data-label="require a failure path"', section(output, "scores"))
@@ -181,7 +190,7 @@ class ReportSummaryTests(unittest.TestCase):
         data = self.with_ids(copy.deepcopy(self.data), "A", "B")
         data["variants"][0]["label"], data["variants"][1]["label"] = "A same", "B same"
         output = render(data, "digest")
-        self.assertIn('<p class="subtitle">A same compared with B same', output)
+        self.assertIn('<p class="subtitle">This eval compares “A same” (the baseline) with “B same”', output)
         self.assertIn('<th scope="col" role="columnheader">B same</th>', section(output, "scores"))
 
     def test_model_like_ids_keep_their_full_labels(self):
@@ -211,7 +220,8 @@ class ReportSummaryTests(unittest.TestCase):
     def test_multi_arm_demo_heading_and_subtitle_do_not_change(self):
         h1, sub, _ = self.heading_and_subtitle(self.data)
         self.assertEqual(h1, self.data["title"])
-        self.assertEqual(sub, "Current /review compared with Require a failure path on 4 test cases.")
+        self.assertEqual(sub, "This eval compares “Current /review” (the baseline) with “Require a failure path” "
+                              "on 4 test cases.")
         self.data["title"] = "The candidate beats the baseline on 3 of 4 cases"
         h1, _, _ = self.heading_and_subtitle(self.data)
         self.assertEqual(h1, self.data["title"])
@@ -369,10 +379,35 @@ class ReportSummaryTests(unittest.TestCase):
         del data["subject"]
         about = section(render(data, "digest"), "summary")
         self.assertIn(f'<div class="about-text"><p>{data["purpose"]}</p></div>', about)
+        # A blank line in `purpose` starts a new paragraph; a single line break does not.
+        data["subject"] = "One. Two."
+        data["purpose"] = "Three\nfour.\n\nFive. Six.\n \n"
+        about = section(render(data, "digest"), "summary")
+        self.assertIn('<div class="about-text"><p>One. Two.</p><p>Three\nfour.</p><p>Five. Six.</p></div>', about)
+        self.assertEqual(about_warnings(data), [])
         for bad in ("", "x" * 301, 7):
             data["subject"] = bad
             with self.assertRaisesRegex(ValueError, "subject"):
                 validate(data)
+
+    def test_about_block_warns_past_three_paragraphs_of_two_sentences(self):
+        """The limits are warnings: a report saved before them still renders, and the author sees what to cut."""
+        data = self.one_arm()
+        data["subject"] = "The bot reads version 1.5 of a pull request, e.g. a small one. It reports defects."
+        data["purpose"] = "One. Two? Three!\n\nFour.\n\nFive."
+        self.assertEqual(about_warnings(data), [
+            '"About this eval" has 4 paragraphs (subject, then each paragraph of purpose); use at most 3',
+            '"About this eval", paragraph 2 has 3 sentences; use at most 2, and start a new paragraph of purpose '
+            "with a blank line"])
+        self.assertIn("<p>One. Two? Three!</p><p>Four.</p><p>Five.</p>", render(data, "digest"))
+        with tempfile.TemporaryDirectory() as folder:
+            source, target = Path(folder) / "report.json", Path(folder) / "report.html"
+            source.write_text(json.dumps(data), encoding="utf-8")
+            done = subprocess.run([sys.executable, str(SCRIPTS / "render_report.py"), "--input", str(source),
+                                   "--output", str(target)], capture_output=True, text=True, check=False)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(done.stderr.count("render_report: warning: "), 2)
+            self.assertTrue(target.exists())
 
     def test_question_label_comes_before_the_question(self):
         summary = section(render(self.one_arm(), "digest"), "summary")
@@ -1089,7 +1124,7 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertEqual(output.count("<script"), 1)
         self.assertNotIn('onmouseover="alert', output)
         self.assertIn("&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;", section(output, "summary"))
-        self.assertIn("compared with &lt;/script&gt;", output)
+        self.assertIn("with “&lt;/script&gt;", output)
 
     def test_informative_note_drops_every_coverage_wording_and_the_tiles_own_counts(self):
         from report_format import informative_note
