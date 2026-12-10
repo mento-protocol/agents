@@ -122,6 +122,9 @@ PYEOF
 
 # Run codex exec with a 5-minute cap in an ephemeral, read-only session. The
 # source-derived finding and snippet must not inherit tools or writable policy.
+# CODEX_API_KEY is removed from codex's environment: codex prefers that
+# variable over its own login, and a host may export the name for another
+# service's key, which OpenAI then rejects.
 echo "[codex-validate] running on $(jq -r '.location' "$finding_json") (severity $(jq -r '.severity' "$finding_json"), model $sol_model)" >&2
 
 set +e
@@ -137,7 +140,7 @@ except subprocess.TimeoutExpired:
     print("codex-validate error: codex timed out", file=sys.stderr)
     raise SystemExit(124)
 raise SystemExit(result.returncode)
-' 300 codex exec \
+' 300 env -u CODEX_API_KEY codex exec \
 	-m "$sol_model" \
 	-c 'model_reasoning_effort="high"' \
 	-c 'approval_policy="never"' \
