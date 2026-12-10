@@ -464,6 +464,7 @@ def render(data, digest):
         any(key in experiment for key in ("qualification", "qualification_model_calls", "prelaunch_refusals"))
         for experiment in data["experiments"]) else '')
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>{esc(data["title"])} · Experiment history</title><style>{css}</style></head><body>
 <header><div class="header-inner"><span class="eyebrow">Eval creator / experiment history</span><h1>{esc(data["title"])}</h1><p>{esc(data["purpose"])}</p>

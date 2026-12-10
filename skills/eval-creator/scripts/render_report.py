@@ -85,6 +85,7 @@ def page(data, digest, css, body):
     notice = REPORT_NOTICE + (HOME_NOTICE if in_title + in_head + in_body else "")
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <meta http-equiv="Content-Security-Policy" content="{content_security_policy()}">
 <meta name="source-sha256" content="{esc(digest)}">
 <meta name="report-notice" content="{esc(notice)}">

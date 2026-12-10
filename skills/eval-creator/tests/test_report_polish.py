@@ -323,7 +323,7 @@ class InfoTipTests(unittest.TestCase):
         self.assertIn("display: block", rule(CSS, ".tip-line"))
         direction = rule(CSS, ".tip-direction")
         self.assertIn("font-size: var(--fs-1)", direction)
-        self.assertIn("color: #bccdc8", direction)
+        self.assertIn("color: var(--tip-muted)", direction)
 
     def test_text_and_ident_are_escaped_and_end_flips_the_edge(self):
         from report_html import info
@@ -502,7 +502,7 @@ class InfoTipTests(unittest.TestCase):
         """The section's card has the summary card's frame, rows, columns and label, so the two read as one
         system. Its rows have no rules inside, and its text uses the same three sizes and two weights."""
         card, frame = rule(CSS, ".verdict"), rule(CSS, ".conclusion-rows")
-        for declaration in ("--pad: 2.5rem;", "background: var(--white);", "border: 1px solid var(--line);",
+        for declaration in ("--pad: 2.5rem;", "background: var(--surface);", "border: 1px solid var(--line);",
                             "border-radius: var(--radius);", "padding: var(--space-2) var(--pad);",
                             "--small-lh: 1.25rem;", "--body-lh: 1.5rem;", "--lead-lh: 1.75rem;"):
             self.assertIn(declaration, card)

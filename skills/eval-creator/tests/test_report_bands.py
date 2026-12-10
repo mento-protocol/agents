@@ -91,8 +91,12 @@ class BandTests(unittest.TestCase):
 
     def test_bands_differ_in_lightness_and_contrast_with_the_card(self):
         """Not by hue alone: any two band colours differ by at least 1.3:1, and each has 3:1 against white."""
-        colours = [re.search(r"--band-colour:\s*([^;]+);", CSS[CSS.index(f".band-{n} {{"):]).group(1)
-                   for n in range(1, 6)]
+        light_root = CSS[CSS.index(":root {"):CSS.index("}", CSS.index(":root {"))]
+        colours = []
+        for n in range(1, 6):
+            token = re.search(r"--band-colour:\s*var\((--band-\d)\);", CSS[CSS.index(f".band-{n} {{"):]).group(1)
+            self.assertEqual(token, f"--band-{n}")
+            colours.append(re.search(re.escape(token) + r":\s*([^;]+);", light_root).group(1))
         lums = [luminance(c) for c in colours]
         for first, second in itertools.combinations(lums, 2):
             self.assertGreaterEqual((max(first, second) + 0.05) / (min(first, second) + 0.05), 1.3, colours)

@@ -1,23 +1,60 @@
 :root {
+  color-scheme: light dark;
   --ink: #142c30;
   --muted: #52676a;
   --paper: #f4f5f1;
-  --white: #fff;
+  --surface: #fff;
   --line: #d7dfda;
+  --control-line: #d7dfda;
+  --th-line: #d7dfda;
   --teal: #006b60;
   --soft: #e5f2ed;
   --amber: #795213;
   --amber-bg: #fbf0d8;
+  --amber-line: #e2cda3;
+  --demo-ink: #624511;
   --good: #17623c;
   --good-bg: #e3f3e6;
+  --good-line: #b8d9c2;
   --bad: #9c3028;
   --bad-bg: #fae3e1;
+  --bad-fill: #9c3028;
   --info: #305f91;
   --info-bg: #e6eff9;
+  --info-line: #c7d8ec;
   --neutral: #40595d;
   --neutral-bg: #eef0ee;
-  --good-line: #b8d9c2;
   --none-line: #7a8c88;
+  --pill-bg: #edf0ee;
+  --on-fill: #fff;
+  --selection: #bfe3d8;
+  --focus: #0a8dbe;
+  --header-bg: #142c30;
+  --header-ink: #fff;
+  --header-muted: #d6e1dd;
+  --header-link: #e7f5ef;
+  --header-rule: #789795;
+  --header-focus: #7fd3ef;
+  --tip-bg: #142c30;
+  --tip-ink: #fff;
+  --tip-muted: #bccdc8;
+  --tip-shadow: 0 4px 12px rgb(20 44 48 / 0.22);
+  --track: #e8eeeb;
+  --th-bg: #edf1ed;
+  --th-ink: #435b5c;
+  --unknown: #657875;
+  --tag-bg: #f0f3ef;
+  --code-bg: #f4f6f2;
+  --code-line: #e3e8e1;
+  --empty-line: #adbfba;
+  --better-bg: #eaf6ed;
+  --worse-bg: #fff0ee;
+  --same-bg: #f2f4f2;
+  --band-1: #124929;
+  --band-2: #377522;
+  --band-3: #c88500;
+  --band-4: #cd580b;
+  --band-5: #9c3028;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -54,7 +91,7 @@ a {
   text-underline-offset: 3px;
 }
 ::selection {
-  background: #bfe3d8;
+  background: var(--selection);
   color: var(--ink);
 }
 button,
@@ -101,12 +138,12 @@ details[open] > summary::before {
   }
 }
 :focus-visible {
-  outline: 3px solid #0a8dbe;
+  outline: 3px solid var(--focus);
   outline-offset: 4px;
 }
 header {
-  background: var(--ink);
-  color: var(--white);
+  background: var(--header-bg);
+  color: var(--header-ink);
   padding: var(--space-5) max(24px, calc((100vw - 1180px) / 2)) var(--space-4);
 }
 h1 {
@@ -119,7 +156,7 @@ h1 {
   text-wrap: pretty;
 }
 .subtitle {
-  color: #d6e1dd;
+  color: var(--header-muted);
   margin: var(--space-2) 0 0;
 }
 h2 {
@@ -144,17 +181,17 @@ header nav a {
   display: inline-block;
   min-height: 24px;
   padding: var(--space-1) 0;
-  color: #e7f5ef;
+  color: var(--header-link);
   font-size: var(--fs-2);
   text-decoration: underline;
-  text-decoration-color: #789795;
+  text-decoration-color: var(--header-rule);
   text-underline-offset: 4px;
 }
 header nav a:hover {
   text-decoration-color: currentColor;
 }
 header :focus-visible {
-  outline-color: #7fd3ef;
+  outline-color: var(--header-focus);
 }
 .skip-link {
   position: absolute;
@@ -162,7 +199,7 @@ header :focus-visible {
   top: -100px;
   z-index: 1;
   padding: var(--space-2) var(--space-4);
-  background: var(--white);
+  background: var(--surface);
   color: var(--teal);
   border-radius: 6px;
 }
@@ -233,9 +270,9 @@ header :focus-visible {
   background-clip: padding-box;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
-  background-color: var(--ink);
-  color: var(--white);
-  box-shadow: 0 4px 12px rgb(20 44 48 / 0.22);
+  background-color: var(--tip-bg);
+  color: var(--tip-ink);
+  box-shadow: var(--tip-shadow);
   font-size: var(--fs-2);
   font-weight: 400;
   font-style: normal;
@@ -260,7 +297,7 @@ header :focus-visible {
   margin-top: var(--space-1);
 }
 .tip-direction {
-  color: #bccdc8;
+  color: var(--tip-muted);
   font-size: var(--fs-1);
   font-weight: 600;
 }
@@ -276,11 +313,11 @@ main {
 }
 .demo {
   background: var(--amber-bg);
-  border: 1px solid #e2cda3;
+  border: 1px solid var(--amber-line);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-sm);
   margin-bottom: var(--space-5);
-  color: #624511;
+  color: var(--demo-ink);
 }
 .demo strong {
   display: block;
@@ -306,7 +343,7 @@ section {
   font-size: var(--fs-2);
 }
 .panel {
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   padding: var(--space-5);
@@ -336,8 +373,8 @@ section {
   display: inline-block;
   padding: 3px 9px;
   border-radius: 4px;
-  background: #edf0ee;
-  color: #40595d;
+  background: var(--pill-bg);
+  color: var(--neutral);
   font-size: var(--fs-1);
   font-weight: 750;
   text-transform: uppercase;
@@ -356,8 +393,8 @@ section {
   color: var(--amber);
 }
 .pill.running {
-  background: #e6eff9;
-  color: #305f91;
+  background: var(--info-bg);
+  color: var(--info);
 }
 .variant-grid {
   display: grid;
@@ -372,7 +409,7 @@ section {
 }
 .bar {
   height: 5px;
-  background: #e8eeeb;
+  background: var(--track);
   border-radius: 3px;
   margin: 14px 0 8px;
   overflow: hidden;
@@ -391,7 +428,7 @@ section {
 /* The frame of a table. The table's own cells carry 12 px by 16 px of padding, so no text touches it. */
 .table-wrap {
   overflow-x: auto;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
 }
@@ -401,8 +438,8 @@ table {
   text-align: left;
 }
 th {
-  background: #edf1ed;
-  color: #435b5c;
+  background: var(--th-bg);
+  color: var(--th-ink);
   font-size: var(--fs-1);
   text-transform: uppercase;
   letter-spacing: 0.055em;
@@ -413,6 +450,10 @@ td {
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--line);
   vertical-align: top;
+}
+/* The rule under the column names ends the header row; it meets 3:1 in dark mode. */
+thead th {
+  border-bottom-color: var(--th-line);
 }
 tbody tr:last-child td,
 tbody tr:last-child th {
@@ -432,7 +473,7 @@ td strong {
   font-size: var(--fs-2);
 }
 .unknown {
-  color: #657875;
+  color: var(--unknown);
   font-style: italic;
 }
 .metric-note {
@@ -453,7 +494,7 @@ td strong {
   gap: var(--space-2);
 }
 .case {
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   scroll-margin-top: var(--space-5);
@@ -474,7 +515,7 @@ td strong {
 }
 /* A row answers the pointer: a faint tint says the whole row opens, not only the marker. */
 .case > summary:hover {
-  background: color-mix(in srgb, var(--teal) 5%, var(--white));
+  background: color-mix(in srgb, var(--teal) 5%, var(--surface));
 }
 .case-content {
   padding: 0 var(--space-5) var(--space-5);
@@ -491,13 +532,13 @@ td strong {
 .tag {
   font-size: var(--fs-1);
   color: var(--muted);
-  background: #f0f3ef;
+  background: var(--tag-bg);
   padding: 2px 6px;
   border-radius: 3px;
 }
 pre {
-  background: #f4f6f2;
-  border: 1px solid #e3e8e1;
+  background: var(--code-bg);
+  border: 1px solid var(--code-line);
   padding: var(--space-3);
   border-radius: 6px;
   white-space: pre-wrap;
@@ -522,11 +563,14 @@ pre {
 }
 .empty {
   padding: var(--space-5);
-  border: 1px dashed #adbfba;
+  border: 1px dashed var(--empty-line);
   border-radius: var(--radius-sm);
   color: var(--muted);
 }
 @media print {
+  :root {
+    color-scheme: light;
+  }
   /* A printed page cannot hover: the info control and its tip stay off paper. */
   .info,
   .tip {
@@ -599,18 +643,18 @@ pre {
   padding: var(--space-3) var(--space-4);
   color: var(--muted);
   font-size: var(--fs-1);
-  background: var(--white);
+  background: var(--surface);
 }
 .comparison-table tbody th,
 .grader-validation tbody th {
   text-transform: none;
   letter-spacing: normal;
   font-size: var(--fs-2);
-  background: var(--white);
+  background: var(--surface);
   font-weight: 500;
 }
 .comparison-table .scope-row th {
-  background: #edf1ed;
+  background: var(--th-bg);
   font-weight: 700;
 }
 .comparison-label {
@@ -619,21 +663,21 @@ pre {
   margin-top: 4px;
 }
 .comparison-better {
-  background: #eaf6ed;
+  background: var(--better-bg);
 }
 .comparison-better .comparison-label,
 .comparison-better > strong {
-  color: #17623c;
+  color: var(--good);
 }
 .comparison-worse {
-  background: #fff0ee;
+  background: var(--worse-bg);
 }
 .comparison-worse .comparison-label,
 .comparison-worse > strong {
-  color: #9c3028;
+  color: var(--bad);
 }
 .comparison-same {
-  background: #f2f4f2;
+  background: var(--same-bg);
 }
 .comparison-neutral .comparison-label,
 .comparison-same .comparison-label {
@@ -682,7 +726,7 @@ pre {
   /* auto-fit: the stats share the row, so no empty track sits at the end. */
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   margin: 0;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   overflow: hidden;
@@ -739,7 +783,7 @@ pre {
 /* The colour scale: a short bar under a rate. Its fill shows the raw value (0% is empty, 100% is full), and its
    colour names the band of closeness to the best possible, from green (close) to red (far). Hidden words and the
    caption say the same, so colour is never the only signal. The track's outline takes the band colour, so an empty
-   bar still shows its band. Each band colour has at least 3:1 contrast with the white card, and the five differ
+   bar still shows its band. Each band colour has at least 3:1 contrast with the card, and the five differ
    in lightness, not only in hue. */
 .band-caption {
   margin: 0 0 var(--space-2);
@@ -780,7 +824,7 @@ pre {
   height: 8px;
   border: 1px solid var(--band-colour);
   border-radius: 4px;
-  background: var(--white);
+  background: var(--surface);
   overflow: hidden;
 }
 .band::before {
@@ -790,21 +834,22 @@ pre {
   height: 100%;
   background: var(--band-colour);
 }
-/* Relative luminance 0.05, 0.14, 0.29, 0.20 and 0.09: any two bands differ by at least 1.3:1. */
+/* Light relative luminance 0.05, 0.14, 0.29, 0.20 and 0.09: any two bands differ by at least 1.3:1, in the
+   dark palette too, where the bands fall in lightness from 1 to 5. */
 .band-1 {
-  --band-colour: #124929;
+  --band-colour: var(--band-1);
 }
 .band-2 {
-  --band-colour: #377522;
+  --band-colour: var(--band-2);
 }
 .band-3 {
-  --band-colour: #c88500;
+  --band-colour: var(--band-3);
 }
 .band-4 {
-  --band-colour: #cd580b;
+  --band-colour: var(--band-4);
 }
 .band-5 {
-  --band-colour: var(--bad);
+  --band-colour: var(--band-5);
 }
 .stat-value .unknown {
   font-size: var(--fs-4);
@@ -927,10 +972,10 @@ pre {
   letter-spacing: normal;
   font-size: var(--fs-2);
   font-weight: 500;
-  background: var(--white);
+  background: var(--surface);
 }
 .totals-table .scope-row th {
-  background: #edf1ed;
+  background: var(--th-bg);
 }
 /* One-arm run totals: a stat row per scope; a scope with no values is a subtitle under the heading. */
 .totals-grid + .stat-caption {
@@ -965,7 +1010,7 @@ pre {
   --small-lh: 1.25rem;
   --body-lh: 1.5rem;
   --lead-lh: 1.75rem;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: var(--space-2) var(--pad);
@@ -1309,7 +1354,7 @@ ol.question-list li::marker,
   --body-lh: 1.5rem;
   --lead-lh: 1.75rem;
   margin: 0;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: var(--space-2) var(--pad);
@@ -1524,12 +1569,12 @@ ol.question-list li::marker,
 .run-alert.run-incomplete,
 .run-alert.run-failed {
   background: var(--amber-bg);
-  border: 1px solid #e2cda3;
+  border: 1px solid var(--amber-line);
 }
 .run-alert.run-running,
 .run-alert.run-planned {
   background: var(--info-bg);
-  border: 1px solid #c7d8ec;
+  border: 1px solid var(--info-line);
 }
 /* The warning shares its line with the disclosure marker (7 px wide, then the gap); the status chip and the
    counts wrap below it. */
@@ -1720,9 +1765,9 @@ ol.question-list li::marker,
 }
 .outcome-cell.outcome-fail,
 .outcome-cell.outcome-regressed {
-  background: var(--bad);
-  border-color: var(--bad);
-  color: var(--white);
+  background: var(--bad-fill);
+  border-color: var(--bad-fill);
+  color: var(--on-fill);
 }
 /* A regression adds a dark border, so it stands apart from a failure the baseline shares. */
 .outcome-cell.outcome-regressed {
@@ -1732,7 +1777,7 @@ ol.question-list li::marker,
 .outcome-cell.outcome-case-defect {
   background: var(--amber);
   border: 2px solid var(--amber);
-  color: var(--white);
+  color: var(--on-fill);
 }
 /* A fair failure needs no action: a tint with a solid red edge, its X glyph and dark red text. */
 .outcome-cell.outcome-fair-failure {
@@ -1741,7 +1786,7 @@ ol.question-list li::marker,
   color: var(--bad);
 }
 .outcome-cell.outcome-not-run {
-  background: var(--white);
+  background: var(--surface);
   border: 2px dashed var(--none-line);
   color: var(--muted);
 }
@@ -1812,9 +1857,9 @@ ol.question-list li::marker,
 }
 .legend-item.outcome-fail .glyph,
 .legend-item.outcome-regressed .glyph {
-  background: var(--bad);
-  border-color: var(--bad);
-  color: var(--white);
+  background: var(--bad-fill);
+  border-color: var(--bad-fill);
+  color: var(--on-fill);
 }
 .legend-item.outcome-regressed .glyph {
   border-color: var(--ink);
@@ -1822,14 +1867,14 @@ ol.question-list li::marker,
 .legend-item.outcome-case-defect .glyph {
   background: var(--amber);
   border-color: var(--amber);
-  color: var(--white);
+  color: var(--on-fill);
 }
 .legend-item.outcome-fair-failure .glyph {
   background: var(--bad-bg);
   border-color: var(--bad);
 }
 .legend-item.outcome-not-run .glyph {
-  background: var(--white);
+  background: var(--surface);
   border: 2px dashed var(--none-line);
 }
 .outcome-source {
@@ -1868,8 +1913,8 @@ ol.question-list li::marker,
 }
 .outcome.outcome-fail,
 .outcome.outcome-regressed {
-  background: var(--bad);
-  color: var(--white);
+  background: var(--bad-fill);
+  color: var(--on-fill);
 }
 .outcome.outcome-fair-failure {
   background: var(--bad-bg);
@@ -1879,7 +1924,7 @@ ol.question-list li::marker,
 }
 .outcome.outcome-case-defect {
   background: var(--amber);
-  color: var(--white);
+  color: var(--on-fill);
   outline: 1px solid var(--amber);
   outline-offset: -1px;
 }
@@ -1985,9 +2030,9 @@ ol.question-list li::marker,
 .case-control {
   min-height: 32px;
   padding: 4px 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   border-radius: 6px;
-  background: var(--white);
+  background: var(--surface);
   color: var(--ink);
   font-size: var(--fs-2);
 }
@@ -2074,10 +2119,10 @@ section > .run-facts {
   position: sticky;
   left: 0;
   z-index: 1;
-  background: var(--white);
+  background: var(--surface);
 }
 .comparison-table thead th:first-child {
-  background: #edf1ed;
+  background: var(--th-bg);
 }
 
 /* Phone: one column, tap cells, tables as cards. */
@@ -2283,7 +2328,7 @@ section > .run-facts {
     gap: var(--space-2);
   }
   .stack-table tbody > tr {
-    background: var(--white);
+    background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
     overflow: hidden;
@@ -2291,7 +2336,7 @@ section > .run-facts {
   .stack-table tbody > tr > :first-child {
     position: static;
     padding: var(--space-3) var(--space-4);
-    background: var(--white);
+    background: var(--surface);
     font-size: var(--fs-3);
   }
   .stack-table td {
@@ -2435,5 +2480,72 @@ section > .run-facts {
   .tile-sub a {
     padding: 15px 4px;
     margin: 0 -4px;
+  }
+}
+
+/* Dark: the page follows the system setting, on screen only, so print keeps the light palette. Each token keeps
+   its role; the values are a dark teal-gray page, lighter cards, and lighter accents of the same hues. The
+   contrast test (tests/test_report_dark.py) checks every pair of text or meaningful edge and its background. */
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --ink: #e3ece9;
+    --muted: #a3b5b2;
+    --paper: #111a1b;
+    --surface: #172324;
+    --line: #2f4041;
+    --control-line: #6b8381;
+    --th-line: #6b8381;
+    --teal: #5cc6b5;
+    --soft: #16352f;
+    --amber: #e5b664;
+    --amber-bg: #2f2510;
+    --amber-line: #6e5623;
+    --demo-ink: #f0cf8f;
+    --good: #77cf96;
+    --good-bg: #14301f;
+    --good-line: #3f8d5c;
+    --bad: #f28b80;
+    --bad-bg: #3a1e1b;
+    --bad-fill: #d0645a;
+    --info: #92bbe9;
+    --info-bg: #172a3f;
+    --info-line: #35577d;
+    --neutral: #aebfbe;
+    --neutral-bg: #233031;
+    --none-line: #7f9592;
+    --pill-bg: #233031;
+    --on-fill: #111a1b;
+    --selection: #2d5b52;
+    --focus: #4cb7e0;
+    --header-bg: #0b2c2d;
+    --header-ink: #f0f5f3;
+    --header-muted: #c3d4ce;
+    --header-link: #e3f3ec;
+    --header-rule: #5f8583;
+    --header-focus: #7fd3ef;
+    --tip-bg: #283a3b;
+    --tip-ink: #f0f5f3;
+    --tip-muted: #b9cbc7;
+    --tip-shadow: 0 6px 16px rgb(0 0 0 / 0.5);
+    --track: #2c3b3c;
+    --th-bg: #1f2d2e;
+    --th-ink: #b4c6c3;
+    --unknown: #98aba8;
+    --tag-bg: #243334;
+    --code-bg: #0d1516;
+    --code-line: #2a393a;
+    --empty-line: #647a78;
+    --better-bg: #14301f;
+    --worse-bg: #3a1e1b;
+    --same-bg: #1f2b2c;
+    --band-1: #77e091;
+    --band-2: #91bf4f;
+    --band-3: #c8900f;
+    --band-4: #cf6924;
+    --band-5: #be4b43;
+  }
+  /* The header's teal band is close to the page in lightness; a 1 px edge ends it. */
+  header {
+    box-shadow: inset 0 -1px 0 #24494a;
   }
 }

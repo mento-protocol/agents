@@ -300,6 +300,18 @@ tall, so every link shows without sideways scroll. The links do not stick to
 the top; the `Back to the summary` link at the end of the page returns to them.
 With scripts off, the controls stay hidden and everything else reads the same.
 
+Light and dark: the page follows the system's light or dark setting. It has
+no toggle and no script for it. The light palette is the page as it was before
+dark mode. The dark palette puts the same roles on a dark teal-gray page with
+lighter cards and lighter accents of the same hues. Print always uses the light
+palette. `assets/report.css` holds every colour as a role token on `:root`,
+with its dark value in the one `prefers-color-scheme: dark` block. Add a new
+colour as a token with both values. Do not write a colour literal in a rule.
+Add each new text, ring, fill or meaningful edge, with its background, as a
+pair in `tests/test_report_dark.py`. That test checks the WCAG 2.1 contrast of
+every pair in both palettes: 4.5:1 for body text, 3:1 for large text and for
+an edge, ring or fill that carries meaning.
+
 ## Required fields
 
 | Field                          | Meaning                                                                                                                                                    |
