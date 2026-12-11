@@ -152,9 +152,12 @@ Prefer deletion over simplification. Optimize or automate only when the task req
 No change is a valid result. Do not invent cleanup work or repeat the pass until you find
 something to change.
 
-**Then review for defects.** Read the whole resulting diff against its base in a
-deliberate pass, distinct from having written it.
-Use the strongest thing available and **name in the report which one you used**:
+**Then review for defects.** Read the whole resulting diff against its base in a deliberate
+pass, distinct from having written it. **When the `review` skill is available, load it now,
+before the defect review:** in Claude Code with the Skill tool (skill `review`); without a
+skill tool, as in Codex, read its `SKILL.md` in full. Reading parts of its files with search
+tools does not replace loading it; a matching completed review is still reused, as below.
+Use the strongest thing available and **name in the report which one you used** and, for a skill, that you loaded it:
 
 | available           | use                                                                                                                                                                                     |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -185,15 +188,12 @@ repository requires the second-model pass. If `review` already obtained the pass
 the same tree or revision, base, and scope, read and reuse it. Record the source,
 target, report, and disposition. Do not launch it a second time because both skills
 mention it. A changed relevant input, failed pass, or unresolved required coverage
-can justify another run.
-
-Use an observable process with the active runtime's wait/poll mechanism. Retain
+can justify another run. Use an observable process with the active runtime's wait/poll mechanism. Retain
 its handle until it exits and read the completed report. Do not use a detached
 shell `&` or assume a timeout produced evidence. Tool unavailability does not end
 independent work or satisfy a required check.
 
-`--deep` keeps the simplicity pass, then uses the `refactor` skill for the remaining
-review work in step 2.
+`--deep` keeps the simplicity pass, then uses the `refactor` skill for the remaining review work in step 2.
 
 **Prose that instructs an agent.** When the diff carries such prose, also run §1.5 proofread
 items 1-3 on it — each stated quantity, default, bound and command checked against the code that
