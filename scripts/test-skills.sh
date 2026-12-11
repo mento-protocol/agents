@@ -11,6 +11,10 @@
 #   *.test.sh, *-test.sh, test-*.sh    bash <file>, one file at a time
 #   test_*.py, *_test.py               python3 with unittest, one file at a time
 #
+# A *.test.mjs file that holds the line "# check: serial" runs alone, before
+# the other node files: its tests measure time, and the parallel files would
+# slow them past their bounds on a small runner.
+#
 # Every runner starts in the repository root. lib/test-skills/run-unittest.py
 # loads each Python file by its exact path, with the file's directory first on
 # sys.path, so it imports its siblings as it does when it runs as a script; a
@@ -99,18 +103,40 @@ record() {
 	fi
 }
 
+# Run node --test on the given files in the repository root.
+node_test() {
+	# A runner started from node --test inherits NODE_TEST_CONTEXT, which makes
+	# the child report to that parent and exit 0 on a failure. Drop it.
+	(cd "$ROOT" && env -u NODE_TEST_CONTEXT node --test "$@")
+}
+
 run_node() {
-	local status
+	local file status serial=() parallel=()
 	if ((${#NODE_FILES[@]} == 0)); then
 		echo "== node: no *.test.mjs files"
 		return
 	fi
-	echo "== node --test: ${#NODE_FILES[@]} file(s)"
-	# A runner started from node --test inherits NODE_TEST_CONTEXT, which makes
-	# the child report to that parent and exit 0 on a failure. Drop it.
-	(cd "$ROOT" && env -u NODE_TEST_CONTEXT node --test "${NODE_FILES[@]}")
+	for file in "${NODE_FILES[@]}"; do
+		if grep -qx '# check: serial' "$ROOT/$file"; then
+			serial+=("$file")
+		else
+			parallel+=("$file")
+		fi
+	done
+	# Bash 3.2 treats an empty array as unbound under set -u: check the count.
+	if ((${#serial[@]} > 0)); then
+		for file in "${serial[@]}"; do
+			echo "== node --test $file (alone)"
+			node_test "$file"
+			status=$?
+			record "$status" "node --test $file"
+		done
+	fi
+	((${#parallel[@]} > 0)) || return 0
+	echo "== node --test: ${#parallel[@]} file(s)"
+	node_test "${parallel[@]}"
 	status=$?
-	record "$status" "node --test (${#NODE_FILES[@]} file(s))"
+	record "$status" "node --test (${#parallel[@]} file(s))"
 }
 
 run_bash() {

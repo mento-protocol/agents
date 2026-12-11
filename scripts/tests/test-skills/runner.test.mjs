@@ -13,6 +13,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -121,6 +122,50 @@ for (const [kind, [path, body]] of Object.entries(FAILING)) {
     assert.ok(out.includes(`test-skills: 1 failed, ${passed} passed`), out);
   });
 }
+
+// Each file appends its start and end to order.log in the root, where every
+// runner starts. The serial file sorts last, so it would also run last if the
+// runner put it in the shared run.
+const timed = (name, extra = "") =>
+  `import test from "node:test";\nimport { appendFileSync } from "node:fs";\n` +
+  `test("${name}", async () => {\n` +
+  `  appendFileSync("order.log", "${name} start\\n");\n` +
+  `  await new Promise((done) => setTimeout(done, 300));\n` +
+  `  appendFileSync("order.log", "${name} end\\n");\n${extra}});\n`;
+
+test("a node file marked '# check: serial' runs alone, before the others", (t) => {
+  const root = makeRepo(t, {
+    "skills/a/scripts/one.test.mjs": timed("one"),
+    "skills/a/scripts/two.test.mjs": timed("two"),
+    "skills/z/scripts/serial.test.mjs": `/*\n# check: serial\n*/\n${timed("serial")}`,
+  });
+  const { status, out } = run(root);
+  assert.equal(status, 0, out);
+  const order = readFileSync(join(root, "order.log"), "utf8").split("\n");
+  assert.deepEqual(order.slice(0, 2), ["serial start", "serial end"], out);
+  assert.match(
+    out,
+    /== node --test skills\/z\/scripts\/serial\.test\.mjs \(alone\)/,
+  );
+  assert.match(out, /node --test: 2 file\(s\)/);
+  assert.match(out, /test-skills: 2 run\(s\) passed/);
+});
+
+test("a failing serial node file fails the run under its own name", (t) => {
+  const { status, out } = run(
+    makeRepo(t, {
+      ...PASSING,
+      "skills/z/scripts/serial.test.mjs":
+        '/*\n# check: serial\n*/\nimport test from "node:test";\ntest("bad", () => { throw new Error("x"); });\n',
+    }),
+  );
+  assert.equal(status, 1, out);
+  assert.ok(
+    out.includes("  FAIL node --test skills/z/scripts/serial.test.mjs"),
+    out,
+  );
+  assert.ok(out.includes("test-skills: 1 failed, 6 passed"), out);
+});
 
 test("an index git cannot read stops the run with exit 2", (t) => {
   const root = makeRepo(t, PASSING);
