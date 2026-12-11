@@ -83,9 +83,10 @@ One template renders every run. The page has these parts, in order:
    edge. Below 960 px the label sits above its content. A hairline splits the
    rows. The Eval scope paragraphs sit one under the other at reading width.
    The content column has three text sizes: small (14 px on a 20 px line) for
-   the terms, the tile labels and sub-lines and the count line; body (16 on
-   24) for Eval scope, What we learned, Next and the failures; lead (18 on 28)
-   for the questions, the answers and the tile values. It has two weights:
+   the terms, the tile labels and sub-lines and the count line; body (16 px on
+   a 24 px line) for Eval scope, What we learned, Next and the failures; lead
+   (18 px on a 28 px line) for the questions, the answers and the tile values.
+   It has two weights:
    regular for sentences, and semibold for an answer, a tile value, a term, a
    tile label and the count line. A question and its answer have the same size
    and differ by weight alone. With `questions`, each question
