@@ -30,6 +30,9 @@
   --selection: #bfe3d8;
   --focus: #0a8dbe;
   --header-bg: #142c30;
+  /* The dark header band is close to the page in lightness, so a 1 px edge ends it. Light needs no edge: the
+     value is the band's own colour. */
+  --header-edge: #142c30;
   --header-ink: #fff;
   --header-muted: #d6e1dd;
   --header-link: #e7f5ef;
@@ -2525,6 +2528,7 @@ section > .run-facts {
     --selection: #2d5b52;
     --focus: #4cb7e0;
     --header-bg: #0b2c2d;
+    --header-edge: #24494a;
     --header-ink: #f0f5f3;
     --header-muted: #c3d4ce;
     --header-link: #e3f3ec;
@@ -2553,6 +2557,6 @@ section > .run-facts {
   }
   /* The header's teal band is close to the page in lightness; a 1 px edge ends it. */
   header {
-    box-shadow: inset 0 -1px 0 #24494a;
+    box-shadow: inset 0 -1px 0 var(--header-edge);
   }
 }

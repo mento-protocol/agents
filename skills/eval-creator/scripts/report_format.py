@@ -60,7 +60,9 @@ def display_label(metric):
 # followed by a space, so it never ends one. Abbreviations match case-sensitively: one that leads into more
 # words never ends a sentence; `etc.` or initials such as `U.S.` end one only before a capital; `No.` is an
 # abbreviation only before a number.
-# A closing quotation mark or bracket after the end mark belongs to the sentence: `The card says “Ready?” The ...`.
+# A closing quotation mark or bracket after the end mark belongs to the sentence, and ends it only before a capital
+# letter or the end of the text: `The card says “Ready?” The grader ...` is two sentences, and `the “Ready?” button`
+# is inside one.
 SENTENCE_END = re.compile(r"[.!?][”’\"')\]]*(?=\s|\Z)")
 NEVER_ENDS = {"e.g", "E.g", "i.e", "I.e", "vs", "cf", "Cf", "approx", "Approx"}
 INITIALS = re.compile(r"(?:[A-Z]\.)+[A-Z]")
@@ -85,7 +87,10 @@ def first_sentence(text):
     """The first sentence of `text`, or the whole text when no sentence end is found."""
     for end in SENTENCE_END.finditer(text):
         word = re.split(r"[\s(\[]", text[:end.start()])[-1]
+        following = text[end.end():].lstrip()[:1]
         if text[end.start()] == "." and abbreviation_continues(word, text[end.end():]):
+            continue
+        if len(end.group()) > 1 and following and not following.isupper():
             continue
         return text[:end.end()]
     return text

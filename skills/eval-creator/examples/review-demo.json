@@ -12,7 +12,7 @@
     "text": "The candidate removed the 1 false finding that the current skill reported. The candidate missed 1 known defect that the current skill found. The candidate's trials took 31% more time.",
     "learnings": [
       "The failure-path rule removed the one false finding.",
-      "The same rule made the candidate drop a real defect that it could not trace.",
+      "The same rule made the candidate drop a real defect that the candidate could not trace.",
       "A rule that blocks untraced findings costs recall when a defect has no obvious caller."
     ],
     "failures": [

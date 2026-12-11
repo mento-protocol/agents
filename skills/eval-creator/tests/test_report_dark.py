@@ -209,6 +209,10 @@ class SheetTests(unittest.TestCase):
         values = re.sub(r"--[\w-]+", "", values)
         named = re.findall(r"\b(" + "|".join(NAMED_COLOURS) + r")\b", values)
         self.assertEqual(named, [], "a named colour outside the token blocks")
+        # Inside the dark block only its :root holds colours; a rule there uses a token, as the header edge does.
+        dark_rules = re.sub(r"/\*.*?\*/", "", DARK_BLOCK.replace(DARK_ROOT, ""), flags=re.S)
+        self.assertEqual(re.findall(r"#[0-9a-fA-F]{3,8}\b", dark_rules), [])
+        self.assertIn("box-shadow: inset 0 -1px 0 var(--header-edge);", dark_rules)
 
     def test_the_page_follows_the_system_scheme_on_screen_and_prints_light(self):
         self.assertIn("color-scheme: light dark;", LIGHT_ROOT)

@@ -580,6 +580,10 @@ class ReportSummaryTests(unittest.TestCase):
             'The agent said "done." Then it stopped.': 'The agent said "done."',
             "It ran twice (once per version.) More.": "It ran twice (once per version.)",
             "Share of trials (e.g.) that pass. More text.": "Share of trials (e.g.) that pass.",
+            # A quoted label or a bracket in the middle of a sentence does not end it.
+            "Share of trials with the “Stop!” button pressed. More.": "Share of trials with the “Stop!” button pressed.",
+            'The tool prints "Done." and exits. More.': 'The tool prints "Done." and exits.',
+            "It ran (see the log.) and stopped. More.": "It ran (see the log.) and stopped.",
         }
         for text, expected in cases.items():
             with self.subTest(text=text):
