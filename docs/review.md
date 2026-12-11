@@ -34,7 +34,19 @@ saved results into a report page (for example
   revision, the time limit beside the elapsed time, the note that explains an
   exclusion. When a view shows a number without such a field, ask where the
   field went. (class: output-drops-recorded-fields)
-- A position that the markup or CSS fixes by assumption (the last tile sits at
-  the right edge; every tile has a sub-line) still holds when items wrap at
-  390, 800 and 1440 px and when each optional part is absent.
+- A position or size that the markup or CSS fixes by assumption (the last
+  tile sits at the right edge; every tile has a sub-line; the longest label
+  leaves room for the text beside it) still holds when items wrap at 390, 800
+  and 1440 px, when each optional part is absent, and when each text field
+  holds its longest allowed value or one long unbroken word. For a field
+  without a stated limit, try a value several times the usual length. When a
+  change moves a block into another container, name the wrapping and width
+  rules that the old container gave the block. Check for each rule that the
+  new container gives it too, or that the change replaces it on purpose.
   (class: placement-assumes-default-layout)
+- Code that splits author prose with a pattern (sentences, paragraphs) reads
+  what authors validly write: a blank line with Windows line ends, a sentence
+  that ends inside quotation marks or a bracket, an abbreviation, a quoted
+  label in mid-sentence. A fix that changes such a pattern has a test for the
+  nearest valid input that the changed pattern could now cut or join.
+  (class: hand-parser-misreads-valid-syntax)
