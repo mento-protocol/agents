@@ -127,7 +127,7 @@ grep -q "^refused 222 reason=withdrawal_retracted$" "$TMP_DIR/withdrawn_reinstat
 	fail "withdrawn_reinstated: the reinstated finding was not refused" "$TMP_DIR/withdrawn_reinstated.out"
 grep -q "^unresolved 222 thread=THREAD_222$" "$TMP_DIR/withdrawn_reinstated.out" ||
 	fail "withdrawn_reinstated: the refused root did not read as an open thread" "$TMP_DIR/withdrawn_reinstated.out"
-if grep 'resolveReviewThread' "$TMP_DIR/withdrawn_reinstated.log" | grep -q 'tid=THREAD_222'; then
+if grep 'resolveReviewThread' "$TMP_DIR/withdrawn_reinstated.log" | grep 'tid=THREAD_222' >/dev/null; then
 	fail "withdrawn_reinstated: closed the thread of a finding the bot had put back" "$TMP_DIR/withdrawn_reinstated.log"
 fi
 if grep -q '/replies' "$TMP_DIR/withdrawn_reinstated.log"; then

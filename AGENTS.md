@@ -43,7 +43,8 @@ directory name. A skill directory may also contain:
 Run `node scripts/validate-skills.mjs` to check every skill's frontmatter
 and layout, and `bash scripts/test-skills.sh` (or `pnpm test:skills`) to run
 every skill's own suite. The runner takes the files from git under
-`skills/`: `*.test.mjs` runs with `node --test`; `*.test.sh`, `*-test.sh` and
+`skills/`: `*.test.mjs` runs with `node --test`, in one run, except that a
+file with the line `# check: serial` runs alone and first; `*.test.sh`, `*-test.sh` and
 `test-*.sh` run with `bash`; `test_*.py` and `*_test.py` run with `unittest`,
 each loaded by its exact path. Every runner starts in the repository root. A
 Python file that runs no case and skips none fails. A kind with no files
