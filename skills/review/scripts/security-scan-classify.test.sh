@@ -80,6 +80,17 @@ classify --base "$SPOOF" --head "$LEGACY"
 expect "a legacy Git LFS pointer is pointer-only, even with a docs name" \
 	'.classification == "code" and .pointerOnly == ["notes.md"]'
 
+# A small binary file whose first line is a pointer header with a NUL byte in
+# it or after it is no pointer, and reading it prints nothing on stderr.
+printf 'version https://git-lfs.github.com/spec/\000v1\n' >"$REPO/icon.bin"
+printf 'version https://git-lfs.github.com/spec/v1\000x\n' >"$REPO/icon2.bin"
+BINARY=$(commit "two small binary files")
+bash "$SRC/security-scan-classify.sh" --repo "$REPO" --base "$LEGACY" --head "$BINARY" \
+	>"$ROOT/out.json" 2>"$ROOT/err" || fail "a small binary file must classify"
+[[ ! -s "$ROOT/err" ]] || fail "a small binary file printed: $(cat "$ROOT/err")"
+expect "a NUL byte in or after a pointer-like first line is no pointer and prints nothing" \
+	'.scanRelevant == ["icon.bin", "icon2.bin"] and .pointerOnly == []'
+
 git -C "$REPO" replace "$CODE" "$DOCS"
 classify --base "$DOCS" --head "$CODE"
 expect "a replace ref does not change what is classified" \

@@ -92,9 +92,12 @@ lfs_pointer() {
 		size=$(git_ro cat-file -s "$1" 2>/dev/null) ||
 		die "cannot read blob $1; classify the range by hand"
 	((size <= 1024)) || return 1
-	# Git LFS also reads the pre-release "hawser" version line.
+	# Git LFS also reads the pre-release "hawser" version line. grep reads all
+	# of its input: grep -q can exit before its writer, and pipefail then
+	# reports the writer's SIGPIPE as a failure. -a reads a NUL byte as text,
+	# so GNU grep neither splits the line at it nor prints a binary notice.
 	git_ro cat-file blob "$1" 2>/dev/null | head -n 1 | tr -d '\r' |
-		grep -Eqx 'version https://(git-lfs\.github\.com|hawser\.github\.com)/spec/v1'
+		grep -aEx 'version https://(git-lfs\.github\.com|hawser\.github\.com)/spec/v1' >/dev/null
 }
 
 # Print one "KIND<TAB>PATH" line per changed path. A range Git cannot read is
