@@ -60,7 +60,8 @@ def display_label(metric):
 # followed by a space, so it never ends one. Abbreviations match case-sensitively: one that leads into more
 # words never ends a sentence; `etc.` or initials such as `U.S.` end one only before a capital; `No.` is an
 # abbreviation only before a number.
-SENTENCE_END = re.compile(r"[.!?](?=\s|\Z)")
+# A closing quotation mark or bracket after the end mark belongs to the sentence: `The card says “Ready?” The ...`.
+SENTENCE_END = re.compile(r"[.!?][”’\"')\]]*(?=\s|\Z)")
 NEVER_ENDS = {"e.g", "E.g", "i.e", "I.e", "vs", "cf", "Cf", "approx", "Approx"}
 INITIALS = re.compile(r"(?:[A-Z]\.)+[A-Z]")
 # A word a reader of the page does not use: a backtick, a snake_case name, a file name such as `grade.json`,

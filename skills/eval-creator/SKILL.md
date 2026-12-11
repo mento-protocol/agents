@@ -291,8 +291,9 @@ run taught, one point per item. Existing reports can use `text` alone. In `text`
 findings, give each sentence at most one measure; when you cite a number that
 a tile shows, use the same unit and rounding, such as `1.73M tokens` and
 `3 min 7 s`. Say what each count counts. Give each number its noun and its
-group in the same sentence ("of the 84 trials without the rules, 54 ended off
-track", not "54 fell to 22 of 84"), and say how a whole splits into its parts
+group in the same sentence ("of the 84 trials without the project's rules, 54
+ended off track", not "54 fell to 22 of 84"), and say how a whole splits into
+its parts
 before you give the result of a part. Say in plain words who accepted
 what, such as "a manual review accepted 1 more solution", not "an audit
 accepts". The report format lists these rules under `conclusion`. In the

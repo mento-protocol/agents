@@ -295,6 +295,11 @@ class ConclusionTests(unittest.TestCase):
             "duplicate": ([good, {"term": "trap FILE", "meaning": "Again."}], r"^terms\[1\]\.term: duplicate term"),
             "page term": ([good, {"term": "fair failure", "meaning": "Mine."}],
                           r"^terms\[1\]\.term: the page already defines 'fair failure'"),
+            # A browser shows a run of spaces as one, so these would read as a second copy of the same term.
+            "page term, two spaces": ([{"term": "Test  case", "meaning": "Mine."}],
+                                      r"^terms\[0\]\.term: the page already defines"),
+            "duplicate, two spaces": ([good, {"term": "Trap \t file", "meaning": "Again."}],
+                                      r"^terms\[1\]\.term: duplicate term"),
         }
         for name, (value, message) in cases.items():
             with self.subTest(case=name):

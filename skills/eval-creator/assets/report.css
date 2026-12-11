@@ -1334,11 +1334,15 @@ ol.question-list li::marker,
   margin: 0;
   line-height: var(--body-lh);
   text-wrap: pretty;
+  /* A long word, such as an identifier or a path, breaks inside the card on a phone. */
+  overflow-wrap: anywhere;
 }
-/* Failures: the Results card's last row, body text. Its anchor keeps clear of the window's top edge. */
+/* Failures: the Results card's last row, body text. Its anchor keeps clear of the window's top edge. A long
+   identifier in a cause or an action breaks inside the card. */
 .verdict-failures {
   line-height: var(--body-lh);
   scroll-margin-top: var(--space-5);
+  overflow-wrap: anywhere;
 }
 
 /* Learnings in detail: one card built like the summary card.
@@ -1494,10 +1498,11 @@ ol.question-list li::marker,
   font-weight: 600;
 }
 /* Glossary: one line per term, the term on the left and its meaning beside it. The author's terms come first, then
-   the page's own. It is reference text, so it is small and has no rules of its own. */
+   the page's own. It is reference text, so it is small and has no rules of its own. The term column is as wide as
+   the longest term, up to 40% of the row; a longer term wraps, so a meaning always has room on a phone. */
 .terms {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
   gap: var(--space-2) var(--space-5);
   margin: 0;
   font-size: var(--fs-2);
@@ -1511,11 +1516,13 @@ ol.question-list li::marker,
 }
 .terms dt {
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .terms dd {
   margin: 0;
   max-width: var(--measure);
   color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 /* Run line: one quiet line when complete, an alert at the top otherwise. */

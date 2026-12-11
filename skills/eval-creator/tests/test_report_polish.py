@@ -432,7 +432,11 @@ class InfoTipTests(unittest.TestCase):
         self.assertIn("margin-inline: calc(-1 * var(--pad));", answer)
         self.assertIn("padding-inline: var(--pad);", answer)
         self.assertNotIn("border-radius", answer)
-        self.assertIn("grid-template-columns: max-content minmax(0, 1fr);", rule(CSS, ".terms"))
+        # The term column stops at 40% of the row and a long term wraps, so a meaning keeps room on a phone.
+        self.assertIn("grid-template-columns: fit-content(40%) minmax(0, 1fr);", rule(CSS, ".terms"))
+        # A long word, such as an identifier, breaks inside the card in every row that holds author text.
+        for selector in (".terms dt", ".terms dd", ".verdict-failures", ".learned-text,\n.next-text"):
+            self.assertIn("overflow-wrap: anywhere;", rule(CSS, selector), selector)
         for selector in (".tile", ".terms > div"):
             with self.subTest(selector=selector):
                 self.assertNotIn("border", rule(CSS, selector))

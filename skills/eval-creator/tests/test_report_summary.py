@@ -92,8 +92,8 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertIn('<p class="subtitle">This eval compares “Current /review” (the baseline) with '
                       '“Require a failure path” on 4 test cases.</p>', render(self.data, "digest"))
         data = copy.deepcopy(self.data)
-        data["variants"][1]["label"] = "Course Keeper check and one note"
-        self.assertIn("with “Course Keeper check and one note” on 4 test cases.", subtitle(data))
+        data["variants"][1]["label"] = "Rule check and one note"
+        self.assertIn("with “Rule check and one note” on 4 test cases.", subtitle(data))
         data = self.one_arm()
         data["variants"][0]["label"] = "Current <b>review</b>"
         # A one-version page has no subtitle: the title and the About block say what ran. The sentence still
@@ -388,11 +388,12 @@ class ReportSummaryTests(unittest.TestCase):
         summary = section(render(data, "digest"), "summary")
         about = summary[summary.index('<div class="verdict-about">'):summary.index('<div class="verdict-question">')]
         self.assertTrue(about.startswith('<div class="verdict-about"><p class="label">Eval scope</p>'))
-        self.assertLess(about.index(data["subject"]), about.index(data["purpose"]))
+        first, second = data["purpose"].split("\n\n")
+        self.assertLess(about.index(data["subject"]), about.index(first))
         self.assertNotIn("About this eval", render(data, "digest"))
         del data["subject"]
         about = section(render(data, "digest"), "summary")
-        self.assertIn(f'<div class="about-text"><p>{data["purpose"]}</p></div>', about)
+        self.assertIn(f'<div class="about-text"><p>{first}</p><p>{second}</p></div>', about)
         # A blank line in `purpose` starts a new paragraph; a single line break does not.
         data["subject"] = "One. Two."
         data["purpose"] = "Three\nfour.\n\nFive. Six.\n \n"
@@ -414,6 +415,13 @@ class ReportSummaryTests(unittest.TestCase):
             '"Eval scope", paragraph 2 has 3 sentences; use at most 2, and start a new paragraph of purpose '
             "with a blank line"])
         self.assertIn("<p>One. Two? Three!</p><p>Four.</p><p>Five.</p>", render(data, "digest"))
+        # A sentence that ends inside quotation marks counts, and Windows line endings split paragraphs too.
+        quoted = dict(data, subject="The card says “Ready?” The grader checks it. A later run compares versions.",
+                      purpose="One. Two.\r\n\r\nThree.")
+        self.assertEqual(summary_warnings(quoted), [
+            '"Eval scope", paragraph 1 has 3 sentences; use at most 2, and start a new paragraph of purpose '
+            "with a blank line"])
+        self.assertIn("<p>One. Two.</p><p>Three.</p>", render(quoted, "digest"))
         with tempfile.TemporaryDirectory() as folder:
             source, target = Path(folder) / "report.json", Path(folder) / "report.html"
             source.write_text(json.dumps(data), encoding="utf-8")
@@ -567,6 +575,11 @@ class ReportSummaryTests(unittest.TestCase):
             "U.S. trials only. More.": "U.S. trials only.",
             "Answer: No. Then stop.": "Answer: No.",
             "Share of trials that pass": "Share of trials that pass",
+            # A closing quotation mark or bracket after the end mark stays with its sentence.
+            "The card says “Ready?” The grader checks it.": "The card says “Ready?”",
+            'The agent said "done." Then it stopped.': 'The agent said "done."',
+            "It ran twice (once per version.) More.": "It ran twice (once per version.)",
+            "Share of trials (e.g.) that pass. More text.": "Share of trials (e.g.) that pass.",
         }
         for text, expected in cases.items():
             with self.subTest(text=text):
@@ -889,8 +902,9 @@ class ReportSummaryTests(unittest.TestCase):
         # The purpose is in the summary's About block only.
         for data in (self.data, self.one_arm()):
             output = render(data, "digest")
-            self.assertEqual(output.count(data["purpose"]), 1)
-            self.assertIn(data["purpose"], section(output, "summary"))
+            for paragraph in data["purpose"].split("\n\n"):
+                self.assertEqual(output.count(paragraph), 1)
+                self.assertIn(paragraph, section(output, "summary"))
 
     def run_facts(self, data):
         output = render(data, "digest")
@@ -1082,7 +1096,7 @@ class ReportSummaryTests(unittest.TestCase):
             self.assertLess(output.index('<section id="summary"'), output.index('<section id="setup">'))
             self.assertLess(output.index('<section id="setup">'), results)
             setup = section(output, "setup")
-            self.assertLess(output.index(data["purpose"]), output.index('<section id="setup">'))
+            self.assertLess(output.index(data["purpose"].split("\n\n")[0]), output.index('<section id="setup">'))
             facts = [data["dataset"]["provenance"], data["guardrails"][0]]
             facts += [change for variant in data["variants"] for change in variant["changes"]]
             for fact in facts:

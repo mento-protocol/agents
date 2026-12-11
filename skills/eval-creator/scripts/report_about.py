@@ -9,7 +9,7 @@ ABOUT_PARAGRAPHS = 3
 ABOUT_SENTENCES = 2
 LEARNED_SENTENCES = 3
 # A blank line in `purpose` starts a new paragraph.
-PARAGRAPH_BREAK = re.compile(r"\n[ \t]*\n")
+PARAGRAPH_BREAK = re.compile(r"\n\s*\n")
 
 
 def about_paragraphs(data):

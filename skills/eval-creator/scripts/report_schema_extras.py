@@ -49,7 +49,8 @@ def validate_terms(items):
         obj(item, here)
         bounded_text(item.get("term"), f"{here}.term", TERM_LIMIT)
         bounded_text(item.get("meaning"), f"{here}.meaning", MEANING_LIMIT)
-        key = item["term"].strip().casefold()
+        # A browser shows a run of spaces as one space, so "Test  case" would read as a second "Test case".
+        key = " ".join(item["term"].split()).casefold()
         require(key not in reserved, f"{here}.term: the page already defines {item['term'].strip()!r}")
         require(key not in seen, f"{here}.term: duplicate term")
         seen.add(key)
