@@ -47,10 +47,10 @@ PAIRS = [
     ("--ink", "--proof-bg", 4.5, ".backup-proof text"),
     ("--muted", "--proof-bg", 4.5, "muted text in .backup-proof"),
 ]
-# Light mode must render exactly as before dark mode. Two light pairs were already under their minimum then;
-# each floor pins today's ratio, so the pair cannot get worse. Raise them when the light palette may change.
-# The header rule also has a second signal in light mode: the header row's fill and uppercase text.
-LIGHT_FLOORS = {("--target", "--paper"): 2.86, ("--th-line", "--surface"): 1.35}
+# The one light pair under its minimum. The rule under the column names keeps its faint light value, because
+# the header row's fill and uppercase text already mark the row. The floor pins today's ratio, so the pair
+# cannot get worse.
+LIGHT_FLOORS = {("--th-line", "--surface"): 1.35}
 SURFACES = ["--paper", "--surface", "--th-bg", "--row-hover", "--grade-bg", "--estimate-bg", "--proof-bg",
             "--soft", "--amber-bg", "--bad-bg", "--info-bg", "--neutral-bg", "--header-bg"]
 COLOUR_LITERAL = re.compile(

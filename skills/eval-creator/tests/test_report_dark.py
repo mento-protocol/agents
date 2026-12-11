@@ -95,14 +95,10 @@ PAIRS = (
     ("--th-line", "--surface", 3.0, "thead th bottom rule"),
 )
 
-# Light edges that were under 3:1 before dark mode came in. The light palette stays exactly as it was, so these
-# four keep their light values; each still has a second signal (the pass tint and glyph, the dashed empty frame
-# and its text, the button's text, the header row's fill and uppercase text). The dark palette meets 3:1 for all
-# four. The list is exact: a pair that reaches its minimum in light must leave it.
+# The one light edge under 3:1. The rule under the column names keeps its faint light value, because the header
+# row's fill and uppercase text already mark the row; the dark palette meets 3:1 for it. The list is exact: a
+# pair that reaches its minimum in light must leave it.
 LIGHT_EXCEPTIONS = {
-    ("--empty-line", "--paper", ".empty dashed edge"),
-    ("--good-line", "--surface", "outcome pass cell edge"),
-    ("--control-line", "--surface", ".case-control edge"),
     ("--th-line", "--surface", "thead th bottom rule"),
 }
 

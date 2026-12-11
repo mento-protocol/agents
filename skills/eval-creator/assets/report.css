@@ -5,7 +5,7 @@
   --paper: #f4f5f1;
   --surface: #fff;
   --line: #d7dfda;
-  --control-line: #d7dfda;
+  --control-line: #7f9888;
   --th-line: #d7dfda;
   --teal: #006b60;
   --soft: #e5f2ed;
@@ -15,7 +15,7 @@
   --demo-ink: #624511;
   --good: #17623c;
   --good-bg: #e3f3e6;
-  --good-line: #b8d9c2;
+  --good-line: #56a16d;
   --bad: #9c3028;
   --bad-bg: #fae3e1;
   --bad-fill: #9c3028;
@@ -46,7 +46,7 @@
   --tag-bg: #f0f3ef;
   --code-bg: #f4f6f2;
   --code-line: #e3e8e1;
-  --empty-line: #adbfba;
+  --empty-line: #739189;
   --better-bg: #eaf6ed;
   --worse-bg: #fff0ee;
   --same-bg: #f2f4f2;
