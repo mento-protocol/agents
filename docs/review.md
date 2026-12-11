@@ -40,8 +40,9 @@ saved results into a report page (for example
   when each optional part is absent, and when each text field holds its
   longest allowed value or one long unbroken word. When a change moves a
   block into another container, name the wrapping and width rules that the
-  old container gave the block and check that the new container gives them
-  too. (class: placement-assumes-default-layout)
+  old container gave the block. Check for each rule that the new container
+  gives it too, or that the change replaces it on purpose.
+  (class: placement-assumes-default-layout)
 - Code that splits author prose with a pattern (sentences, paragraphs) reads
   what authors validly write: a blank line with Windows line ends, a sentence
   that ends inside quotation marks or a bracket, an abbreviation, a quoted
