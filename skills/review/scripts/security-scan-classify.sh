@@ -83,7 +83,7 @@ docs_path() {
 # false pointer costs only a direct inspection, since the path stays
 # scan-relevant either way. Git LFS caps pointers at 1024 bytes.
 lfs_pointer() {
-	local size
+	local size first
 	[[ $1 =~ ^0+$ ]] && return 1
 	# An unreadable blob (a partial clone, say) is an input error, not "no pointer".
 	# Read the whole payload: the size header stays readable in a corrupt object.
@@ -92,9 +92,11 @@ lfs_pointer() {
 		size=$(git_ro cat-file -s "$1" 2>/dev/null) ||
 		die "cannot read blob $1; classify the range by hand"
 	((size <= 1024)) || return 1
-	# Git LFS also reads the pre-release "hawser" version line.
-	git_ro cat-file blob "$1" 2>/dev/null | head -n 1 | tr -d '\r' |
-		grep -Eqx 'version https://(git-lfs\.github\.com|hawser\.github\.com)/spec/v1'
+	# Git LFS also reads the pre-release "hawser" version line. Match on a
+	# captured line: grep -q at the end of a pipeline can exit before its
+	# writer, and pipefail then reports the writer's SIGPIPE as a failure.
+	first=$(git_ro cat-file blob "$1" 2>/dev/null | head -n 1 | tr -d '\r') || return 1
+	grep -Eqx 'version https://(git-lfs\.github\.com|hawser\.github\.com)/spec/v1' <<<"$first"
 }
 
 # Print one "KIND<TAB>PATH" line per changed path. A range Git cannot read is
