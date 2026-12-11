@@ -156,7 +156,7 @@ something to change.
 pass, distinct from having written it. **When the `review` skill is available, load it now,
 before the defect review:** in Claude Code with the Skill tool (skill `review`); without a
 skill tool, as in Codex, read its `SKILL.md` in full. Reading parts of its files with search
-tools does not replace loading it; a matching completed review is still reused, as below.
+tools does not replace loading it; a matching completed review is still reused (review §7).
 Use the strongest thing available and **name in the report which one you used** and, for a skill, that you loaded it:
 
 | available           | use                                                                                                                                                                                     |
