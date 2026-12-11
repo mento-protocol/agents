@@ -102,7 +102,7 @@ class ReportCasesTests(unittest.TestCase):
         self.assertNotIn("outcome-source", strip(output))
         self.assertNotIn("score.", strip(output))
         self.assertLess(output.index('class="outcome-strip"'), output.index('id="conclusion"'))
-        self.assertIn('class="outcome-strip"', section(output, "summary"))
+        self.assertIn('class="outcome-strip"', section(output, "scores"))
 
     def test_cell_tip_shows_id_outcome_title_and_reviewed_cause_without_a_title_attribute(self):
         data = self.one_arm(failures=True)
@@ -441,7 +441,7 @@ class ReportCasesTests(unittest.TestCase):
         summary = re.search(r'id="case-plausible-noise"><summary>(.*?)</summary>', output).group(1)
         self.assertIn('outcome-regressed', summary)
         self.assertIn('<span class="outcome-arm">Require a failure path</span>: Regressed</span>', summary)
-        learned = section(output, "conclusion")
+        learned = section(output, "scores")[section(output, "scores").index('id="failures"'):]
         head = learned.split('href="#case-plausible-noise"', 1)[1].split("</p>", 1)[0]
         self.assertIn(f'<span class="outcome outcome-regressed">', head)
         self.assertIn(GLYPHS["regressed"], head)
@@ -513,15 +513,17 @@ class ReportCasesTests(unittest.TestCase):
         for selector in (".outcome-cell.outcome-case-defect", ".outcome.outcome-case-defect",
                          ".legend-item.outcome-case-defect .glyph"):
             self.assertIn("background: var(--amber);", rule(selector), selector)
-            self.assertIn("color: var(--white);", rule(selector), selector)
+            self.assertIn("color: var(--on-fill);", rule(selector), selector)
         for selector in (".outcome-cell.outcome-fair-failure", ".outcome.outcome-fair-failure",
                          ".legend-item.outcome-fair-failure .glyph"):
             self.assertIn("background: var(--bad-bg);", rule(selector), selector)
-            self.assertNotIn("var(--white)", rule(selector), selector)
+            self.assertNotIn("var(--on-fill)", rule(selector), selector)
         self.assertIn("color: var(--bad);", rule(".outcome-cell.outcome-fair-failure"))
         self.assertIn("border: 2px solid var(--bad);", rule(".outcome-cell.outcome-fair-failure"))
-        self.assertIn("background: var(--bad);", rule(".outcome-cell.outcome-fail,\n.outcome-cell.outcome-regressed"))
-        self.assertIn("background: var(--bad);", rule(".outcome.outcome-fail,\n.outcome.outcome-regressed"))
+        for selector in (".outcome-cell.outcome-fail,\n.outcome-cell.outcome-regressed",
+                         ".outcome.outcome-fail,\n.outcome.outcome-regressed",
+                         ".legend-item.outcome-fail .glyph,\n.legend-item.outcome-regressed .glyph"):
+            self.assertIn("background: var(--bad-fill);", rule(selector), selector)
         # The glyph and the word stay in every cell and badge, so state never rests on colour alone.
         output = render(self.one_arm(), "digest")
         cells = re.findall(r'<a class="outcome-cell outcome-[a-z-]+"[^>]*>(<svg class="glyph")?', output)

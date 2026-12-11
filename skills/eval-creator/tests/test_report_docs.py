@@ -50,19 +50,22 @@ class ReportDocsTest(unittest.TestCase):
         data["artifacts"] = [{"label": "Fictional results", "path": "results.json"}]
         output = render(data, "digest")
         order = [output.index(f'<section id="{ident}"') for ident in
-                 ("summary", "conclusion", "scores", "dataset", "setup", "evidence")]
+                 ("summary", "scores", "conclusion", "dataset", "setup", "evidence")]
         self.assertEqual(order, sorted(order))
         layout = DOC[DOC.index("## Page layout"):DOC.index("## Required fields")]
-        for name in ("What we learned", "Results", "Test cases", "Versions compared",
-                     "What will run", "Rules this eval follows", "How to read this",
-                     "How these results were measured", "Quality of the solutions",
+        for name in ("Eval scope", "What we learned", "Results", "Learnings in detail", "Test cases",
+                     "Versions compared", "What will run", "Rules this eval follows", "Glossary", "Key numbers",
+                     "Test case outcomes", "Failures", "How these results were measured", "Quality of the solutions",
                      "Totals for the whole run", "Raw results", "Back to the summary",
                      "no visible footer", "colour bar", "Cost at API list prices"):
             self.assertIn(name, " ".join(layout.split()))
-        for name in ("What we learned", "Versions compared", "How to read this",
+        for name in ("Eval scope", "What we learned", "Learnings in detail", "Versions compared", "Glossary",
                      "How these results were measured", "Quality of the solutions",
                      "Totals for the whole run", "Raw results", "Failed · 2<"):
             self.assertIn(name, output)
+        for old in ("About this eval", "How to read this</p>"):
+            self.assertNotIn(old, output)
+            self.assertNotIn(old.replace("</p>", '"'), DOC + SKILL)
         # A one-arm run that has started prints no setup section, as the layout says.
         self.assertIn("A one-arm run that has started has no setup section", " ".join(layout.split()))
         one = copy.deepcopy(data)
@@ -83,6 +86,19 @@ class ReportDocsTest(unittest.TestCase):
         briefing = render(planned, "digest")
         self.assertLess(briefing.index('<section id="setup">'), briefing.index('<section id="scores">'))
         self.assertIn("Rules this eval follows", briefing)
+
+    def test_docs_name_the_terms_field_and_its_limits(self):
+        """The field table and SKILL.md describe `terms` with the limits the validator enforces."""
+        self.assertRegex(DOC, r"\| `terms` +\| 1 to 6 objects, each `term` \(1 to 40 characters\) and `meaning` "
+                              r"\(1 to 160\)")
+        self.assertIn("`terms`", SKILL)
+        self.assertIn("at most six", SKILL)
+        data = json.loads((ROOT / "examples/review-demo.json").read_text())
+        data["terms"] = [{"term": f"Word {n}", "meaning": "A fictional word."} for n in range(6)]
+        validate(data)
+        data["terms"].append({"term": "Word 6", "meaning": "A fictional word."})
+        with self.assertRaises(ValueError):
+            validate(data)
 
     def test_next_step_limit_is_the_same_in_the_docs_and_the_schema(self):
         """SKILL.md, the field table and the validator all allow at most five next steps."""
@@ -114,7 +130,10 @@ class ReportDocsTest(unittest.TestCase):
         for text in (" ".join(SKILL.split()), " ".join(DOC.split())):
             for phrase in ("what a later comparison compares", "instead of \"it\"", "the grader scores each trial",
                            "burndown endpoint, a report of the work left in a list over time", "trial agent",
-                           "a fact without a consequence is not a learning", "the challenger"):
+                           "a fact without a consequence is not a learning", "the challenger",
+                           "at most three paragraphs of at most two sentences", "full name of a thing every time",
+                           "its noun and its group in the same sentence", "a session is one trial",
+                           "every sentence without a verb"):
                 self.assertIn(phrase.lower(), text.lower(), phrase)
 
     def test_doc_answer_rules_are_present(self):

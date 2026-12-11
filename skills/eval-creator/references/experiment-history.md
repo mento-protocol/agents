@@ -175,6 +175,14 @@ the generated page in a real browser. State whether its evidence links require
 local files or private access. The page must not claim to validate source truth,
 backup availability, statistical significance, or rollout status on its own.
 
+### Light and dark
+
+The page follows the system's light or dark setting. It has no toggle and no
+script for this. Print is always light. Every colour in `assets/history.css` is
+a token on `:root`. A new colour goes in as a token with a light value and a
+dark value. Add its foreground and background pair to `PAIRS` in
+`tests/test_history_dark.py`, so the contrast test checks both palettes.
+
 ### Bundled history input
 
 The renderer accepts one JSON object with `schema_version: 1`, `title`, `purpose`,

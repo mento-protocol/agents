@@ -91,8 +91,12 @@ class BandTests(unittest.TestCase):
 
     def test_bands_differ_in_lightness_and_contrast_with_the_card(self):
         """Not by hue alone: any two band colours differ by at least 1.3:1, and each has 3:1 against white."""
-        colours = [re.search(r"--band-colour:\s*([^;]+);", CSS[CSS.index(f".band-{n} {{"):]).group(1)
-                   for n in range(1, 6)]
+        light_root = CSS[CSS.index(":root {"):CSS.index("}", CSS.index(":root {"))]
+        colours = []
+        for n in range(1, 6):
+            token = re.search(r"--band-colour:\s*var\((--band-\d)\);", CSS[CSS.index(f".band-{n} {{"):]).group(1)
+            self.assertEqual(token, f"--band-{n}")
+            colours.append(re.search(re.escape(token) + r":\s*([^;]+);", light_root).group(1))
         lums = [luminance(c) for c in colours]
         for first, second in itertools.combinations(lums, 2):
             self.assertGreaterEqual((max(first, second) + 0.05) / (min(first, second) + 0.05), 1.3, colours)
@@ -145,6 +149,14 @@ def section(output, ident):
     return output[start:output.index("</section>", start)]
 
 
+def results_card(output):
+    """The first card of the Results section: key numbers, glossary, test case outcomes and failures."""
+    start = output.index('<div class="verdict results-card">')
+    ends = [i for i in (output.find(m, start) for m in ('<div class="results-group"', '<details class="methods"',
+                                                         "</section>")) if i != -1]
+    return output[start:min(ends)]
+
+
 def group(scores, ident):
     start = scores.index(f'<div class="results-group" id="{ident}">')
     end = scores.find('<div class="results-group"', start + 1)
@@ -155,7 +167,7 @@ class BandPageTests(unittest.TestCase):
     def test_passed_tile_carries_a_bar(self):
         data = one_arm(demo())
         data["headline_metric_ids"] = ["correct"]
-        summary = section(render(data, "digest"), "summary")
+        summary = results_card(render(data, "digest"))
         passed = summary[summary.index(">Passed"):]
         self.assertIn('<dd class="tile-value numeric">3/4</dd><dd class="tile-sub">'
                       '<span class="band band-3" style="--fill:0.750">'

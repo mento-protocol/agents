@@ -259,6 +259,11 @@ terms test case, trial, trials per test case, eval run and
 version; never call a test case a task, sample or candidate. Supply `subject`
 (what is under test) and `purpose` (why this run exists and which decision it
 feeds) so a reader who knows nothing sees both in the first screen.
+Keep "Eval scope" to at most three paragraphs of at most two sentences
+each: `subject` is the first paragraph, and a blank line in `purpose` starts a
+new one. The renderer prints a warning past either limit; a finished page has
+no warning. Write `subject` as full sentences that say what the thing under
+test does, not as a phrase without a verb.
 Write `purpose` so that its first two sentences say what the eval finds out
 and why that matters, and one sentence says what a later comparison compares;
 do not write sentences about what the run does not do. Write complete
@@ -266,7 +271,13 @@ sentences with a subject and a verb, repeat the noun instead of "it", and say
 who does what ("the grader scores each trial"). Explain each domain word in
 plain words the first time ("burndown endpoint, a report of the work left in
 a list over time"). Name each agent role once: the trial agent, the reviewer
-and the challenger. Start each learning with what it means and what to do,
+and the challenger. Say who or what every other actor and every thing that
+the eval made is, and who made it, before a sentence relies on it. Make one
+statement in each sentence. Use the full name of a thing every time: no short
+form, no second name for a word that the page defines ("A session is one
+trial"), and say which one ("the project's rules in “AGENTS.md”", not "the
+rules"). Put a button label, a version's label, a rule's title or a file name
+in quotation marks. Start each learning with what it means and what to do,
 then the evidence; a fact without a consequence is not a learning. Start each
 failure `cause` with why the trial failed.
 Write each answer as the verdict in plain words: do not repeat a number that
@@ -274,13 +285,22 @@ a tile already shows, and do not contradict the tiles. Supply
 `conclusion.answers` when the report has `questions`; use `conclusion.answer`
 only for a report that has none, because the two fields exclude each other.
 Use `text`
-for a one-paragraph intro and `learnings` for what the run taught, one point
-per item. Existing reports can use `text` alone. In `text`, `learnings` and
+for "What we learned" in the Summary card: two or three sentences that sum up
+the run. The renderer warns past three sentences. Use `learnings` for what the
+run taught, one point per item. Existing reports can use `text` alone. In `text`, `learnings` and
 findings, give each sentence at most one measure; when you cite a number that
 a tile shows, use the same unit and rounding, such as `1.73M tokens` and
-`3 min 7 s`. Say what each count counts. Say in plain words who accepted
+`3 min 7 s`. Say what each count counts. Give each number its noun and its
+group in the same sentence ("of the 84 trials without the project's rules, 54
+ended off track", not "54 fell to 22 of 84"), and say how a whole splits into
+its parts
+before you give the result of a part. Say in plain words who accepted
 what, such as "a manual review accepted 1 more solution", not "an audit
-accepts". The report format lists these rules under `conclusion`. Always supply
+accepts". The report format lists these rules under `conclusion`. In the
+design review, have the reviewer read the first screen with no context from
+the work and list every word it cannot explain, every number whose group it
+cannot name, every sentence without a verb and every sentence it read twice;
+fix each one. Always supply
 `next_steps` for a finished run: at least one concrete action the result
 supports, at most five. The page shows nothing in its place when you do not.
 Write each metric `label` in plain words that say what is counted (no bare
@@ -294,7 +314,9 @@ failed test case in `failures` with its kind and cause. Repair a defective test
 case and rerun it before you render the final report: a final report lists no
 test case that needs repair, so a `case-defect` failure belongs only in an
 interim report. Use `findings` for other labelled results and `limits` for what
-the run cannot show. Define a harness word where it first appears. Write `title` as the run
+the run cannot show. Define a harness word where it first appears. Put each word
+that the eval coined into `terms`, at most six; the Glossary shows them. Still
+introduce each actor in the text. Write `title` as the run
 and its main result in about 80 characters; do not start with `Results:` or use
 arm IDs such as `A`. Color the answer by its conclusion: green for improvement, red for regression,
 amber for inconclusive, blue for baseline-only, and gray for incomplete. Each

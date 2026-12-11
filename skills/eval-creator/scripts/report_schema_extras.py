@@ -10,6 +10,9 @@ METRIC_SUMMARY_LIMIT = 160
 QUESTION_COUNT = 4
 QUESTION_LIMIT = 200
 ANSWER_LIMIT = 300
+TERM_COUNT = 6
+TERM_LIMIT = 40
+MEANING_LIMIT = 160
 
 
 def is_outcome_candidate(metric):
@@ -33,9 +36,29 @@ def bounded_text(value, path, limit):
     require(len(value) <= limit, f"{path}: expected at most {limit} characters")
 
 
+def validate_terms(items):
+    """Check the author's glossary: 1 to 6 unique terms, none of them a word the page already defines, so the
+    Glossary row never shows one word with two meanings."""
+    # Imported here: report_conclusion imports report_cases, which imports this module.
+    from report_conclusion import PAGE_TERMS
+    require(isinstance(items, list) and 1 <= len(items) <= TERM_COUNT, f"terms: expected 1 to {TERM_COUNT} items")
+    reserved = {term.casefold() for term in PAGE_TERMS}
+    seen = set()
+    for index, item in enumerate(items):
+        here = f"terms[{index}]"
+        obj(item, here)
+        bounded_text(item.get("term"), f"{here}.term", TERM_LIMIT)
+        bounded_text(item.get("meaning"), f"{here}.meaning", MEANING_LIMIT)
+        # A browser shows a run of spaces as one space, so "Test  case" would read as a second "Test case".
+        key = " ".join(item["term"].split()).casefold()
+        require(key not in reserved, f"{here}.term: the page already defines {item['term'].strip()!r}")
+        require(key not in seen, f"{here}.term: duplicate term")
+        seen.add(key)
+
+
 def validate_presentation(data, metrics, case_ids):
-    """Check subject, questions, headline_metric_ids, outcome_metric, metric.group and metric.summary. `metrics`
-    maps id to metric; a metric error names its id, as in `metrics[solved].summary`."""
+    """Check subject, questions, terms, headline_metric_ids, outcome_metric, metric.group and metric.summary.
+    `metrics` maps id to metric; a metric error names its id, as in `metrics[solved].summary`."""
     if "subject" in data:
         bounded_text(data["subject"], "subject", SUBJECT_LIMIT)
     if "questions" in data:
@@ -44,6 +67,8 @@ def validate_presentation(data, metrics, case_ids):
                 f"questions: expected 1 to {QUESTION_COUNT} items")
         for index, item in enumerate(items):
             bounded_text(item, f"questions[{index}]", QUESTION_LIMIT)
+    if "terms" in data:
+        validate_terms(data["terms"])
     for ident, metric in metrics.items():
         if "group" in metric:
             require(metric["group"] in METRIC_GROUPS, f"metrics[{ident}].group: use quality or cost")

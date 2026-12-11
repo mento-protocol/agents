@@ -9,10 +9,10 @@
   "conclusion": {
     "status": "regression",
     "answer": "No, keep the current /review skill: the candidate missed a known defect, the renamed keyword call, and the stated requirement allows none.",
-    "text": "Keep the current /review skill in this fictional example. The candidate cut false findings from 1 to 0. It missed 1 known defect that the current skill found. Its trials took 31% more time. They used 23% more input tokens. Missing a known defect breaks the stated requirement.",
+    "text": "The candidate removed the 1 false finding that the current skill reported. The candidate missed 1 known defect that the current skill found. The candidate's trials took 31% more time.",
     "learnings": [
       "The failure-path rule removed the one false finding.",
-      "The same rule made the candidate drop a real defect that it could not trace.",
+      "The same rule made the candidate drop a real defect that the candidate could not trace.",
       "A rule that blocks untraced findings costs recall when a defect has no obvious caller."
     ],
     "failures": [
@@ -44,7 +44,7 @@
   },
   "title": "Requiring a failure path cut false findings but missed a known bug",
   "subject": "A code review skill reads a small fictional pull request in each test case and reports the defects it finds.",
-  "purpose": "Compare the current /review skill with a candidate that must cite the changed code, trace an affected caller, and describe a triggering input before reporting a defect.",
+  "purpose": "This eval finds out whether the /review skill reports fewer false findings when the skill must trace a failure path for every finding. That matters because each false finding costs the author of a pull request time.\n\nThe comparison runs the current /review skill against a candidate that must cite the changed code, trace an affected caller and describe a triggering input before the candidate reports a defect.",
   "decision": "Should /review require a traced failure path for every finding?",
   "headline_metric_ids": ["missed", "unsupported"],
   "baseline_id": "baseline",

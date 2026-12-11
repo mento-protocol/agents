@@ -1,4 +1,5 @@
-"""The page frame and verdict strip: header, nav, summary tiles, run line, What ran, and the script policy."""
+"""The page frame and the two cards: header, nav, the Summary card, the Results card's tiles, run line, What ran,
+and the script policy."""
 import base64
 import copy
 import hashlib
@@ -6,12 +7,16 @@ import html
 import json
 import re
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
+SCRIPTS = ROOT / "scripts"
+sys.path.insert(0, str(SCRIPTS))
 from render_report import render
+from report_about import summary_warnings
 from report_html import arm_labels, cases_text
 from report_schema import validate
 from report_summary import shared_sub, subtitle
@@ -21,6 +26,19 @@ from report_script import REPORT_SCRIPT, content_security_policy
 def section(output, ident):
     start = output.index(f'<section id="{ident}"')
     return output[start:output.index("</section>", start)]
+
+
+def results_card(output):
+    """The first card of the Results section: key numbers, glossary, test case outcomes and failures."""
+    start = output.index('<div class="verdict results-card">')
+    ends = [i for i in (output.find(m, start) for m in ('<div class="results-group"', '<details class="methods"',
+                                                         "</section>")) if i != -1]
+    return output[start:min(ends)]
+
+
+def row_labels(markup):
+    """The label of each row of a card, in order."""
+    return re.findall(r'<(?:p|span) class="label">([^<]+)<', markup)
 
 
 def tile_names(summary):
@@ -70,8 +88,12 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertIsNone(re.search(r">0\d /", output))
 
     def test_subtitle_names_the_run_shape(self):
-        self.assertIn('<p class="subtitle">Current /review compared with Require a failure path on 4 test cases.</p>',
-                      render(self.data, "digest"))
+        # A full sentence with a verb; each label stands in quotation marks, so it reads as one name.
+        self.assertIn('<p class="subtitle">This eval compares “Current /review” (the baseline) with '
+                      '“Require a failure path” on 4 test cases.</p>', render(self.data, "digest"))
+        data = copy.deepcopy(self.data)
+        data["variants"][1]["label"] = "Rule check and one note"
+        self.assertIn("with “Rule check and one note” on 4 test cases.", subtitle(data))
         data = self.one_arm()
         data["variants"][0]["label"] = "Current <b>review</b>"
         # A one-version page has no subtitle: the title and the About block say what ran. The sentence still
@@ -169,7 +191,8 @@ class ReportSummaryTests(unittest.TestCase):
         for label in ("current /review", "require a failure path"):
             self.assertNotIn(f"A {label}", body)
             self.assertNotIn(f"B {label}", body)
-        self.assertIn('<p class="subtitle">current /review compared with require a failure path', body)
+        self.assertIn('<p class="subtitle">This eval compares “current /review” (the baseline) with '
+                      '“require a failure path”', body)
         self.assertIn('<span class="tile-arm">require a failure path</span>', body)
         self.assertIn('<th scope="col" role="columnheader">current /review</th>', section(output, "scores"))
         self.assertIn('data-label="require a failure path"', section(output, "scores"))
@@ -181,7 +204,7 @@ class ReportSummaryTests(unittest.TestCase):
         data = self.with_ids(copy.deepcopy(self.data), "A", "B")
         data["variants"][0]["label"], data["variants"][1]["label"] = "A same", "B same"
         output = render(data, "digest")
-        self.assertIn('<p class="subtitle">A same compared with B same', output)
+        self.assertIn('<p class="subtitle">This eval compares “A same” (the baseline) with “B same”', output)
         self.assertIn('<th scope="col" role="columnheader">B same</th>', section(output, "scores"))
 
     def test_model_like_ids_keep_their_full_labels(self):
@@ -198,7 +221,7 @@ class ReportSummaryTests(unittest.TestCase):
         data = self.with_cost_metrics(self.one_arm())
         data["metrics"][-2]["label"] = "Total tokens"
         output = render(data, "digest")
-        self.assertIn("Tokens per trial", tile_names(section(output, "summary")))
+        self.assertIn("Tokens per trial", tile_names(results_card(output)))
         self.assertNotIn("Total tokens", output)
 
     def test_title_without_arm_id_or_results_prefix_is_unchanged(self):
@@ -211,14 +234,15 @@ class ReportSummaryTests(unittest.TestCase):
     def test_multi_arm_demo_heading_and_subtitle_do_not_change(self):
         h1, sub, _ = self.heading_and_subtitle(self.data)
         self.assertEqual(h1, self.data["title"])
-        self.assertEqual(sub, "Current /review compared with Require a failure path on 4 test cases.")
+        self.assertEqual(sub, "This eval compares “Current /review” (the baseline) with “Require a failure path” "
+                              "on 4 test cases.")
         self.data["title"] = "The candidate beats the baseline on 3 of 4 cases"
         h1, _, _ = self.heading_and_subtitle(self.data)
         self.assertEqual(h1, self.data["title"])
 
     def test_section_order_and_removed_sections(self):
         output = render(self.data, "digest")
-        order = [output.index(f'id="{ident}"') for ident in ("summary", "conclusion", "scores", "dataset", "setup")]
+        order = [output.index(f'id="{ident}"') for ident in ("summary", "scores", "conclusion", "dataset", "setup")]
         self.assertEqual(order, sorted(order))
         for gone in ('id="brief"', 'id="variants"', "Execution status", "Execution plan", "Current baseline ·"):
             self.assertNotIn(gone, output)
@@ -253,12 +277,12 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertLess(output.index('id="setup"'), output.index('id="evidence"'))
 
     def test_default_headline_metrics(self):
-        tiles = section(render(self.data, "digest"), "summary")
+        tiles = results_card(render(self.data, "digest"))
         self.assertEqual(tile_names(tiles),
                          ["Known defects missed", "False findings", "Known defects found", "Time and input tokens"])
         data = self.with_cost_metrics(self.one_arm())
         validate(data)
-        tiles = section(render(data, "digest"), "summary").split('class="run-detail"')[0]
+        tiles = results_card(render(data, "digest")).split('class="run-detail"')[0]
         self.assertEqual(tile_names(tiles), ["Passed", "Tokens per trial", "Time per trial"])
         self.assertIn('<dd class="tile-value numeric"><span class="numeric" title="1,200">1.2K</span></dd>'
                       '<dd class="tile-sub">mean per trial</dd>', tiles)
@@ -310,7 +334,7 @@ class ReportSummaryTests(unittest.TestCase):
         data["variants"][1]["status"] = "incomplete"
         data["run"]["status"] = "incomplete"
         validate(data)
-        summary = section(render(data, "digest"), "summary")
+        summary = results_card(render(data, "digest"))
         start = summary.index('<dl class="verdict-tiles">')
         tiles = summary[start:summary.index("</dl>", start) + len("</dl>")]
         labels = tile_names(tiles)
@@ -344,18 +368,18 @@ class ReportSummaryTests(unittest.TestCase):
 
     def test_supplied_headline_metrics_keep_their_order(self):
         self.data["headline_metric_ids"] = ["found", "correct"]
-        self.assertEqual(tile_names(section(render(self.data, "digest"), "summary")),
+        self.assertEqual(tile_names(results_card(render(self.data, "digest"))),
                          ["Known defects found", "Passed", "Time and input tokens"])
 
     def test_one_arm_tile_shows_counts(self):
-        summary = section(render(self.one_arm(), "digest"), "summary")
+        summary = results_card(render(self.one_arm(), "digest"))
         self.assertIn('<dd class="tile-value numeric">3/4</dd><dd class="tile-sub">'
                       '<span class="band band-3" style="--fill:0.750">'
                       '<span class="visually-hidden">Midway to the best possible.</span></span>'
                       '<span class="numeric">75%</span> of 4 trials</dd>', summary)
         self.assertNotIn("tile-compare", summary)
         # "graded" appears only when some planned trials have no grade.
-        summary = section(render(self.unfinished_one_arm(), "digest"), "summary")
+        summary = results_card(render(self.unfinished_one_arm(), "digest"))
         self.assertIn('<span class="numeric">75%</span> of 4 graded trials</dd>', summary)
 
     def test_about_block_states_subject_then_purpose_before_the_question(self):
@@ -363,16 +387,49 @@ class ReportSummaryTests(unittest.TestCase):
         data["subject"] = "A fictional review bot reads one pull request per test case."
         summary = section(render(data, "digest"), "summary")
         about = summary[summary.index('<div class="verdict-about">'):summary.index('<div class="verdict-question">')]
-        self.assertTrue(about.startswith('<div class="verdict-about"><p class="label">About this eval</p>'))
-        self.assertLess(about.index(data["subject"]), about.index(data["purpose"]))
-        self.assertLess(summary.index("verdict-about"), summary.index("verdict-tiles"))
+        self.assertTrue(about.startswith('<div class="verdict-about"><p class="label">Eval scope</p>'))
+        first, second = data["purpose"].split("\n\n")
+        self.assertLess(about.index(data["subject"]), about.index(first))
+        self.assertNotIn("About this eval", render(data, "digest"))
         del data["subject"]
         about = section(render(data, "digest"), "summary")
-        self.assertIn(f'<div class="about-text"><p>{data["purpose"]}</p></div>', about)
+        self.assertIn(f'<div class="about-text"><p>{first}</p><p>{second}</p></div>', about)
+        # A blank line in `purpose` starts a new paragraph; a single line break does not.
+        data["subject"] = "One. Two."
+        data["purpose"] = "Three\nfour.\n\nFive. Six.\n \n"
+        about = section(render(data, "digest"), "summary")
+        self.assertIn('<div class="about-text"><p>One. Two.</p><p>Three\nfour.</p><p>Five. Six.</p></div>', about)
+        self.assertEqual(summary_warnings(data), [])
         for bad in ("", "x" * 301, 7):
             data["subject"] = bad
             with self.assertRaisesRegex(ValueError, "subject"):
                 validate(data)
+
+    def test_about_block_warns_past_three_paragraphs_of_two_sentences(self):
+        """The limits are warnings: a report saved before them still renders, and the author sees what to cut."""
+        data = self.one_arm()
+        data["subject"] = "The bot reads version 1.5 of a pull request, e.g. a small one. It reports defects."
+        data["purpose"] = "One. Two? Three!\n\nFour.\n\nFive."
+        self.assertEqual(summary_warnings(data), [
+            '"Eval scope" has 4 paragraphs (subject, then each paragraph of purpose); use at most 3',
+            '"Eval scope", paragraph 2 has 3 sentences; use at most 2, and start a new paragraph of purpose '
+            "with a blank line"])
+        self.assertIn("<p>One. Two? Three!</p><p>Four.</p><p>Five.</p>", render(data, "digest"))
+        # A sentence that ends inside quotation marks counts, and Windows line endings split paragraphs too.
+        quoted = dict(data, subject="The card says “Ready?” The grader checks it. A later run compares versions.",
+                      purpose="One. Two.\r\n\r\nThree.")
+        self.assertEqual(summary_warnings(quoted), [
+            '"Eval scope", paragraph 1 has 3 sentences; use at most 2, and start a new paragraph of purpose '
+            "with a blank line"])
+        self.assertIn("<p>One. Two.</p><p>Three.</p>", render(quoted, "digest"))
+        with tempfile.TemporaryDirectory() as folder:
+            source, target = Path(folder) / "report.json", Path(folder) / "report.html"
+            source.write_text(json.dumps(data), encoding="utf-8")
+            done = subprocess.run([sys.executable, str(SCRIPTS / "render_report.py"), "--input", str(source),
+                                   "--output", str(target)], capture_output=True, text=True, check=False)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(done.stderr.count("render_report: warning: "), 2)
+            self.assertTrue(target.exists())
 
     def test_question_label_comes_before_the_question(self):
         summary = section(render(self.one_arm(), "digest"), "summary")
@@ -421,7 +478,7 @@ class ReportSummaryTests(unittest.TestCase):
         failure = data["conclusion"]["failures"][0]
         failure.update(kind="case-defect", cause="The fictional checker rejects a correct answer. A correct "
                                                  "solution fails because the key expects one fixed spelling.")
-        tip = tips_in(section(render(data, "digest"), "summary"))["gen-repair"]
+        tip = tips_in(results_card(render(data, "digest")))["gen-repair"]
         self.assertEqual(tip[1:], [f'{failure["case_id"]}: The fictional checker rejects a correct answer.'])
         from report_summary import repair_lines
         many = {"conclusion": {"failures": [{"case_id": f"f{i}", "kind": "case-defect", "cause": f"Cause {i}."}
@@ -458,7 +515,7 @@ class ReportSummaryTests(unittest.TestCase):
         """The author's summary, else a short first sentence of the definition; a long one draws no icon."""
         data = self.one_arm()
         data["metrics"][0]["summary"] = "Share of trials whose verdict matches the fictional key."
-        tiles = section(render(data, "digest"), "summary")
+        tiles = results_card(render(data, "digest"))
         tiles = tiles[tiles.index('<dl class="verdict-tiles">'):]
         self.assertIn('<dt><span class="label-end">Passed<span class="has-info"><button type="button" class="info" '
                       'aria-label="About Passed" '
@@ -518,6 +575,15 @@ class ReportSummaryTests(unittest.TestCase):
             "U.S. trials only. More.": "U.S. trials only.",
             "Answer: No. Then stop.": "Answer: No.",
             "Share of trials that pass": "Share of trials that pass",
+            # A closing quotation mark or bracket after the end mark stays with its sentence.
+            "The card says “Ready?” The grader checks it.": "The card says “Ready?”",
+            'The agent said "done." Then it stopped.': 'The agent said "done."',
+            "It ran twice (once per version.) More.": "It ran twice (once per version.)",
+            "Share of trials (e.g.) that pass. More text.": "Share of trials (e.g.) that pass.",
+            # A quoted label or a bracket in the middle of a sentence does not end it.
+            "Share of trials with the “Stop!” button pressed. More.": "Share of trials with the “Stop!” button pressed.",
+            'The tool prints "Done." and exits. More.': 'The tool prints "Done." and exits.',
+            "It ran (see the log.) and stopped. More.": "It ran (see the log.) and stopped.",
         }
         for text, expected in cases.items():
             with self.subTest(text=text):
@@ -558,7 +624,7 @@ class ReportSummaryTests(unittest.TestCase):
             for row, note in ((correct, correct_note), (tokens, tokens_note)):
                 row.pop("note", None)
                 row.update({"note": note} if note else {})
-            tiles = section(render(data, "digest"), "summary")
+            tiles = results_card(render(data, "digest"))
             return {k[len("tile-"):]: v for k, v in tips_in(tiles).items()}
 
         # Coverage only, in the words of an old input; and the tile's own 3/4 said again.
@@ -581,7 +647,7 @@ class ReportSummaryTests(unittest.TestCase):
         """The shipped demo: a comparison tile never gains the baseline's note; its table shows the notes."""
         from report_format import metric_tip
         demo = json.loads((ROOT / "examples/review-demo.json").read_text())
-        tiles = section(render(demo, "digest"), "summary")
+        tiles = results_card(render(demo, "digest"))
         tips = {k[len("tile-"):]: v for k, v in tips_in(tiles).items()}
         metrics = {m["id"]: m for m in demo["metrics"] if m["id"] in tips}
         self.assertEqual(sorted(metrics), sorted(demo["headline_metric_ids"]))
@@ -611,13 +677,13 @@ class ReportSummaryTests(unittest.TestCase):
                       f'<a href="#case-{completed[0]["case_id"]}">{completed[0]["case_id"]}</a></span>', stat)
 
     def test_last_metric_tile_opens_its_tip_toward_the_left(self):
-        tiles = section(render(self.with_cost_metrics(self.one_arm()), "digest"), "summary")
+        tiles = results_card(render(self.with_cost_metrics(self.one_arm()), "digest"))
         tips = re.findall(r'<span class="tip( tip-end)?" role="tooltip" id="tip-tile-', tiles)
         self.assertEqual(tips, ["", "", " tip-end"])
 
     def test_multi_arm_tile_names_each_version_and_its_difference(self):
         self.data["headline_metric_ids"] = ["correct"]
-        summary = section(render(self.data, "digest"), "summary")
+        summary = results_card(render(self.data, "digest"))
         tile = summary[summary.index('class="tile tile-compare"'):]
         tile = tile[:tile.index("</div>")]
         self.assertIn('<span class="tile-arm">Current /review</span>', tile)
@@ -637,7 +703,7 @@ class ReportSummaryTests(unittest.TestCase):
                     result["scores"]["found"] = value
         self.data["headline_metric_ids"] = ["found"]
         output = render(self.data, "digest")
-        tile = section(output, "summary")
+        tile = results_card(output)
         tile = tile[tile.index('<ul class="tile-arms">'):tile.index("</ul>")]
         values = re.findall(r'<strong class="numeric">(?:<span[^>]*>)?([^<]+)<', tile)
         self.assertEqual(len(values), 2)
@@ -655,8 +721,9 @@ class ReportSummaryTests(unittest.TestCase):
             variant.update(status="planned", completed=0, results=[])
             for row in variant["summary"]:
                 row.update(value=None, numerator=None, denominator=None)
-        summary = section(render(self.data, "digest"), "summary")
-        self.assertNotIn("verdict-tiles", summary)
+        output = render(self.data, "digest")
+        summary = section(output, "summary")
+        self.assertNotIn("verdict-tiles", section(output, "scores"))
         self.assertNotIn('class="answer ', summary)
         self.assertIn("No trial has run yet.", summary)
         self.assertLess(summary.index("run-line"), summary.index("verdict-question"))
@@ -669,16 +736,18 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertIn(answer, summary)
         self.assertIn('class="answer answer-regression"', summary)
         self.assertIn('<span class="answer-status">Regression</span>', summary)
-        self.assertIn('<p class="verdict-next"><span class="label">Next</span> '
-                      '<span class="next-text">Keep the current /review skill.'
-                      ' <a href="#next-steps">Both next steps</a></span></p>', summary)
+        self.assertIn('<div class="verdict-next"><p class="label">Next</p>'
+                      '<p class="next-text">Keep the current /review skill.'
+                      ' <a href="#next-steps">Both next steps</a></p></div></div></section>', output)
         self.assertLess(summary.index("verdict-question"), summary.index('class="answer '))
         self.assertNotIn("The eval author wrote this answer.", output)
         del self.data["conclusion"]["next_steps"]
-        self.assertNotIn("Next</span>", render(self.data, "digest"))
+        output = render(self.data, "digest")
+        self.assertNotIn(">Next<", output)
+        self.assertNotIn("verdict-next", output)
 
     def tile_labels(self, data):
-        summary = section(render(data, "digest"), "summary")
+        summary = results_card(render(data, "digest"))
         return summary, tile_names(summary)
 
     def test_no_repair_tile_when_no_case_needs_repair(self):
@@ -769,7 +838,7 @@ class ReportSummaryTests(unittest.TestCase):
         data = self.one_arm()
         data["conclusion"]["failures"][0]["kind"] = "case-defect"
         output = render(data, "digest")
-        summary = section(output, "summary")
+        summary = results_card(output)
         self.assertIn('<dt>Test cases that need <span class="label-end">repair<span class="has-info">'
                       '<button type="button" class="info" '
                       'aria-label="About Test cases that need repair" aria-describedby="tip-gen-repair">', summary)
@@ -815,7 +884,7 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertIn(self.data["run"]["phase"], detail)
         self.assertIn(self.data["budget"]["note"], detail)
         self.assertLess(summary.index("run-line"), summary.index("verdict-about"))
-        self.assertLess(summary.index("run-line"), summary.index("verdict-tiles"))
+        self.assertNotIn("verdict-tiles", summary)
 
     def test_run_time_wording(self):
         self.stop_candidate()
@@ -837,8 +906,9 @@ class ReportSummaryTests(unittest.TestCase):
         # The purpose is in the summary's About block only.
         for data in (self.data, self.one_arm()):
             output = render(data, "digest")
-            self.assertEqual(output.count(data["purpose"]), 1)
-            self.assertIn(data["purpose"], section(output, "summary"))
+            for paragraph in data["purpose"].split("\n\n"):
+                self.assertEqual(output.count(paragraph), 1)
+                self.assertIn(paragraph, section(output, "summary"))
 
     def run_facts(self, data):
         output = render(data, "digest")
@@ -937,7 +1007,7 @@ class ReportSummaryTests(unittest.TestCase):
         data["metrics"][0]["case_ids"] = [scoped]
         data["headline_metric_ids"] = [metric]
         validate(data)
-        summary = section(render(data, "digest"), "summary")
+        summary = results_card(render(data, "digest"))
         self.assertIn(f"applies to 1 of {cases_text(len(data['dataset']['cases']))}", summary)
 
     def test_one_arm_run_line_names_the_revision_without_raw_results(self):
@@ -1030,7 +1100,7 @@ class ReportSummaryTests(unittest.TestCase):
             self.assertLess(output.index('<section id="summary"'), output.index('<section id="setup">'))
             self.assertLess(output.index('<section id="setup">'), results)
             setup = section(output, "setup")
-            self.assertLess(output.index(data["purpose"]), output.index('<section id="setup">'))
+            self.assertLess(output.index(data["purpose"].split("\n\n")[0]), output.index('<section id="setup">'))
             facts = [data["dataset"]["provenance"], data["guardrails"][0]]
             facts += [change for variant in data["variants"] for change in variant["changes"]]
             for fact in facts:
@@ -1053,7 +1123,7 @@ class ReportSummaryTests(unittest.TestCase):
         """A started comparison keeps its setup after the test cases and its rules in the methods disclosure. A
         started one-arm run has no setup section; its rules stay in the JSON."""
         output = render(self.data, "digest")
-        order = [output.index(f'<section id="{ident}"') for ident in ("summary", "conclusion", "scores", "dataset",
+        order = [output.index(f'<section id="{ident}"') for ident in ("summary", "scores", "conclusion", "dataset",
                                                                        "setup")]
         self.assertEqual(order, sorted(order))
         self.assertNotIn("Rules this eval follows", section(output, "setup"))
@@ -1064,6 +1134,130 @@ class ReportSummaryTests(unittest.TestCase):
         one = render(self.one_arm(), "digest")
         self.assertNotIn('<section id="setup"', one)
         self.assertNotIn("Rules this eval follows", one)
+
+    def nav_labels(self, output):
+        nav = output[output.index('<nav aria-label="Report sections">'):]
+        return re.findall(r'<a href="#([^"]+)">([^<]+)</a>', nav[:nav.index("</nav>")])
+
+    def summary_labels(self, output):
+        return row_labels(section(output, "summary"))
+
+    def test_summary_card_has_a_visible_title_and_ends_with_next(self):
+        """Summary: Eval scope, the questions, the answers, What we learned and Next, in that order, under a
+        visible card title like the lower sections'."""
+        output = render(self.data, "digest")
+        summary = section(output, "summary")
+        self.assertTrue(summary.startswith('<section id="summary" aria-labelledby="summary-title">'
+                                           '<div class="section-heading"><h2 id="summary-title">Summary</h2></div>'
+                                           '<div class="verdict">'))
+        self.assertNotIn("visually-hidden", summary[:summary.index('<div class="verdict">')])
+        self.assertEqual(self.summary_labels(output), ["Eval scope", "Question", "Answer", "What we learned", "Next"])
+        parts = ["verdict-about", "verdict-question", 'class="answer ', "verdict-learned", "verdict-next"]
+        self.assertEqual(sorted(parts, key=summary.index), parts)
+        # What we learned is body text, with a link to the numbered learnings; Next follows it as a plain row.
+        learned = summary[summary.index('<div class="verdict-learned">'):summary.index('<div class="verdict-next">')]
+        self.assertEqual(learned, f'<div class="verdict-learned"><p class="label">What we learned</p>'
+                                  f'<p class="learned-text">{html.escape(self.data["conclusion"]["text"])}'
+                                  ' <a href="#conclusion">All 3 learnings</a></p></div>')
+        self.assertTrue(summary.endswith('<a href="#next-steps">Both next steps</a></p></div></div>'))
+        # Two learnings read "Both"; one learning has no link.
+        self.data["conclusion"]["learnings"] = self.data["conclusion"]["learnings"][:2]
+        self.assertIn('<a href="#conclusion">Both learnings</a>', render(self.data, "digest"))
+        self.data["conclusion"]["learnings"] = self.data["conclusion"]["learnings"][:1]
+        self.assertNotIn('learnings</a>', render(self.data, "digest"))
+        # A run that is not complete opens the card with its run line.
+        self.stop_candidate()
+        self.data["conclusion"]["answer"] = "Fictional: no answer yet."
+        summary = section(render(self.data, "digest"), "summary")
+        self.assertLess(summary.index('<details class="run-line'), summary.index("verdict-about"))
+        self.assertEqual(row_labels(summary), ["Eval scope", "Question", "Answer", "What we learned"])
+
+    def test_results_card_rows_and_the_failures_anchor(self):
+        """Results opens with one card: Key numbers, Glossary, Test case outcomes, Failures. The metric groups
+        follow it. The test case rows' links to the failures land on the card's last row."""
+        output = render(self.data, "digest")
+        scores = section(output, "scores")
+        card = results_card(output)
+        self.assertTrue(scores.startswith('<section id="scores"><div class="section-heading"><h2>Results</h2></div>'
+                                          '<div class="verdict results-card">'))
+        self.assertEqual(row_labels(card), ["Key numbers", "Glossary", "Test case outcomes", "Failures"])
+        self.assertLess(scores.index('class="verdict results-card"'), scores.index('<div class="results-group"'))
+        self.assertEqual(output.count('id="failures"'), 1)
+        self.assertIn('<div class="verdict-failures" id="failures"><p class="label">Failures</p>'
+                      '<ul class="failure-list"><li class="failure">', card)
+        self.assertIn('<a href="#failures">Read the cause and action</a>', section(output, "dataset"))
+        for part in ("verdict-tiles", "verdict-terms", "outcome-strip", "failure-list"):
+            self.assertNotIn(part, section(output, "summary"))
+        # Without reviewed failures the card has no Failures row and no empty row.
+        del self.data["conclusion"]["failures"]
+        card = results_card(render(self.data, "digest"))
+        self.assertEqual(row_labels(card), ["Key numbers", "Glossary", "Test case outcomes"])
+        self.assertNotIn('id="failures"', card)
+
+    def test_nav_follows_page_order_with_short_labels(self):
+        self.data["artifacts"] = [{"label": "Fictional results", "path": "results.json"}]
+        output = render(self.data, "digest")
+        self.assertEqual(self.nav_labels(output), [("scores", "Results"), ("conclusion", "Learnings"),
+                                                   ("dataset", "Test cases"), ("setup", "Versions"),
+                                                   ("evidence", "Raw results")])
+        order = [output.index(f'<section id="{ident}"') for ident, _ in self.nav_labels(output)]
+        self.assertEqual(order, sorted(order))
+        self.assertNotIn(">What we learned</a>", output)
+        self.assertEqual(self.nav_labels(render(self.one_arm(), "digest")),
+                         [("scores", "Results"), ("conclusion", "Learnings"), ("dataset", "Test cases"),
+                          ("evidence", "Raw results")])
+        briefing = render(self.planned(copy.deepcopy(self.data)), "digest")
+        self.assertEqual([ident for ident, _ in self.nav_labels(briefing)],
+                         ["setup", "scores", "dataset", "evidence"])
+
+    def test_page_without_a_conclusion_keeps_both_cards_short(self):
+        self.data.pop("conclusion")
+        output = render(self.data, "digest")
+        self.assertEqual(self.summary_labels(output), ["Eval scope", "Question"])
+        self.assertEqual(row_labels(results_card(output)), ["Key numbers", "Glossary", "Test case outcomes"])
+        self.assertNotIn('id="conclusion"', output)
+        self.assertNotIn('href="#conclusion"', output)
+        self.assertNotIn("verdict-learned", output)
+        self.assertNotIn("verdict-next", output)
+
+    def test_one_version_page_uses_the_same_two_cards(self):
+        output = render(self.one_arm(), "digest")
+        self.assertEqual(self.summary_labels(output), ["Eval scope", "Question", "Answer", "What we learned", "Next"])
+        self.assertEqual(row_labels(results_card(output)), ["Key numbers", "Glossary", "Test case outcomes",
+                                                            "Failures"])
+        order = [output.index(f'<section id="{ident}"') for ident in ("summary", "scores", "conclusion", "dataset")]
+        self.assertEqual(order, sorted(order))
+        self.assertIn('<h2 id="conclusion-title">Learnings in detail</h2>', output)
+
+    def test_briefing_keeps_setup_first_and_a_card_without_empty_rows(self):
+        output = render(self.planned(copy.deepcopy(self.data)), "digest")
+        order = [output.index(f'<section id="{ident}"') for ident in ("summary", "setup", "scores", "dataset")]
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(self.summary_labels(output), ["Eval scope", "Question"])
+        # No trial has a value, so there are no tiles; the glossary and the planned test cases still show.
+        self.assertEqual(row_labels(results_card(output)), ["Glossary", "Test case outcomes"])
+        self.assertNotIn('<div class="verdict-numbers">', output)
+
+    def test_what_we_learned_warns_past_three_sentences(self):
+        """The summary sums up the run in two or three sentences; a longer one renders with a warning."""
+        data = self.one_arm()
+        self.assertEqual(summary_warnings(data), [])
+        data["conclusion"]["text"] = "One. Two. Three. Four."
+        self.assertEqual(summary_warnings(data), ['"What we learned" has 4 sentences; use at most 3'])
+        self.assertIn('<p class="learned-text">One. Two. Three. Four.', render(data, "digest"))
+        # Text that the summary does not show as What we learned never warns.
+        data["conclusion"]["answer"] = data["conclusion"]["text"]
+        self.assertEqual(summary_warnings(data), [])
+        del data["conclusion"]["answer"]
+        self.assertEqual(summary_warnings(data), [])
+        with tempfile.TemporaryDirectory() as folder:
+            data["conclusion"]["answer"] = "Fictional answer."
+            source, target = Path(folder) / "report.json", Path(folder) / "report.html"
+            source.write_text(json.dumps(data), encoding="utf-8")
+            done = subprocess.run([sys.executable, str(SCRIPTS / "render_report.py"), "--input", str(source),
+                                   "--output", str(target)], capture_output=True, text=True, check=False)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn('render_report: warning: "What we learned" has 4 sentences; use at most 3', done.stderr)
 
     def test_csp_hashes_the_constant_script(self):
         output = render(self.data, "digest")
@@ -1089,7 +1283,7 @@ class ReportSummaryTests(unittest.TestCase):
         self.assertEqual(output.count("<script"), 1)
         self.assertNotIn('onmouseover="alert', output)
         self.assertIn("&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;", section(output, "summary"))
-        self.assertIn("compared with &lt;/script&gt;", output)
+        self.assertIn("with “&lt;/script&gt;", output)
 
     def test_informative_note_drops_every_coverage_wording_and_the_tiles_own_counts(self):
         from report_format import informative_note
