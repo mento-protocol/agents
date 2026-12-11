@@ -15,10 +15,15 @@ repository.
 
 ## Classes
 
+- `hand-parser-misreads-valid-syntax`: A hand-written parser of a formal
+  language or of author prose (YAML, shell, sentences, paragraphs) misreads
+  valid input, so the input is mis-measured, mis-split, mistyped or rejected.
+  First seen 2026-12-11.
 - `incomplete-input-accepted-as-complete`: A partial, short or missing input
   set is accepted as complete, so unchecked items pass. First seen 2026-12-02.
 - `output-drops-recorded-fields`: A summary, projection or rendered view drops
   recorded fields that readers need to interpret it. First seen 2026-12-03.
-- `placement-assumes-default-layout`: A position or placement that the markup
-  or stylesheet fixes for the default arrangement breaks when items wrap at
-  another width or when an optional part is absent. First seen 2026-12-04.
+- `placement-assumes-default-layout`: A position, size or placement that the
+  markup or stylesheet fixes for the default arrangement breaks when items
+  wrap at another width, when an optional part is absent, or when a text is at
+  its longest or holds one long unbroken word. First seen 2026-12-04.
