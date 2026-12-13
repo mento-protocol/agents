@@ -112,8 +112,16 @@ review with the printed name in place of `<sol-model>`:
 
 ```text
 python3 "$REVIEW_SKILL_DIR/scripts/codex-sol-model.py"
-codex exec review --base <base> -m <sol-model> -c 'model_reasoning_effort="high"' -c 'sandbox_mode="read-only"' > <report> 2> <report>.stderr.log
+env -u CODEX_API_KEY codex exec review --base <base> -m <sol-model> -c 'model_reasoning_effort="high"' -c 'sandbox_mode="read-only"' > <report> 2> <report>.stderr.log
 ```
+
+- Keep `env -u CODEX_API_KEY` in front of every `codex` call. Codex prefers a
+  `CODEX_API_KEY` environment variable over its own login, and a host can
+  export that name for an unrelated service's key; OpenAI then rejects the
+  call and the pass fails before it reviews anything. Without the variable,
+  Codex uses its login. A login failure leaves no completed report, so the
+  rule under "When Codex is unavailable" applies; it is not a reason to put
+  a key back into the environment.
 
 - The lookup picks the newest available Sol. It reads the account's Codex model
   catalog (`$CODEX_HOME/models_cache.json`, by default `~/.codex/models_cache.json`)

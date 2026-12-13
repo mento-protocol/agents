@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests that codex-validate.sh runs codex with the newest Sol model from the
-# Codex catalog and never starts codex when that lookup fails. A stub codex on
-# PATH records its arguments; CODEX_HOME points at a synthetic catalog.
+# Codex catalog, without CODEX_API_KEY in its environment, and never starts
+# codex when that lookup fails. A stub codex on PATH records its arguments and
+# whether CODEX_API_KEY reached it; CODEX_HOME points at a synthetic catalog.
 
 set -euo pipefail
 
@@ -18,6 +19,7 @@ mkdir -p "$ROOT/bin" "$ROOT/repo/src" "$ROOT/codex-home"
 cat >"$ROOT/bin/codex" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >"$STUB_ARGS"
+printf '%s\n' "${CODEX_API_KEY+set}" >"$STUB_ARGS.key"
 cat >/dev/null
 echo "VERDICT: UNCERTAIN"
 STUB
@@ -37,7 +39,7 @@ PY
 
 # validate runs the script with the stub first on PATH; sets rc.
 validate() {
-	rm -f -- "$ROOT/args"
+	rm -f -- "$ROOT/args" "$ROOT/args.key"
 	rc=0
 	PATH="$ROOT/bin:$PATH" CODEX_HOME="$ROOT/codex-home" STUB_ARGS="$ROOT/args" \
 		bash "$SRC/codex-validate.sh" "$ROOT/finding.json" "$ROOT/repo" \
@@ -51,6 +53,12 @@ model=$(awk 'previous == "-m" { print } { previous = $0 }' "$ROOT/args")
 [ "$model" = gpt-6.1-sol ] || fail "codex must receive -m gpt-6.1-sol, got '$model'"
 grep -q 'model gpt-6.1-sol' "$ROOT/err" || fail "the run line must name the model"
 printf 'ok - codex receives the newest visible Sol model\n'
+
+CODEX_API_KEY=another-service-key validate
+[ "$rc" -eq 0 ] || fail "an exported CODEX_API_KEY must not stop the run (exit $rc): $(cat "$ROOT/err")"
+[ -e "$ROOT/args.key" ] || fail "the stub did not record the environment"
+[ -z "$(cat "$ROOT/args.key")" ] || fail "codex must not receive CODEX_API_KEY"
+printf 'ok - codex runs without the caller'"'"'s CODEX_API_KEY\n'
 
 write_catalog gpt-7-astra:list gpt-6.1-terra:list gpt-9-sol:hide
 validate

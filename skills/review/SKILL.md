@@ -354,7 +354,8 @@ key, "AKIA…" form`), and never reproduce the value. Say that the credential mu
 For non-trivial work in a trusted repository whose disclosure to the second
 model's provider is approved (§6), pair this review with the second model: the
 repository's closeout command where one exists, otherwise `codex exec review`
-directly, at the operating point in [tooling](references/tooling.md). Run it
+directly, at the operating point in [tooling](references/tooling.md), always with
+`CODEX_API_KEY` removed from its environment (`env -u CODEX_API_KEY`). Run it
 first, verify each of its findings against the code, then do this skill's own
 pass; the result is the union, with each finding's source named. Inside
 `codex exec review` (you are the second half) review alone. In a Codex session
