@@ -303,7 +303,9 @@ def guide_errors(target: dict, from_head: str, checkout: Path, where: str) -> li
     for old, new, span in ((target["base_sha"], from_head, "base_sha and from_head"),
                            (from_head, target["head_sha"], "from_head and head_sha")):
         try:
-            done = git(checkout, "diff", "--quiet", old, new, "--", *GUIDE_PATHS)
+            # :(top) anchors each path at the repository root: git reads a plain pathspec relative to the
+            # current directory, so a checkout below the root would compare paths that do not exist.
+            done = git(checkout, "diff", "--quiet", old, new, "--", *(f":(top){path}" for path in GUIDE_PATHS))
         except (OSError, subprocess.TimeoutExpired) as exc:
             return [f"{where}cannot compare the review guide in {checkout}: git did not run ({type(exc).__name__})"]
         if done.returncode == 1:

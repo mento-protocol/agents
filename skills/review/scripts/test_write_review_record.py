@@ -278,10 +278,12 @@ class WriteReviewRecordTest(unittest.TestCase):
                 self.assertIn("/target/delta/from_head: " + message, result.stderr)
                 self.assertFalse((main / ".reviews").exists())
 
-    def guide_delta(self, edit_reviewed: bool) -> tuple[Path, subprocess.CompletedProcess]:
+    def guide_delta(self, edit_reviewed: bool, name: str = "",
+                    from_subdir: bool = False) -> tuple[Path, subprocess.CompletedProcess]:
         """A delta record whose guide differs: edited before the reviewed head and restored in the delta
-        (edit_reviewed), or edited in the delta only. Returns the main worktree and the helper's result."""
-        main, linked = self.repo(name="reviewed" if edit_reviewed else "delta")
+        (edit_reviewed), or edited in the delta only. With from_subdir the helper runs in a subdirectory of
+        the checkout without --checkout. Returns the main worktree and the helper's result."""
+        main, linked = self.repo(name=name or ("reviewed" if edit_reviewed else "delta"))
         guide = linked / "docs" / "review.md"
         if edit_reviewed:
             guide.parent.mkdir()
@@ -298,12 +300,26 @@ class WriteReviewRecordTest(unittest.TestCase):
         self.git(linked, "commit", "-q", "-m", "guide in the delta")
         record["target"]["head_sha"] = self.git(linked, "rev-parse", "HEAD").strip()
         self.record.write_text(json.dumps(record))
+        if from_subdir:
+            (linked / "sub").mkdir()
+            args = ["--record", str(self.record), "--slug", "demo-310", "--fallback-dir", str(self.scratch)]
+            return main, self.run_helper(*args, cwd=linked / "sub")
         return main, self.run_helper(*self.write_args(linked))
 
     def test_a_delta_whose_guide_differs_from_the_base_writes_nothing(self) -> None:
         for edit_reviewed, span in ((True, "base_sha and from_head"), (False, "from_head and head_sha")):
             with self.subTest(edit_reviewed=edit_reviewed):
                 main, result = self.guide_delta(edit_reviewed)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(f"/target/delta/from_head: the review guide or catalogue differs between {span}",
+                              result.stderr)
+                self.assertFalse((main / ".reviews").exists())
+
+    def test_the_guide_check_holds_from_a_subdirectory_without_checkout(self) -> None:
+        for edit_reviewed, span in ((True, "base_sha and from_head"), (False, "from_head and head_sha")):
+            with self.subTest(edit_reviewed=edit_reviewed):
+                main, result = self.guide_delta(edit_reviewed, name=f"sub-{edit_reviewed}".lower(),
+                                                from_subdir=True)
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertIn(f"/target/delta/from_head: the review guide or catalogue differs between {span}",
                               result.stderr)
