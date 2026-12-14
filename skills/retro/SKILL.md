@@ -266,12 +266,24 @@ record of the same repository. Each repeated class is a candidate whose home is
 matches, or under a new section with its own `**Trigger:**` line when none
 matches. Write the bullet as a check that the next review can apply to an
 unrelated file, never as the instance, and end it with `(class: <slug>)`.
+Before you propose the bullet, search the repository for files and behaviour
+it would flag, and narrow it until it flags nothing that is correct by design,
+such as a script that fails open or stays silent on purpose, a read-only
+probe, or a change the owner approved. (A first guide whose checks were
+written as rules about every file drew five findings over three review
+rounds.)
 When a tool can verify the rule, the automated-check home wins, as the
 paragraph above says. When a bullet with the same class already exists, the
 candidate is a Step 2.5 verdict on that bullet (sharpen, replace, or
 contradict it, or discard the candidate when the bullet already covers it),
 never a second bullet. A repository without `docs/review.md`
-gets one only through the Step 4 review, like any other new file. The Step 6
+gets one only through the Step 4 review, like any other new file. When the
+retro creates the guide, name in the report each reviewer that does not read
+it yet: the `review` skill reads it, and a CI review job reads it only when
+its prompt names the file. Offer that prompt edit as a handoff, as in Step 1
+item 6: it is reviewer configuration, and it applies only when the user
+applies it or explicitly approves it. Say which copy the job reads, base or
+head. The Step 6
 report lists the classes seen, the repeats, and the bullets written or
 sharpened: that is the data for judging the rule, same-class repeats over
 the next 20 PRs per repository. Keep the class catalogue
