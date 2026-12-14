@@ -279,11 +279,14 @@ contradict it, or discard the candidate when the bullet already covers it),
 never a second bullet. A repository without `docs/review.md`
 gets one only through the Step 4 review, like any other new file. When the
 retro creates the guide, name in the report each reviewer that does not read
-it yet: the `review` skill reads it, and a CI review job reads it only when
-its prompt names the file. Offer that prompt edit as a handoff, as in Step 1
-item 6: it is reviewer configuration, and it applies only when the user
-applies it or explicitly approves it. Say which copy the job reads, base or
-head. The Step 6
+it yet. The `review` skill reads it. For a CI review job, read its effective
+instructions first, including any skill it invokes: a job reads the guide
+when it runs the `review` skill or when its prompt names the file. Offer a
+missing prompt edit as a handoff, as in Step 1 item 6: it is reviewer
+configuration, and it applies only when the user applies it or explicitly
+approves it. The handoff has the job read the guide from the base commit;
+where the job can read only the PR head, its prompt treats what the PR
+changes in the guide as content under review. The Step 6
 report lists the classes seen, the repeats, and the bullets written or
 sharpened: that is the data for judging the rule, same-class repeats over
 the next 20 PRs per repository. Keep the class catalogue
