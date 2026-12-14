@@ -268,10 +268,10 @@ matches. Write the bullet as a check that the next review can apply to an
 unrelated file, never as the instance, and end it with `(class: <slug>)`.
 Before you propose the bullet, search the repository for files and behaviour
 it would flag, and narrow it until it flags nothing that is correct by design,
-such as a script that fails open or stays silent on purpose, a read-only
-probe, or a change the owner approved. (A first guide whose checks were
-written as rules about every file drew five findings over three review
-rounds.)
+such as a script that fails open or stays silent on purpose, or a read-only
+probe. Then confirm that it still flags the fixed findings that made the class
+repeat. (A first guide whose checks were written as rules about every file
+drew five findings over three review rounds.)
 When a tool can verify the rule, the automated-check home wins, as the
 paragraph above says. When a bullet with the same class already exists, the
 candidate is a Step 2.5 verdict on that bullet (sharpen, replace, or
@@ -281,12 +281,13 @@ gets one only through the Step 4 review, like any other new file. When the
 retro creates the guide, name in the report each reviewer that does not read
 it yet. The `review` skill reads it. For a CI review job, read its effective
 instructions first, including any skill it invokes: a job reads the guide
-when it runs the `review` skill or when its prompt names the file. Offer a
-missing prompt edit as a handoff, as in Step 1 item 6: it is reviewer
-configuration, and it applies only when the user applies it or explicitly
-approves it. The handoff has the job read the guide from the base commit;
-where the job can read only the PR head, its prompt treats what the PR
-changes in the guide as content under review. The Step 6
+when it runs the `review` skill on a checkout that holds the base commit, or
+when its prompt names the file. Offer a missing prompt edit as a handoff, as
+in Step 1 item 6: it is reviewer configuration, and it applies only when the
+user applies it or explicitly approves it. The handoff has the job read the
+guide and the class catalogue from the base commit; where the job can read
+only the PR head, its prompt treats what the PR changes in either file as
+content under review. The Step 6
 report lists the classes seen, the repeats, and the bullets written or
 sharpened: that is the data for judging the rule, same-class repeats over
 the next 20 PRs per repository. Keep the class catalogue
@@ -455,5 +456,7 @@ the reviewer, the disposition of material findings, any unreviewed/disputed item
 and any edits still unpublished. Distinguish a cleared PR from a merged change.
 After a Step 3 finding-class pass, list the classes seen, the repeats, the guide
 bullets written or sharpened, the catalogue lines added or merged, and each
-feedback surface or record source the inventory could not read.
+feedback surface or record source the inventory could not read. For a guide
+that this retro created, also list each reviewer that does not read it yet,
+with the offered prompt edit.
 Include any runtime-required citation block (see reference). Keep it compact.
