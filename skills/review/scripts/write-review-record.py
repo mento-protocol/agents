@@ -20,7 +20,8 @@ Before it writes, the helper checks in the checkout (--checkout, default the
 current directory) that each finding's fixed_in is an ancestor of the
 record's head_sha and not of its base_sha (`git merge-base --is-ancestor`),
 and that a target.delta's from_head is too, with no merge commit between it
-and head_sha.
+and head_sha and with docs/review.md and docs/review-classes.md the same at
+base_sha, from_head and head_sha.
 --print-only runs no Git and does not check it.
 The helper never overwrites a file and never follows a symbolic link at the
 final path or at .reviews. It refuses a .reviews of another account or one
@@ -43,7 +44,8 @@ Exit status:
        Infinity or an unpaired surrogate escape, has a created_at with
        digits that are not ASCII, or has a fixed_in or delta from_head that
        the checkout does not show to be an ancestor of head_sha and not of
-       base_sha, or a delta with a merge commit after from_head
+       base_sha, or a delta with a merge commit after from_head or a
+       review guide or catalogue that differs from the base's
     2  usage error, a bad slug, an unreadable record, or a --checkout,
        --location or --fallback-dir that is not an existing directory
     3  permission denied at the chosen directory. In a command sandbox,
@@ -288,6 +290,26 @@ def delta_errors(target: dict, checkout: Path) -> list[str]:
         return [f"{where}cannot list merges after from_head in {checkout}: git exited {done.returncode}"]
     if done.stdout.strip():
         return [f"{where}a merge commit lies between from_head and head_sha in {checkout}; run a full review"]
+    return guide_errors(target, sha, checkout, where)
+
+
+# The review guide and class catalogue that review SKILL.md section 1 reads from the change's base.
+GUIDE_PATHS = ("docs/review.md", "docs/review-classes.md")
+
+
+def guide_errors(target: dict, from_head: str, checkout: Path, where: str) -> list[str]:
+    """A delta pass reads the guide and catalogue at from_head, so both must equal the base's copy there and
+    stay unchanged in the delta; otherwise the change supplies its own review policy (review SKILL.md section 7)."""
+    for old, new, span in ((target["base_sha"], from_head, "base_sha and from_head"),
+                           (from_head, target["head_sha"], "from_head and head_sha")):
+        try:
+            done = git(checkout, "diff", "--quiet", old, new, "--", *GUIDE_PATHS)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            return [f"{where}cannot compare the review guide in {checkout}: git did not run ({type(exc).__name__})"]
+        if done.returncode == 1:
+            return [f"{where}the review guide or catalogue differs between {span} in {checkout}; run a full review"]
+        if done.returncode != 0:
+            return [f"{where}cannot compare the review guide in {checkout}: git exited {done.returncode}"]
     return []
 
 

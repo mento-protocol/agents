@@ -400,14 +400,14 @@ its measured yield and cost.
 
 **Re-review after a fix.** After a full review (every pass above) of this change, review
 each committed fix round as a delta: one second-model pass over `git diff <head the last
-review read>..<new head>` plus the code that calls into it, then your own check of both;
-no bounded re-review, no full re-run. Review in full instead when the fix is uncommitted,
-the change's base moved, the change edits the §1 guide or catalogue, or a rebase or merge
-follows the reviewed head, or when the delta touches a file the full review did not cover,
-does more than fix raised findings, adds, removes or renames a function, command, file,
-interface, data format or state, or exceeds half the full review's §1 non-test lines. §8
-and every closeout or security check required of this change apply unchanged. Record
-`target.delta` per [tooling](references/tooling.md), "The review record".
+review read>..<new head>` plus its callers, then your own check of both; no bounded
+re-review, no full re-run. Review in full instead when the fix is uncommitted, the
+change's base moved, the §1 guide or catalogue at the reviewed head differs from the
+base's, a rebase or merge follows the reviewed head, or the delta touches the guide, the
+catalogue or a file the full review did not cover, does more than fix raised findings,
+adds, removes or renames a function, command, file, interface, data format or state, or
+exceeds half the full review's §1 non-test lines. §8 and every required closeout or
+security check apply unchanged. Record `target.delta` ([tooling](references/tooling.md)).
 
 **The review record.** At the end of every run that pinned its target (§1), including
 one that stops early after that, write one JSON record and name its path in the report;

@@ -137,9 +137,10 @@ env -u CODEX_API_KEY codex exec review --base <base> -m <sol-model> -c 'model_re
   versions newer than the measured one are unmeasured.
 - Select the mode from the pinned target: `--base <base>` for a branch against
   its resolved base ref (`origin/<baseRefName>`, fetched first), or against the
-  head the last review read for a delta re-review (`SKILL.md` §7; a change that
-  edits the review guide or catalogue gets a full review, because `--base`
-  would read them from that head, not the change's base), `--commit <sha>`
+  head the last review read for a delta re-review (`SKILL.md` §7; when that
+  head's guide or catalogue differs from the base's, or the delta changes
+  either, review in full: `--base` would read them from that head, not the
+  change's base), `--commit <sha>`
   for one commit, `--uncommitted` for staged, unstaged and untracked work.
   `--base` takes no custom prompt and does not see untracked files.
 - Run it from a working tree that is exactly the pinned target: a clean
@@ -449,11 +450,14 @@ fields; it does not replace the report.
     carries forward the previous record's findings, `discarded` items and
     sources, so each finding keeps its source; it adds `fixed_in` where a fix
     landed, the delta's findings, and one source per delta pass with the
-    round as a suffix, such as `codex-r1`. The own check of each round stays
-    in `self`, and the skipped bounded re-review gets no entry. Without
-    `--print-only` the helper
-    refuses a `from_head` that is not an ancestor of `head_sha`, that
-    `base_sha` contains, or that a merge commit separates from `head_sha`.
+    round as a suffix, such as `codex-r1`. The record keeps its one `self`
+    source, which covers your own check in every round; add no second `self`
+    entry. The skipped bounded re-review gets no entry. Without
+    `--print-only` the helper refuses a `from_head` that is not an ancestor
+    of `head_sha`, that `base_sha` contains, or that a merge commit
+    separates from `head_sha`, and a delta whose `docs/review.md` or
+    `docs/review-classes.md` differs between `base_sha` and `from_head` or
+    between `from_head` and `head_sha`.
   - `guide`: `status` (`used`, `absent`, `unavailable`), `path`, `commit`
     (required for `used` and `absent`), `reason` (required for `unavailable`).
   - `reviewer`: `runtime` (`claude`, `codex`, `other`), `model`, `effort`, from

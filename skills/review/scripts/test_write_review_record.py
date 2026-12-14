@@ -278,6 +278,37 @@ class WriteReviewRecordTest(unittest.TestCase):
                 self.assertIn("/target/delta/from_head: " + message, result.stderr)
                 self.assertFalse((main / ".reviews").exists())
 
+    def guide_delta(self, edit_reviewed: bool) -> tuple[Path, subprocess.CompletedProcess]:
+        """A delta record whose guide differs: edited before the reviewed head and restored in the delta
+        (edit_reviewed), or edited in the delta only. Returns the main worktree and the helper's result."""
+        main, linked = self.repo(name="reviewed" if edit_reviewed else "delta")
+        guide = linked / "docs" / "review.md"
+        if edit_reviewed:
+            guide.parent.mkdir()
+            guide.write_text("edited rules\n")
+            self.git(linked, "add", "docs")
+            self.git(linked, "commit", "-q", "-m", "edit guide")
+        record, _ = self.delta_record(main, linked)
+        if edit_reviewed:
+            self.git(linked, "rm", "-q", "-r", "docs")
+        else:
+            guide.parent.mkdir()
+            guide.write_text("edited rules\n")
+            self.git(linked, "add", "docs")
+        self.git(linked, "commit", "-q", "-m", "guide in the delta")
+        record["target"]["head_sha"] = self.git(linked, "rev-parse", "HEAD").strip()
+        self.record.write_text(json.dumps(record))
+        return main, self.run_helper(*self.write_args(linked))
+
+    def test_a_delta_whose_guide_differs_from_the_base_writes_nothing(self) -> None:
+        for edit_reviewed, span in ((True, "base_sha and from_head"), (False, "from_head and head_sha")):
+            with self.subTest(edit_reviewed=edit_reviewed):
+                main, result = self.guide_delta(edit_reviewed)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(f"/target/delta/from_head: the review guide or catalogue differs between {span}",
+                              result.stderr)
+                self.assertFalse((main / ".reviews").exists())
+
     def test_a_delta_breaking_a_semantic_rule_is_invalid(self) -> None:
         cases = (({"mode": "uncommitted", "tree_fingerprint": "sha256:" + "0" * 64},
                   {"from_head": "c" * 40, "round": 1}, "/target/delta: requires mode 'branch' or 'commit'"),
