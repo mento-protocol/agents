@@ -137,7 +137,9 @@ env -u CODEX_API_KEY codex exec review --base <base> -m <sol-model> -c 'model_re
   versions newer than the measured one are unmeasured.
 - Select the mode from the pinned target: `--base <base>` for a branch against
   its resolved base ref (`origin/<baseRefName>`, fetched first), or against the
-  head the last review read for a delta re-review (`SKILL.md` §7), `--commit <sha>`
+  head the last review read for a delta re-review (`SKILL.md` §7; a change that
+  edits the review guide or catalogue gets a full review, because `--base`
+  would read them from that head, not the change's base), `--commit <sha>`
   for one commit, `--uncommitted` for staged, unstaged and untracked work.
   `--base` takes no custom prompt and does not see untracked files.
 - Run it from a working tree that is exactly the pinned target: a clean
@@ -331,7 +333,7 @@ one `sources` entry of kind `bounded-re-review` per run (ids such as
 run's findings carry its source's id, and its discarded items join the
 record's `discarded` list. A re-review that does not run at all (one of the
 skip cases above) gets one entry, with id `rereview`, status `skipped` and
-the reason; not one per run.
+the reason; not one per run. A delta re-review adds none ("Fields" below).
 
 ---
 
@@ -426,7 +428,8 @@ fields; it does not replace the report.
   agents write none either. The outer review adds one `sources` entry of kind
   `bounded-re-review` per run (status `completed`, `failed`, `timed-out` or
   `skipped`, with a reason where not `completed`), or one `skipped` entry
-  where the re-review does not run at all; a run's findings carry its
+  where the re-review does not run at all, except in a delta re-review
+  ("Fields", `delta`); a run's findings carry its
   source's id, and its discarded items join the `discarded` list.
 - **Fields.** Every field is present. Only these take `null`, where a value is
   unknown or does not apply: `tree_fingerprint`, `guide.commit`,
