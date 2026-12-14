@@ -323,8 +323,10 @@ can decline. Then:
   A fix that has not been re-checked is not reported as done — and say _how_ you
   re-checked it, including whether stubs stood in for anything real.
 - Report what was fixed, what was left and why, and what the user must still do by hand.
-- Bounded cycles: if the patch is growing well beyond the baseline you recorded in §1, or
-  a second round isn't converging, stop and hand the decision back.
+- **At most two fix rounds,** each a batch of fixes and its re-review (§7). If round 2
+  leaves a must-fix open, or the patch grows well beyond your §1 baseline, stop and hand
+  the open findings and your recommendation to whoever started you (user or coordinating
+  agent). Never start round 3 unless they tell you to.
 
 ## 6. Hard lines
 
@@ -363,8 +365,8 @@ alone. In a Codex session run the mirror instead: a `claude -p` review first (to
 the pass's target revision or tree, base, scope, source, report, and disposition. If the
 caller already has a completed pass covering the same state and scope, consume and
 verify that report instead of launching it again. Return that evidence to the caller so
-`ship-pr` can reuse it. Re-run only when relevant inputs changed, the pass failed, or a
-required coverage gap remains.
+`ship-pr` can reuse it. Re-run only when relevant inputs changed (after a fix:
+"Re-review after a fix" below), the pass failed, or a required coverage gap remains.
 
 If the required tool cannot run, report the precise limitation and complete independent
 review work. A fallback does not satisfy a required gate unless the user or trusted
@@ -390,13 +392,22 @@ finding where both agents report one root cause; that agreement raises neither
 confidence nor prominence, because the runs are two draws of one brief and not two
 angles (§4). The report lists the survivors among the other findings and does not say
 which run found which; the record names the run of each finding it keeps. Run one round
-only. Skip it, and say so in the report, in any of three cases: the review so far
-reported nothing (unmeasured), the session is a Codex session (no measured mirror), or
-this run is the mirror's `claude -p` inside a Codex session (its prompt says so). The
-record lists each run as its own source of kind `bounded-re-review`. Measured on frozen
-PR heads, one run found about 44% more known defects at about 1.4× the wall time with no
-more false findings on clean controls, and a second run adds about a tenth more for
-about one more minute ([tooling](references/tooling.md), "The bounded re-review").
+only. Skip it, and say so in the report, in any of four cases: the review so far
+reported nothing (unmeasured), the session is a Codex session (no measured mirror), this
+run is the mirror's `claude -p` inside a Codex session (its prompt says so), or this run
+is a delta re-review (below). The record lists each run as its own source of kind
+`bounded-re-review`; [tooling](references/tooling.md), "The bounded re-review", gives
+its measured yield and cost.
+
+**Re-review after a fix.** After a full review (every pass above) of this change, review
+each fix round as a delta: one second-model pass over `git diff <head the last review
+read>..<new head>` plus the code that calls into it, then your own check of its findings
+and of that diff; no bounded re-review, no full re-run. Review in full instead if the
+delta touches a file the full review did not cover; does more than fix raised findings;
+adds, removes or renames a function, command, file, interface, data format or state; has
+more non-test lines than half the full review's §1 baseline; or follows a rebase or a
+merge. §8 and every security check required of this change apply to it unchanged. Record
+it with `target.delta` ([tooling](references/tooling.md), "The review record").
 
 **The review record.** At the end of every run that pinned its target (§1), including
 one that stops early after that, write one JSON record and name its path in the report;

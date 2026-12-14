@@ -313,7 +313,8 @@ reported nothing (the measured first pass always had findings, so this case
 is unmeasured), in a Codex session (no mirror of it was measured), and inside
 the mirror's `claude -p`, which is a Claude session with the Agent tool and
 whose prompt says so (the mirror is the first half of a Codex session's
-review, where no re-review was measured). An
+review, where no re-review was measured), and in a delta re-review after a
+fix (`SKILL.md` §7, "Re-review after a fix"; reason `delta re-review`). An
 Agent that fails, times out or returns no report is a coverage gap of that
 run, not a clean result: name it in the report and in the record's
 `coverage.gaps`, as for any failed pass. The other run's result stands, and
@@ -356,9 +357,10 @@ fields; it does not replace the report.
     `created_at` has digits that are not ASCII, or a finding's `fixed_in` is
     not an ancestor of `head_sha` or is an ancestor of `base_sha` in
     `--checkout` (`git merge-base --is-ancestor`; `--print-only` does not
-    check it). Fix each error that is a mistake in the record and run it
-    again. Never change a fact to make the
-    record pass (`SKILL.md` §7).
+    check it), or a `target.delta` fails its chain check ("Fields" below).
+    A delta that does not chain needs a full review. Fix each error that is
+    a mistake in the record and run it again. Never change a fact to make
+    the record pass (`SKILL.md` §7).
   - `2`: a usage error, a bad slug, an unreadable record, or a
     `--checkout`, `--location` or `--fallback-dir` that is not an existing
     directory.
@@ -435,7 +437,12 @@ fields; it does not replace the report.
     differs from `base_sha`), `tree_fingerprint` (for `uncommitted`, a
     `sha256:` digest of the fingerprint inputs in "`codex exec review`" above;
     otherwise `null`), `files_changed`, `non_test_lines`, `scope` (the §1
-    scope statement).
+    scope statement), and, on a delta re-review only, `delta`: `from_head`
+    (the full SHA of the head the previous review read) and `round` (the
+    fix round, from 1). `base_sha` stays the change's base, and the record
+    carries the earlier findings forward. Without `--print-only` the helper
+    refuses a `from_head` that is not an ancestor of `head_sha`, that
+    `base_sha` contains, or that a merge commit separates from `head_sha`.
   - `guide`: `status` (`used`, `absent`, `unavailable`), `path`, `commit`
     (required for `used` and `absent`), `reason` (required for `unavailable`).
   - `reviewer`: `runtime` (`claude`, `codex`, `other`), `model`, `effort`, from
