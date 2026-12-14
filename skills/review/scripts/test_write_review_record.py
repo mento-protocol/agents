@@ -239,6 +239,61 @@ class WriteReviewRecordTest(unittest.TestCase):
                 self.assertFalse((main / ".reviews").exists())
                 self.assertEqual(self.files_under(self.scratch), ["record.json"])
 
+    def delta_record(self, main: Path, linked: Path, merge: bool = False) -> tuple[dict, str]:
+        """fixed_record() with a reviewed commit before the fix, named as the delta's from_head; with
+        merge, a merge of the main branch follows the fix. Returns the record and the reviewed head."""
+        (linked / "tool.sh").write_text("reviewed\n")
+        self.git(linked, "add", "tool.sh")
+        self.git(linked, "commit", "-q", "-m", "reviewed")
+        reviewed = self.git(linked, "rev-parse", "HEAD").strip()
+        record = self.fixed_record(main, linked)
+        record["target"]["base_sha"] = self.git(main, "rev-parse", "HEAD").strip()
+        if merge:
+            self.git(main, "commit", "-q", "--allow-empty", "-m", "upstream")
+            self.git(linked, "merge", "-q", "--no-edit", "main")
+            record["target"]["head_sha"] = self.git(linked, "rev-parse", "HEAD").strip()
+        record["target"]["delta"] = {"from_head": reviewed, "round": 1}
+        return record, reviewed
+
+    def test_a_delta_chained_to_the_reviewed_head_is_written(self) -> None:
+        main, linked = self.repo()
+        record, _ = self.delta_record(main, linked)
+        self.record.write_text(json.dumps(record))
+        result = self.run_helper(*self.write_args(linked))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads((main / ".reviews" / NAME).read_text()), record)
+
+    def test_a_delta_that_does_not_chain_writes_nothing(self) -> None:
+        main, linked = self.repo()
+        record, reviewed = self.delta_record(main, linked, merge=True)
+        side = self.git(main, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "side").strip()
+        for from_head, message in ((reviewed, "a merge commit lies between from_head and head_sha"),
+                                   (side, f"from_head {side} is not an ancestor of head_sha"),
+                                   ("d" * 40, f"cannot check from_head {'d' * 40} against head_sha")):
+            with self.subTest(from_head=from_head):
+                record["target"]["delta"]["from_head"] = from_head
+                self.record.write_text(json.dumps(record))
+                result = self.run_helper(*self.write_args(linked))
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("/target/delta/from_head: " + message, result.stderr)
+                self.assertFalse((main / ".reviews").exists())
+
+    def test_a_delta_breaking_a_semantic_rule_is_invalid(self) -> None:
+        cases = (({"mode": "uncommitted", "tree_fingerprint": "sha256:" + "0" * 64},
+                  {"from_head": "c" * 40, "round": 1}, "/target/delta: requires mode 'branch' or 'commit'"),
+                 ({}, {"from_head": SHA_B, "round": 1}, "/target/delta/from_head: must differ"),
+                 ({}, {"from_head": "c" * 40, "round": 0}, "/target/delta/round: must be >= 1"),
+                 ({}, {"from_head": "c" * 40}, "/target/delta/round: is required"))
+        for target, delta, message in cases:
+            with self.subTest(message=message):
+                record = copy.deepcopy(RECORD)
+                record["target"].update(target, delta=delta)
+                result = subprocess.run([sys.executable, str(SCRIPT), "--record", "-", "--print-only"],
+                                        input=json.dumps(record), cwd=self.root, capture_output=True, text=True,
+                                        check=False)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(message, result.stderr)
+
     def test_a_record_that_is_not_json_is_invalid(self) -> None:
         main, linked = self.repo()
         self.record.write_text("{not json")

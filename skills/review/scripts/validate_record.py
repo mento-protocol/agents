@@ -296,6 +296,18 @@ def rule_head_differs_from_base(rec):
     return []
 
 
+def rule_delta(rec):
+    t = rec["target"]
+    d = t.get("delta")
+    if d is None:
+        return []
+    if t["mode"] not in ("branch", "commit"):
+        return [("/target/delta", f"requires mode 'branch' or 'commit', not '{t['mode']}'")]
+    if d["from_head"] in (t["head_sha"], t["base_sha"]):
+        return [("/target/delta/from_head", "must differ from head_sha and base_sha")]
+    return []
+
+
 def rule_guide_commit(rec):
     g = rec["guide"]
     if g["status"] in ("used", "absent") and g["commit"] is None:
@@ -394,7 +406,7 @@ RULES = (
     rule_unique_ids, rule_one_self_source, rule_at_most_two_rereviews, rule_source_reason,
     rule_report_paths_not_home, rule_finding_paths_relative, rule_file_level_line, rule_finding_source,
     rule_confirmed_p1_route, rule_fixed_in_not_base, rule_discarded_line_needs_path, rule_discarded_source,
-    rule_uncommitted_fingerprint, rule_head_differs_from_base, rule_guide_commit, rule_guide_reason,
+    rule_uncommitted_fingerprint, rule_head_differs_from_base, rule_delta, rule_guide_commit, rule_guide_reason,
     rule_coverage_gaps, rule_verdict, rule_stamps_are_times, rule_end_not_before_start,
     rule_wall_s_matches_stamps, rule_tokens_source, rule_class_not_bare_word, rule_no_credentials,
     rule_no_diff_text,
