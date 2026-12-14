@@ -43,7 +43,8 @@ section, with the flags its documentation names.
 - After a base integration (a merge of `main` into the branch), run it on **both axes**
   against the same final head: once against the integrated base OID and once against the
   pre-merge head OID. The second axis catches a conflict resolution that dropped branch
-  behaviour. After a review fix, run both axes again on the new head.
+  behaviour. After a review fix, run both axes again on the new head; a delta
+  re-review (`SKILL.md` §7) does not replace that.
 - Check the command's completion contract before trusting its exit code. A runner that
   returns 0 for any nonempty body without a findings marker lets refusals and partial
   answers pass, and such a 0 does not establish a completed review. Read finding reports
@@ -135,7 +136,8 @@ env -u CODEX_API_KEY codex exec review --base <base> -m <sol-model> -c 'model_re
   under "When Codex is unavailable". The report names the model that ran. Sol
   versions newer than the measured one are unmeasured.
 - Select the mode from the pinned target: `--base <base>` for a branch against
-  its resolved base ref (`origin/<baseRefName>`, fetched first), `--commit <sha>`
+  its resolved base ref (`origin/<baseRefName>`, fetched first), or against the
+  head the last review read for a delta re-review (`SKILL.md` §7), `--commit <sha>`
   for one commit, `--uncommitted` for staged, unstaged and untracked work.
   `--base` takes no custom prompt and does not see untracked files.
 - Run it from a working tree that is exactly the pinned target: a clean
@@ -314,7 +316,8 @@ is unmeasured), in a Codex session (no mirror of it was measured), and inside
 the mirror's `claude -p`, which is a Claude session with the Agent tool and
 whose prompt says so (the mirror is the first half of a Codex session's
 review, where no re-review was measured), and in a delta re-review after a
-fix (`SKILL.md` §7, "Re-review after a fix"; reason `delta re-review`). An
+fix (`SKILL.md` §7, "Re-review after a fix"; its record adds no entry for
+the skip, "Fields" below). An
 Agent that fails, times out or returns no report is a coverage gap of that
 run, not a clean result: name it in the report and in the record's
 `coverage.gaps`, as for any failed pass. The other run's result stands, and
@@ -439,8 +442,13 @@ fields; it does not replace the report.
     otherwise `null`), `files_changed`, `non_test_lines`, `scope` (the §1
     scope statement), and, on a delta re-review only, `delta`: `from_head`
     (the full SHA of the head the previous review read) and `round` (the
-    fix round, from 1). `base_sha` stays the change's base, and the record
-    carries the earlier findings forward. Without `--print-only` the helper
+    fix round, from 1). `base_sha` stays the change's base. The record
+    carries forward the previous record's findings, `discarded` items and
+    sources, so each finding keeps its source; it adds `fixed_in` where a fix
+    landed, the delta's findings, and one source per delta pass with the
+    round as a suffix, such as `codex-r1`. The own check of each round stays
+    in `self`, and the skipped bounded re-review gets no entry. Without
+    `--print-only` the helper
     refuses a `from_head` that is not an ancestor of `head_sha`, that
     `base_sha` contains, or that a merge commit separates from `head_sha`.
   - `guide`: `status` (`used`, `absent`, `unavailable`), `path`, `commit`

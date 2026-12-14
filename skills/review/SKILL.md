@@ -323,10 +323,9 @@ can decline. Then:
   A fix that has not been re-checked is not reported as done — and say _how_ you
   re-checked it, including whether stubs stood in for anything real.
 - Report what was fixed, what was left and why, and what the user must still do by hand.
-- **At most two fix rounds,** each a batch of fixes and its re-review (§7). If round 2
-  leaves a must-fix open, or the patch grows well beyond your §1 baseline, stop and hand
-  the open findings and your recommendation to whoever started you (user or coordinating
-  agent). Never start round 3 unless they tell you to.
+- **At most two fix rounds,** each a fix batch and its re-review (§7). If round 2 leaves a
+  must-fix open, or the patch grows well beyond your §1 baseline, stop and hand the open
+  findings and your recommendation to whoever started you; start no round 3 unless told.
 
 ## 6. Hard lines
 
@@ -400,14 +399,15 @@ is a delta re-review (below). The record lists each run as its own source of kin
 its measured yield and cost.
 
 **Re-review after a fix.** After a full review (every pass above) of this change, review
-each fix round as a delta: one second-model pass over `git diff <head the last review
-read>..<new head>` plus the code that calls into it, then your own check of its findings
-and of that diff; no bounded re-review, no full re-run. Review in full instead if the
-delta touches a file the full review did not cover; does more than fix raised findings;
-adds, removes or renames a function, command, file, interface, data format or state; has
-more non-test lines than half the full review's §1 baseline; or follows a rebase or a
-merge. §8 and every security check required of this change apply to it unchanged. Record
-it with `target.delta` ([tooling](references/tooling.md), "The review record").
+each committed fix round as a delta: one second-model pass over `git diff <head the last
+review read>..<new head>` plus the code that calls into it, then your own check of its
+findings and that diff; no bounded re-review, no full re-run. Review in full instead
+when the fix is uncommitted, the change's base moved, or a rebase or merge follows the
+reviewed head, or when the delta touches a file the full review did not cover, does more
+than fix raised findings, adds, removes or renames a function, command, file, interface,
+data format or state, or exceeds half the full review's §1 non-test lines. §8 and every
+closeout or security check required of this change apply unchanged. Record the delta in
+`target.delta` ([tooling](references/tooling.md), "The review record").
 
 **The review record.** At the end of every run that pinned its target (§1), including
 one that stops early after that, write one JSON record and name its path in the report;
