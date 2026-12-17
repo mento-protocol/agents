@@ -110,7 +110,8 @@ Fix the defect, not the symptom, and not the test that catches it. Nothing unrel
 Validate for real: run the repo's own linter/tests at the published HEAD and report the actual
 numbers. Never bypass a quality gate to make work look like it passes; satisfying it is the point.
 Use a repository-required closeout review when the batch carries behavioral risk.
-Reuse a completed pass for the same state, base, and scope. Review at a batch boundary, not after each edit. If a second
+Reuse a completed pass for the same state, base, and scope. Re-review fixes to an already
+reviewed change as review §7 "Re-review after a fix" says. Review at a batch boundary, not after each edit. If a second
 necessary pass still disagrees on the same cause, report the unresolved evidence
 and continue independent work rather than iterating privately without a bound.
 

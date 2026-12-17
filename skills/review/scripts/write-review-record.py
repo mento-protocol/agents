@@ -18,7 +18,10 @@ An explicit --checkout must be an existing directory; the helper checks it
 before it applies these rules.
 Before it writes, the helper checks in the checkout (--checkout, default the
 current directory) that each finding's fixed_in is an ancestor of the
-record's head_sha and not of its base_sha (`git merge-base --is-ancestor`).
+record's head_sha and not of its base_sha (`git merge-base --is-ancestor`),
+and that a target.delta's from_head is too, with no merge commit between it
+and head_sha and with docs/review.md and docs/review-classes.md the same at
+base_sha, from_head and head_sha.
 --print-only runs no Git and does not check it.
 The helper never overwrites a file and never follows a symbolic link at the
 final path or at .reviews. It refuses a .reviews of another account or one
@@ -39,8 +42,10 @@ Exit status:
     0  written (stdout: the path, alone) or, with --print-only, printed
     1  the record is invalid: it fails validation, is not JSON, holds NaN,
        Infinity or an unpaired surrogate escape, has a created_at with
-       digits that are not ASCII, or has a fixed_in that the checkout does
-       not show to be an ancestor of head_sha and not of base_sha
+       digits that are not ASCII, or has a fixed_in or delta from_head that
+       the checkout does not show to be an ancestor of head_sha and not of
+       base_sha, or a delta with a merge commit after from_head or a
+       review guide or catalogue that differs from the base's
     2  usage error, a bad slug, an unreadable record, or a --checkout,
        --location or --fallback-dir that is not an existing directory
     3  permission denied at the chosen directory. In a command sandbox,
@@ -218,16 +223,17 @@ def main_worktree_reviews(checkout: Path, name: str) -> tuple[Path | None, str]:
     return main / ".reviews", ""
 
 
-def is_ancestor(checkout: Path, sha: str, of: str, name: str) -> tuple[bool | None, str]:
+def is_ancestor(checkout: Path, sha: str, of: str, name: str,
+                field: str = "fixed_in") -> tuple[bool | None, str]:
     """(True or False, "") when git answers whether sha is an ancestor of `of`, else (None, reason)."""
     try:
         done = git(checkout, "merge-base", "--is-ancestor", sha, of)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        return None, f"cannot check fixed_in {sha} against {name} in {checkout}: git did not run ({type(exc).__name__})"
+        return None, f"cannot check {field} {sha} against {name} in {checkout}: git did not run ({type(exc).__name__})"
     if done.returncode in (0, 1):
         return done.returncode == 0, ""
     detail = done.stderr.decode("utf-8", "replace").strip().splitlines()
-    return None, (f"cannot check fixed_in {sha} against {name} in {checkout}: "
+    return None, (f"cannot check {field} {sha} against {name} in {checkout}: "
                   f"git exited {done.returncode}{': ' + detail[0] if detail else ''}")
 
 
@@ -253,9 +259,60 @@ def check_fixed_in(record: dict, checkout: Path) -> None:
         elif in_base:
             errors.append(f"{where}fixed_in {sha} is already in base_sha in {checkout}; "
                           "name the commit that fixed the finding after the review")
+    errors += delta_errors(target, checkout)
     if errors:
         lines = "\n".join(f"  {error}" for error in errors)
         raise Failure(INVALID, f"the record is invalid; nothing written:\n{lines}")
+
+
+def delta_errors(target: dict, checkout: Path) -> list[str]:
+    """A delta re-review's from_head must be an ancestor of head_sha that base_sha does not contain, with no
+    merge commit between it and head_sha: a rebase or a merge needs a full review (review SKILL.md section 7)."""
+    delta = target.get("delta")
+    if delta is None:
+        return []
+    sha, where = delta["from_head"], "/target/delta/from_head: "
+    in_head, reason = is_ancestor(checkout, sha, target["head_sha"], "head_sha", "from_head")
+    if in_head is None:
+        return [where + reason]
+    if not in_head:
+        return [f"{where}from_head {sha} is not an ancestor of head_sha in {checkout}; run a full review"]
+    in_base, reason = is_ancestor(checkout, sha, target["base_sha"], "base_sha", "from_head")
+    if in_base is None:
+        return [where + reason]
+    if in_base:
+        return [f"{where}from_head {sha} is already in base_sha in {checkout}"]
+    try:
+        done = git(checkout, "rev-list", "--merges", f"{sha}..{target['head_sha']}")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return [f"{where}cannot list merges after from_head in {checkout}: git did not run ({type(exc).__name__})"]
+    if done.returncode != 0:
+        return [f"{where}cannot list merges after from_head in {checkout}: git exited {done.returncode}"]
+    if done.stdout.strip():
+        return [f"{where}a merge commit lies between from_head and head_sha in {checkout}; run a full review"]
+    return guide_errors(target, sha, checkout, where)
+
+
+# The review guide and class catalogue that review SKILL.md section 1 reads from the change's base.
+GUIDE_PATHS = ("docs/review.md", "docs/review-classes.md")
+
+
+def guide_errors(target: dict, from_head: str, checkout: Path, where: str) -> list[str]:
+    """A delta pass reads the guide and catalogue at from_head, so both must equal the base's copy there and
+    stay unchanged in the delta; otherwise the change supplies its own review policy (review SKILL.md section 7)."""
+    for old, new, span in ((target["base_sha"], from_head, "base_sha and from_head"),
+                           (from_head, target["head_sha"], "from_head and head_sha")):
+        try:
+            # :(top) anchors each path at the repository root: git reads a plain pathspec relative to the
+            # current directory, so a checkout below the root would compare paths that do not exist.
+            done = git(checkout, "diff", "--quiet", old, new, "--", *(f":(top){path}" for path in GUIDE_PATHS))
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            return [f"{where}cannot compare the review guide in {checkout}: git did not run ({type(exc).__name__})"]
+        if done.returncode == 1:
+            return [f"{where}the review guide or catalogue differs between {span} in {checkout}; run a full review"]
+        if done.returncode != 0:
+            return [f"{where}cannot compare the review guide in {checkout}: git exited {done.returncode}"]
+    return []
 
 
 # --- writing ----------------------------------------------------------------------------------

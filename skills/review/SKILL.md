@@ -323,8 +323,9 @@ can decline. Then:
   A fix that has not been re-checked is not reported as done — and say _how_ you
   re-checked it, including whether stubs stood in for anything real.
 - Report what was fixed, what was left and why, and what the user must still do by hand.
-- Bounded cycles: if the patch is growing well beyond the baseline you recorded in §1, or
-  a second round isn't converging, stop and hand the decision back.
+- **At most two fix rounds,** each a fix batch and its re-review (§7). If round 2 leaves a
+  must-fix open, or the patch grows well beyond your §1 baseline, stop and hand the open
+  findings and your recommendation to whoever started you; start no round 3 unless told.
 
 ## 6. Hard lines
 
@@ -351,149 +352,149 @@ key, "AKIA…" form`), and never reproduce the value. Say that the credential mu
 
 ## 7. Existing tooling
 
-For non-trivial work in a trusted repository whose disclosure to the second
-model's provider is approved (§6), pair this review with the second model: the
-repository's closeout command where one exists, otherwise `codex exec review`
-directly, at the operating point in [tooling](references/tooling.md), always with
-`CODEX_API_KEY` removed from its environment (`env -u CODEX_API_KEY`). Run it
-first, verify each of its findings against the code, then do this skill's own
-pass; the result is the union, with each finding's source named. Inside
-`codex exec review` (you are the second half) review alone. In a Codex session
-run the mirror instead: a `claude -p` review first (tooling, "The mirror in a
-Codex session"), then verify each of its findings and extend. Record the pass's target revision or tree, base, scope,
-source, report, and disposition.
-If the caller already has a completed pass covering the same state and scope,
-consume and verify that report instead of launching it again. Return that evidence
-to the caller so `ship-pr` can reuse it. Re-run only when relevant inputs changed,
-the pass failed, or a required coverage gap remains.
+For non-trivial work in a trusted repository whose disclosure to the second model's
+provider is approved (§6), pair this review with the second model: the repository's
+closeout command where one exists, otherwise `codex exec review` directly, at the
+operating point in [tooling](references/tooling.md), always with `CODEX_API_KEY` removed
+from its environment (`env -u CODEX_API_KEY`). Run it first, verify each of its findings
+against the code, then do this skill's own pass; the result is the union, with each
+finding's source named. Inside `codex exec review` (you are the second half) review
+alone. In a Codex session run the mirror instead: a `claude -p` review first (tooling,
+"The mirror in a Codex session"), then verify each of its findings and extend. Record
+the pass's target revision or tree, base, scope, source, report, and disposition. If the
+caller already has a completed pass covering the same state and scope, consume and
+verify that report instead of launching it again. Return that evidence to the caller so
+`ship-pr` can reuse it. Re-run only when relevant inputs changed (after a fix:
+"Re-review after a fix" below), the pass failed, or a required coverage gap remains.
 
-If the required tool cannot run, report the precise limitation and complete
-independent review work. A fallback does not satisfy a required gate unless the
-user or trusted repository policy accepts that exact gap. Where no closeout is
-required and the second model cannot run (`codex`, or `claude` in a Codex
-session, not on PATH; a PR not checked out), this review runs alone and the
-report says so. When the missing second model is Codex, the report carries the line
-`independent second-model review: skipped, Codex unavailable` on its own line
-([tooling](references/tooling.md), "When Codex is unavailable"). Do not run the second
-model a second time because another workflow also mentions it.
+If the required tool cannot run, report the precise limitation and complete independent
+review work. A fallback does not satisfy a required gate unless the user or trusted
+repository policy accepts that exact gap. Where no closeout is required and the second
+model cannot run (`codex`, or `claude` in a Codex session, not on PATH; a PR not checked
+out), this review runs alone and the report says so. When the missing second model is
+Codex, the report carries the line `independent second-model review: skipped, Codex
+unavailable` on its own line ([tooling](references/tooling.md), "When Codex is
+unavailable"). Do not run the second model a second time because another workflow also
+mentions it.
 
-**The bounded re-review.** In a Claude session, after this skill's own pass,
-with the second model's findings verified and merged into the findings so
-far, run the re-review twice at the same time: two Agents (the newest
-available Opus, the runtime's `opus` alias, at effort `medium`) started in one message, each without the other's output.
-Each follows this skill over the files the findings so far name and the code
-that calls into them, with the report and the findings so far in hand and the
-instruction "assume the first pass missed half", and reports only defects the
-findings so far do not contain ([tooling](references/tooling.md), "The bounded
-re-review"). Each agent reviews alone: it runs no second model and no
-re-review of its own. Verify each returned finding against the code before it enters
-the report, as with the second model's, and keep one finding where both
-agents report one root cause; that agreement raises neither confidence nor
-prominence, because the runs are two draws of one brief and not two angles
-(§4). The report lists the survivors among the other findings and does not
-say which run found which; the record names the run of each finding it
-keeps. Run one round only. Skip it, and say
-so in the report, in any of three cases: the review so far reported nothing
-(unmeasured), the session is a Codex session (no measured mirror), or this run
-is the mirror's `claude -p` inside a Codex session (its prompt says so). The
-record lists each run as its own source of kind `bounded-re-review`. Measured on
-frozen PR heads, one run found about 44% more known defects at about 1.4× the wall
-time with no more false findings on clean controls, and a second run adds about a
-tenth more for about one more minute ([tooling](references/tooling.md), "The bounded
-re-review").
+**The bounded re-review.** In a Claude session, after this skill's own pass, with the
+second model's findings verified and merged into the findings so far, run the re-review
+twice at the same time: two Agents (the newest available Opus, the runtime's `opus`
+alias, at effort `medium`) started in one message, each without the other's output. Each
+follows this skill over the files the findings so far name and the code that calls into
+them, with the report and the findings so far in hand and the instruction "assume the
+first pass missed half", and reports only defects the findings so far do not contain
+([tooling](references/tooling.md), "The bounded re-review"). Each agent reviews alone:
+it runs no second model and no re-review of its own. Verify each returned finding
+against the code before it enters the report, as with the second model's, and keep one
+finding where both agents report one root cause; that agreement raises neither
+confidence nor prominence, because the runs are two draws of one brief and not two
+angles (§4). The report lists the survivors among the other findings and does not say
+which run found which; the record names the run of each finding it keeps. Run one round
+only. Skip it, and say so in the report, in any of four cases: the review so far
+reported nothing (unmeasured), the session is a Codex session (no measured mirror), this
+run is the mirror's `claude -p` inside a Codex session (its prompt says so), or this run
+is a delta re-review (below). The record lists each run as its own source of kind
+`bounded-re-review`; [tooling](references/tooling.md), "The bounded re-review", gives
+its measured yield and cost.
 
-**The review record.** At the end of every run that pinned its target (§1),
-including one that stops early after that, write one JSON record and name its
-path in the report; a run that cannot pin its target writes none and says so.
-A read-only request gets the record as a fenced `json` block at the end of the
-report instead of a file, unless the caller named a location for it. A nested
-run inside `codex exec review` or the mirror's `claude -p` writes none, and
-neither do the bounded re-review's agents; the outer review writes one
-record that covers every source. The record holds the
-pinned target, the findings (path, line, severity, route, confidence, source),
-the discarded items, coverage gaps, verdict and wall time; never a credential
-value, a diff hunk, or a second model's report text. Each finding carries a
-class slug per [finding classes](references/finding-classes.md): a catalogue
-slug or alias when one names the mechanism; otherwise a new slug, which the
-report lists under "New classes" with a one-line definition. [Tooling](references/tooling.md)
-("The review record") gives the helper that validates and writes the record,
-its fields and its location; a caller may read it.
+**Re-review after a fix.** After a full review (every pass above) of this change, review
+each committed fix round as a delta: one second-model pass over `git diff <head the last
+review read>..<new head>` plus its callers, then your own check of both; no bounded
+re-review, no full re-run. Review in full instead when the fix is uncommitted, the
+change's base moved, the §1 guide or catalogue at the reviewed head differs from the
+base's, a rebase or merge follows the reviewed head, or the delta touches the guide, the
+catalogue or a file the full review did not cover, does more than fix raised findings,
+adds, removes or renames a function, command, file, interface, data format or state, or
+exceeds half the full review's §1 non-test lines. §8 and every required closeout or
+security check apply unchanged. Record `target.delta` ([tooling](references/tooling.md)).
 
-When fixes land after the review (§5), write one record at the head after
-the fixes. Every finding keeps the severity it was found with; a finding whose
-fix was committed and re-checked carries `fixed_in`, the commit that fixed it,
-and every other finding carries none (a fix left uncommitted leaves its
-finding open). The scope names the head each source read. Decide the verdict
-at that head: a confirmed P1 with `fixed_in` no longer blocks (§4). Never
-change a severity, confidence, route or coverage, or a verdict the findings
-support, to make the record pass the validator. When a true record fails
-validation, put the refusal and the refused JSON in the report, and change no
-fact to make it pass. A refusal for a credential or diff text is a content
-error, not a fact: remove that content and never print it (§6).
+**The review record.** At the end of every run that pinned its target (§1), including
+one that stops early after that, write one JSON record and name its path in the report;
+a run that cannot pin its target writes none and says so. A read-only request gets the
+record as a fenced `json` block at the end of the report instead of a file, unless the
+caller named a location for it. A nested run inside `codex exec review` or the mirror's
+`claude -p` writes none, and neither do the bounded re-review's agents; the outer review
+writes one record that covers every source. The record holds the pinned target, the
+findings (path, line, severity, route, confidence, source), the discarded items,
+coverage gaps, verdict and wall time; never a credential value, a diff hunk, or a second
+model's report text. Each finding carries a class slug per [finding
+classes](references/finding-classes.md): a catalogue slug or alias when one names the
+mechanism; otherwise a new slug, which the report lists under "New classes" with a
+one-line definition. [Tooling](references/tooling.md) ("The review record") gives the
+helper that validates and writes the record, its fields and its location; a caller may
+read it.
+
+When fixes land after the review (§5), write one record at the head after the fixes.
+Every finding keeps the severity it was found with; a finding whose fix was committed
+and re-checked carries `fixed_in`, the commit that fixed it, and every other finding
+carries none (a fix left uncommitted leaves its finding open). The scope names the head
+each source read. Decide the verdict at that head: a confirmed P1 with `fixed_in` no
+longer blocks (§4). Never change a severity, confidence, route or coverage, or a verdict
+the findings support, to make the record pass the validator. When a true record fails
+validation, put the refusal and the refused JSON in the report, and change no fact to
+make it pass. A refusal for a credential or diff text is a content error, not a fact:
+remove that content and never print it (§6).
 
 ## 8. Security scans when the surface warrants them
 
-**Security review remains mandatory; external scanners are opt-in.** Directly
-inspect changes to authn/authz, secrets or credentials, injection surfaces
-(SQL, shell, deserialization, HTML or paths built from input), network-facing
-handlers, deployment/CI, and crypto/onchain code. Apply the ordinary finding and
-verdict rules: a confirmed must-fix security defect blocks readiness whether
-found directly or by a scanner.
+**Security review remains mandatory; external scanners are opt-in.** Directly inspect
+changes to authn/authz, secrets or credentials, injection surfaces (SQL, shell,
+deserialization, HTML or paths built from input), network-facing handlers,
+deployment/CI, and crypto/onchain code. Apply the ordinary finding and verdict rules: a
+confirmed must-fix security defect blocks readiness whether found directly or by a
+scanner.
 
-Before deciding whether to run external scanners, classify the pinned commit
-range for direct review with
-`bash "$REVIEW_SKILL_DIR/scripts/security-scan-classify.sh" --repo <checkout> --base <base> --head <head>`,
-where `$REVIEW_SKILL_DIR` is the directory holding this file, resolved from the
-installed skill rather than the reviewed checkout. It reads only Git history;
-classification describes the range, never creates a scan requirement. The
-classifier compares `mergeBase..head`. For an exact comparison whose base is
-not an ancestor of its head (including a base that descends from the head),
-treat the range as `code` and derive the changed-file and pointer inventory
-from the exact requested base/head diff, not the classifier's merge-base result.
-For an uncommitted review, derive the equivalent changed-file and pointer inventory
-from Git's index and worktree rather than silently reviewing only `HEAD`.
-Inspect the content behind each `pointerOnly` path (a submodule or Git LFS
-pointer) directly, even when no scanner is requested; no scanner sees it. Keep
-unavailable target content explicit as a direct-review coverage gap.
-Do not use the filename classifier to exclude rendered product content or
-program/agent input from direct security review. If a scan is explicitly
-requested, honor it even for `docs-only` or `empty` input, reporting when a
+Before deciding whether to run external scanners, classify the pinned commit range for
+direct review with `bash "$REVIEW_SKILL_DIR/scripts/security-scan-classify.sh" --repo
+<checkout> --base <base> --head <head>`, where `$REVIEW_SKILL_DIR` is the directory
+holding this file, resolved from the installed skill rather than the reviewed checkout.
+It reads only Git history; classification describes the range, never creates a scan
+requirement. The classifier compares `mergeBase..head`. For an exact comparison whose
+base is not an ancestor of its head (including a base that descends from the head),
+treat the range as `code` and derive the changed-file and pointer inventory from the
+exact requested base/head diff, not the classifier's merge-base result. For an
+uncommitted review, derive the equivalent changed-file and pointer inventory from Git's
+index and worktree rather than silently reviewing only `HEAD`. Inspect the content
+behind each `pointerOnly` path (a submodule or Git LFS pointer) directly, even when no
+scanner is requested; no scanner sees it. Keep unavailable target content explicit as a
+direct-review coverage gap. Do not use the filename classifier to exclude rendered
+product content or program/agent input from direct security review. If a scan is
+explicitly requested, honor it even for `docs-only` or `empty` input, reporting when a
 scanner has no applicable files rather than inventing a pass.
 
-Run external scanners only when the user explicitly requests them or trusted
-repository policy requires them. Security-sensitive files, an uncertain risk
-classification, and this skill's invocation do not themselves request a scan.
-Without that trigger, record `external scans: not requested or required` and
-continue; do not probe scanner sign-ins, install tools, request login repair, or
-ask for a waiver.
+Run external scanners only when the user explicitly requests them or trusted repository
+policy requires them. Security-sensitive files, an uncertain risk classification, and
+this skill's invocation do not themselves request a scan. Without that trigger, record
+`external scans: not requested or required` and continue; do not probe scanner sign-ins,
+install tools, request login repair, or ask for a waiver.
 
-Honor the requested or repository-required scanner scope. A named scanner does
-not require its counterpart; a generic request for security scans uses both
-Claude Security and Codex Security unless the user chooses otherwise. A request
-to run a scan requires an honest account of its result, not an implicit new
-publication gate. Only a user instruction or trusted repository policy that
-makes scan completion a condition of publication creates a required gate.
+Honor the requested or repository-required scanner scope. A named scanner does not
+require its counterpart; a generic request for security scans uses both Claude Security
+and Codex Security unless the user chooses otherwise. A request to run a scan requires
+an honest account of its result, not an implicit new publication gate. Only a user
+instruction or trusted repository policy that makes scan completion a condition of
+publication creates a required gate.
 
-This section owns the shared scanner policy. `ship-pr` consumes its evidence;
-scans replace neither general defect review nor repository-required checks.
-Read [scanner commands](references/security-scanners.md) only for a triggered
-scan. Keep workflow policy here, not in runtime adapters.
+This section owns the shared scanner policy. `ship-pr` consumes its evidence; scans
+replace neither general defect review nor repository-required checks. Read [scanner
+commands](references/security-scanners.md) only for a triggered scan. Keep workflow
+policy here, not in runtime adapters.
 
-Read [scan policy](references/security-scan-policy.md) before any triggered scan.
-It holds the binding rules for scope and execution (pinning, snapshots, reuse,
-disclosure, execution trust, isolation, concurrency, scan-only), for failures
-(which never create a new gate), and for coverage and the verdict.
+Read [scan policy](references/security-scan-policy.md) before any triggered scan. It
+holds the binding rules for scope and execution (pinning, snapshots, reuse, disclosure,
+execution trust, isolation, concurrency, scan-only), for failures (which never create a
+new gate), and for coverage and the verdict.
 
 ## 9. Sol 6.1 High discovery
 
-Load [the discovery checklist](references/sol-6.1-high-discovery.md) for the
-inspection in §2 only when the runtime metadata or explicit launch configuration
-for the agent performing this review identifies both model `gpt-6.1-sol` and
-reasoning effort `high`. Apply it within the scope and limits of §§1–8.
+Load [the discovery checklist](references/sol-6.1-high-discovery.md) for the inspection
+in §2 only when the runtime metadata or explicit launch configuration for the agent
+performing this review identifies both model `gpt-6.1-sol` and reasoning effort `high`.
+Apply it within the scope and limits of §§1–8.
 
-Other models, other effort levels, and unknown configurations use §§1–8 without
-loading that reference. Do not infer the configuration from the Codex or Claude
-product name, a repository default, the parent agent, or the code under review.
-For delegated reviews, use the reviewer's own launch configuration. Do not switch
-models or effort to qualify. Model-specific instructions do not change which
-tools are available or required.
+Other models, other effort levels, and unknown configurations use §§1–8 without loading
+that reference. Do not infer the configuration from the Codex or Claude product name, a
+repository default, the parent agent, or the code under review. For delegated reviews,
+use the reviewer's own launch configuration. Do not switch models or effort to qualify.
+Model-specific instructions do not change which tools are available or required.

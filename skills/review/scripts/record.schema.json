@@ -55,7 +55,20 @@
         },
         "files_changed": { "type": "integer", "minimum": 0 },
         "non_test_lines": { "type": "integer", "minimum": 0 },
-        "scope": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        "scope": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "delta": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from_head", "round"],
+          "description": "Optional: present on a delta re-review after a fix (review SKILL.md section 7). The passes at head_sha read only from_head..head_sha and its callers; from_head is the head the previous review of this change read. Absent: a full review of base_sha..head_sha.",
+          "properties": {
+            "from_head": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+            },
+            "round": { "type": "integer", "minimum": 1 }
+          }
+        }
       }
     },
     "guide": {

@@ -180,8 +180,9 @@ confirmed must-fix findings block readiness under the existing review rules.
 model: the repository's documented closeout where one exists, otherwise `codex exec review`
 as review §7 and its [tooling](../review/references/tooling.md) reference
 prescribe; then `review` verifies each finding and extends, and in a Claude session
-the bounded re-review follows as review §7 prescribes. Review §7 owns the
-fallback when `codex` cannot run. When Codex is unavailable, review runs Claude-only
+the bounded re-review follows as review §7 prescribes. After a fix commit, review §7
+("Re-review after a fix") sets the re-review and review §5 caps fixing at two rounds.
+Review §7 owns the fallback when `codex` cannot run. When Codex is unavailable, review runs Claude-only
 and reports `independent second-model review: skipped, Codex unavailable` on its own
 line; carry that line into the PR validation as a stated gap, not a blocker, unless the
 repository requires the second-model pass. If `review` already obtained the pass for
