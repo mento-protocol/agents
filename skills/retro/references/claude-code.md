@@ -61,7 +61,10 @@ exactly one provenance line — **Incident:** when it came from a concrete failu
   contradiction: a Step 5 _move_ into a project home deletes the note just the
   same, and skipping it leaves dangling links. Raw `rm` under
   `~/.claude/projects/**` is sandbox-blocked ("Operation not permitted") — run
-  that one command with the sandbox disabled, as `prune-memory` documents. Never resolve a contradiction by hedging the old entry's
+  that one command with the sandbox disabled, as `prune-memory` documents. A shell
+  write there, such as a `>>` append to `MEMORY.md`, is blocked the same way, and a
+  caller that ignores the exit status loses it without a word: write memory files
+  and the index with the file-write tool, then read the index back. Never resolve a contradiction by hedging the old entry's
   wording; a hedged entry still loads. Afterwards check only _the entry you touched_,
   and only where the verdict actually added or removed an index pointer: a _retire_
   leaves neither file nor index line, a genuinely new note leaves both. An in-place
