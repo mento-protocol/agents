@@ -1,0 +1,396 @@
+"""Mining review test cases from merged PRs: offline, with a local git repo and recorded API payloads."""
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = ROOT / "tests" / "fixtures" / "mining"
+sys.path.insert(0, str(ROOT / "scripts"))
+import mine_review_cases as mine  # noqa: E402
+
+GIT_ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+           "GIT_AUTHOR_NAME": "Fixture", "GIT_AUTHOR_EMAIL": "fixture@example.com",
+           "GIT_COMMITTER_NAME": "Fixture", "GIT_COMMITTER_EMAIL": "fixture@example.com"}
+MISSING = "f" * 40
+
+
+def run(*argv):
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        code = mine.main([str(a) for a in argv])
+    return code, out.getvalue(), err.getvalue()
+
+
+def comment(login, body, commit, at, kind="Bot"):
+    return {"login": login, "kind": kind, "at": at, "body": body, "commit": commit}
+
+
+class Repo:
+    """A local git repo with a base commit and a three-commit PR whose last commit fixes queue.py."""
+
+    def __init__(self, root):
+        self.dir = Path(root)
+        self.git("init", "-q", "-b", "main")
+        self.write("queue.py", "".join(f"line {i}\n" for i in range(20)))
+        self.write("worker.py", "work\n")
+        self.base = self.commit("base")
+        self.write("queue.py", "".join(f"changed {i}\n" for i in range(20)))
+        self.first = self.commit("feature")
+        self.write("worker.py", "work\nmore\n")
+        self.reviewed = self.commit("feature part two")
+        self.write("queue.py", "".join(f"fixed {i}\n" for i in range(20)))
+        self.fix = self.commit("fix review findings")
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", str(self.dir), *args], check=True, capture_output=True,
+                              text=True, env=GIT_ENV).stdout.strip()
+
+    def write(self, name, text):
+        (self.dir / name).write_text(text, encoding="utf-8")
+
+    def commit(self, message):
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+        return self.git("rev-parse", "HEAD")
+
+    def commits(self):
+        chain = [(self.first, self.base), (self.reviewed, self.first), (self.fix, self.reviewed)]
+        return [{"oid": oid, "parents": [parent], "parent_count": 1} for oid, parent in chain]
+
+
+def thread(path, first, *replies, line=3):
+    return {"path": path, "line": line, "resolved": True, "comments": [first, *replies]}
+
+
+def full_pr(repo, number=7):
+    r = repo.reviewed
+    reply = comment("dev-a", "Fixed in the next commit.", r, "2026-01-02T00:00:00Z", "User")
+    return {
+        "number": number, "title": "Fictional queue change", "url": f"https://example.com/pull/{number}",
+        "merged_at": "2026-01-03T00:00:00Z", "author": "dev-a", "truncated": False, "commits": repo.commits(),
+        "threads": [
+            thread("queue.py", comment("bot-one", "**P1** retry never stops", r, "2026-01-01T01:00:00Z"), reply),
+            thread("queue.py", comment("bot-two", "P2 off-by-one on the cap", r, "2026-01-01T02:00:00Z"), reply),
+            thread("worker.py", comment("bot-one", "P2 worker leaks", r, "2026-01-01T03:00:00Z"), reply),
+            thread("queue.py", comment("bot-one", "P2 nobody answered", r, "2026-01-01T04:00:00Z")),
+            thread("queue.py", comment("person-b", "This drops the last item", r, "2026-01-01T05:00:00Z",
+                                       "User"), reply),
+            thread("queue.py", comment("dev-a", "note to self", r, "2026-01-01T06:00:00Z", "User"), reply),
+            thread("queue.py", comment("bot-one", "P3 rename this", r, "2026-01-01T07:00:00Z"), reply),
+            thread("queue.py", comment("other-bot", "P1 unrelated bot", r, "2026-01-01T08:00:00Z"), reply),
+        ],
+    }
+
+
+class MiningTestBase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        (self.root / "repo").mkdir()
+        self.repo = Repo(self.root / "repo")
+
+    def fetched(self, prs):
+        path = self.root / "fetched.json"
+        meta = {"repo": "example-org/example-repo", "since": "2026-01-01", "until": "2026-01-31"}
+        path.write_text(json.dumps({"meta": meta, "prs": prs}), encoding="utf-8")
+        return path
+
+    def build(self, prs, *extra):
+        out = self.root / "packets.jsonl"
+        code, stdout, stderr = run("build", "--input", self.fetched(prs), "--repo-dir", self.repo.dir,
+                                   "--label-source", "bot-one=bot-one", "--label-source", "Bot-Two=bot-two",
+                                   "--out", out, *extra)
+        rows = mine.read_jsonl(out) if out.exists() else []
+        return code, stdout, stderr, rows
+
+
+class BuildTest(MiningTestBase):
+    def test_keeps_threads_the_author_confirmed_and_a_later_commit_fixed(self):
+        code, _, _, rows = self.build([full_pr(self.repo)], "--severities", "P1,P2")
+        self.assertEqual(code, 0)
+        [packet] = rows
+        self.assertEqual(packet["id"], "example-repo-pr7")
+        self.assertEqual((packet["base_sha"], packet["prefix_head_sha"], packet["final_head_sha"]),
+                         (self.repo.base, self.repo.reviewed, self.repo.fix))
+        self.assertEqual(packet["prefix_changed_lines"], 41)
+        self.assertEqual(sorted(packet["files"]), ["queue.py", "worker.py"])
+        self.assertEqual([(t["thread"], t["label_source"], t["severity"]) for t in packet["threads"]],
+                         [(0, "bot-one", "P1"), (1, "bot-two", "P2")])
+        self.assertIn("fixed 0", packet["threads"][0]["later_diff"])
+        reasons = {t["thread"]: t["excluded_reason"] for t in packet["excluded_threads"]}
+        self.assertEqual(reasons, {2: "path not changed later", 3: "no author reply"})
+        self.assertIsNone(packet["transcripts"])
+        self.assertEqual(packet["provenance"]["label_sources"], ["bot-one", "bot-two"])
+
+    def test_severity_filter_is_optional(self):
+        _, _, _, [packet] = self.build([full_pr(self.repo)])
+        self.assertEqual([t["thread"] for t in packet["threads"]], [0, 1, 6])
+
+    def test_human_reviewers_count_only_when_named_and_never_the_author(self):
+        _, _, _, [packet] = self.build([full_pr(self.repo)], "--severities", "P1,P2", "--human-source", "human")
+        # The human thread has no badge, so the severity filter drops it.
+        self.assertEqual([t["thread"] for t in packet["threads"]], [0, 1])
+        _, _, _, [packet] = self.build([full_pr(self.repo)], "--human-source", "human")
+        sources = {t["thread"]: t["label_source"] for t in packet["threads"]}
+        self.assertEqual(sources[4], "human")
+        self.assertNotIn(5, sources)
+        self.assertNotIn(7, sources)
+
+    def test_funnel_names_why_each_pr_was_dropped(self):
+        def variant(number, **change):
+            pr = full_pr(self.repo, number)
+            pr.update(change)
+            return pr
+
+        repo = self.repo
+        merge = repo.commits()
+        merge[0] = {**merge[0], "parent_count": 2}
+        missing = [{"oid": MISSING, "parents": [repo.base], "parent_count": 1}, *repo.commits()[1:]]
+        prs = [
+            full_pr(repo, 1),
+            variant(2, truncated=True),
+            variant(3, threads=full_pr(repo)["threads"][:1]),
+            variant(4, commits=merge),
+            variant(5, commits=repo.commits()[:2]),
+            variant(6, commits=missing),
+        ]
+        for t in prs[5]["threads"]:
+            t["comments"][0]["commit"] = MISSING
+        code, stdout, _, rows = self.build(prs, "--severities", "P1,P2")
+        self.assertEqual(code, 0)
+        self.assertEqual([r["pr"] for r in rows], [1])
+        for reason in ("API lists truncated", "too few labelled threads", "merge commit before the reviewed commit",
+                       "no commits after the reviewed commit", "pinned commit missing from the local clone"):
+            self.assertRegex(stdout, rf"\b1  {re.escape(reason)}")
+        _, stdout, _, rows = self.build([full_pr(repo)], "--max-lines", "40")
+        self.assertEqual(rows, [])
+        self.assertIn("change size out of range", stdout)
+
+    def test_transcripts_link_by_pr_or_head_and_are_optional(self):
+        index = self.root / "transcripts.jsonl"
+        mine.write_jsonl(index, [{"pr": 7, "ref": "session-a"}, {"head_sha": self.repo.fix, "ref": "session-b"},
+                                 {"pr": 99, "ref": "other"}])
+        other = full_pr(self.repo, 8)
+        code, stdout, _, rows = self.build([full_pr(self.repo), other], "--transcripts", index)
+        self.assertEqual(code, 0)
+        self.assertEqual(rows[0]["transcripts"], ["session-a", "session-b"])
+        self.assertEqual(rows[1]["transcripts"], ["session-b"])
+        self.assertIn("transcripts linked for 2 of 2", stdout)
+
+    def test_build_needs_a_label_source(self):
+        code, _, stderr = run("build", "--input", self.fetched([]), "--repo-dir", self.repo.dir,
+                              "--out", self.root / "x.jsonl")
+        self.assertEqual(code, 2)
+        self.assertIn("--label-source", stderr)
+        code, _, stderr = run("build", "--input", self.fetched([]), "--repo-dir", self.repo.dir,
+                              "--label-source", "no-equals", "--out", self.root / "x.jsonl")
+        self.assertEqual(code, 2)
+        self.assertIn("LOGIN=SOURCE", stderr)
+
+
+class FetchTest(unittest.TestCase):
+    def fake(self, issue_count=3):
+        calls = []
+
+        def graphql(query, variables):
+            calls.append((query, variables))
+            if "search(" in query:
+                page = "page2" if variables.get("after") == "CURSOR1" else "page1"
+                data = json.loads((FIXTURES / f"graphql_search_{page}.json").read_text(encoding="utf-8"))
+                data["search"]["issueCount"] = issue_count
+                return data
+            return json.loads((FIXTURES / "graphql_repository.json").read_text(encoding="utf-8"))
+
+        return graphql, calls
+
+    def test_fetch_paginates_and_normalizes(self):
+        graphql, calls = self.fake()
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "fetched.json"
+            args = mine.parser().parse_args(["fetch", "--repo", "example-org/example-repo", "--since", "2026-01-01",
+                                             "--until", "2026-01-31", "--out", str(out)])
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(mine.cmd_fetch(args, graphql), 0)
+            data = json.loads(out.read_text(encoding="utf-8"))
+        self.assertIn("repo:example-org/example-repo is:pr is:merged merged:2026-01-01..2026-01-31",
+                      calls[0][1]["q"])
+        self.assertEqual(calls[1][1]["after"], "CURSOR1")
+        self.assertIn('repository(owner: "example-org", name: "example-repo")', calls[2][0])
+        self.assertEqual([p["number"] for p in data["prs"]], [11, 13])
+        pr11, pr13 = data["prs"]
+        self.assertFalse(pr11["truncated"])
+        self.assertEqual(pr11["threads"][0]["line"], 7)
+        self.assertEqual(pr11["threads"][0]["comments"][0]["kind"], "Bot")
+        self.assertEqual(pr11["commits"][0]["parents"], ["0" * 40])
+        self.assertTrue(pr13["truncated"])
+        self.assertIsNone(pr13["author"])
+
+    def test_fetch_refuses_a_window_past_the_search_cap(self):
+        graphql, calls = self.fake(issue_count=1001)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "f.json"
+            args = mine.parser().parse_args(["fetch", "--repo", "a/b", "--since", "2026-01-01",
+                                             "--until", "2026-12-31", "--out", str(out)])
+            with self.assertRaisesRegex(mine.MiningError, "narrow the window"):
+                mine.cmd_fetch(args, graphql)
+            self.assertFalse(out.exists())
+        self.assertFalse(any("repository(" in q for q, _ in calls))
+
+
+class ClassifyAndSelectTest(MiningTestBase):
+    def packets(self):
+        self.build([full_pr(self.repo, 7), full_pr(self.repo, 8)], "--severities", "P1,P2")
+        return self.root / "packets.jsonl"
+
+    def classify(self, packets, mode):
+        command = f"{sys.executable} -I {FIXTURES / 'fake_classifier.py'} {mode}"
+        return run("classify", "--input", packets, "--command", command, "--out-dir", self.root / "classified")
+
+    def test_classify_saves_parsed_records_and_skips_finished_ones(self):
+        packets = self.packets()
+        code, stdout, _ = self.classify(packets, "hard")
+        self.assertEqual(code, 0)
+        self.assertIn("example-repo-pr7 classified", stdout)
+        record = json.loads((self.root / "classified" / "example-repo-pr7.json").read_text(encoding="utf-8"))
+        self.assertEqual(record["classification"]["area"], "queue")
+        self.assertEqual(len(record["classification"]["findings"]), 2)
+        code, stdout, _ = self.classify(packets, "fail")
+        self.assertEqual(code, 0)
+        self.assertNotIn("example-repo-pr7", stdout)
+
+    def test_classify_records_bad_output_as_an_error(self):
+        packets = self.packets()
+        code, stdout, _ = self.classify(packets, "bad")
+        self.assertEqual(code, 1)
+        self.assertIn("classifier errors: 2", stdout)
+        record = json.loads((self.root / "classified" / "example-repo-pr8.json").read_text(encoding="utf-8"))
+        self.assertEqual(record["status"], "error")
+        self.assertIn("verdict", record["error"])
+        code, _, _ = self.classify(packets, "fail")
+        self.assertEqual(code, 1)
+        code, _, _ = self.classify(packets, "medium")
+        self.assertEqual(code, 0)
+
+    def test_parse_classification_rejects_incomplete_answers(self):
+        good = {"area": "x", "findings": [{"idx": 0, "verdict": "not-defect"}]}
+        self.assertEqual(mine.parse_classification(json.dumps(good), 1), good)
+        self.assertEqual(mine.parse_classification("prefix " + json.dumps(good), 1), good)
+        for bad, n in ((good, 2), ({"area": "x", "findings": [{"idx": 0, "verdict": "real-fixed"}]}, 1),
+                       ({"area": "x", "findings": [{"idx": 3, "verdict": "unclear"}]}, 1),
+                       ({"findings": []}, 0)):
+            with self.assertRaises(mine.MiningError):
+                mine.parse_classification(json.dumps({"result": json.dumps(bad)}), n)
+        with self.assertRaises(mine.MiningError):
+            mine.parse_classification("no json here", 1)
+
+    def write_classification(self, pid, findings):
+        path = self.root / "classified" / f"{pid}.json"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps({"status": "classified", "classification": {"area": "queue",
+                                    "findings": findings}}), encoding="utf-8")
+
+    def select(self, min_hard):
+        out = self.root / "shortlist.jsonl"
+        code, stdout, stderr = run("select", "--input", self.root / "packets.jsonl", "--classified-dir",
+                                   self.root / "classified", "--min-hard", min_hard, "--out", out)
+        return code, stdout, stderr, mine.read_jsonl(out)
+
+    def test_select_shortlists_hard_cases_and_refuses_to_pad(self):
+        self.packets()
+        self.write_classification("example-repo-pr7", [
+            {"idx": 0, "verdict": "real-fixed", "difficulty": "hard", "root_cause": "Loop never ends."},
+            {"idx": 1, "verdict": "real-fixed", "difficulty": "medium", "root_cause": "Cap is one short."}])
+        self.write_classification("example-repo-pr8", [
+            {"idx": 0, "verdict": "real-fixed", "difficulty": "easy", "root_cause": "Typo."},
+            {"idx": 1, "verdict": "not-defect", "difficulty": None, "root_cause": ""}])
+        code, stdout, _, rows = self.select(1)
+        self.assertEqual(code, 0)
+        [case] = rows
+        self.assertEqual(case["id"], "example-repo-pr7")
+        self.assertEqual((case["status"], case["labels"], case["area"]), ("proposed", "partial", "queue"))
+        self.assertEqual([(d["id"], d["label_source"], d["difficulty_llm"]) for d in case["ground_truth"]],
+                         [("D1", "bot-one", "hard"), ("D2", "bot-two", "medium")])
+        self.assertNotIn("later_diff", json.dumps(case))
+        self.assertIn("shortlist labels by source: {'bot-one': 1, 'bot-two': 1}", stdout)
+        code, _, stderr, rows = self.select(2)
+        self.assertEqual(code, 3)
+        self.assertEqual(len(rows), 1)
+        self.assertIn("Do not pad the set with easy ones", stderr)
+
+    def test_select_marks_declined_threads_and_warns_on_one_source(self):
+        self.packets()
+        self.write_classification("example-repo-pr7", [
+            {"idx": 0, "verdict": "real-fixed", "difficulty": "hard", "root_cause": "a"},
+            {"idx": 1, "verdict": "not-defect", "difficulty": None, "root_cause": ""}])
+        code, stdout, _, rows = self.select(0)
+        self.assertEqual((code, rows), (0, []))
+        self.assertIn("1 unclassified", stdout)
+        case = mine.draft_case(mine.read_jsonl(self.root / "packets.jsonl")[0], {
+            "area": "q", "findings": [{"idx": 0, "verdict": "real-fixed", "difficulty": "hard"},
+                                      {"idx": 1, "verdict": "not-defect", "difficulty": None}]})
+        reasons = [t["excluded_reason"] for t in case["excluded_threads"]]
+        self.assertIn("classifier verdict not-defect", reasons)
+
+    def test_one_source_warning(self):
+        self.packets()
+        for pid in ("example-repo-pr7", "example-repo-pr8"):
+            self.write_classification(pid, [
+                {"idx": 0, "verdict": "real-fixed", "difficulty": "hard", "root_cause": "a"},
+                {"idx": 1, "verdict": "real-fixed", "difficulty": "hard", "root_cause": "b"}])
+        packets = mine.read_jsonl(self.root / "packets.jsonl")
+        for p in packets:
+            for t in p["threads"]:
+                t["label_source"] = "bot-one"
+        mine.write_jsonl(self.root / "packets.jsonl", packets)
+        _, stdout, _, rows = self.select(2)
+        self.assertEqual(len(rows), 2)
+        self.assertIn("every shortlist label comes from one source", stdout)
+
+
+class BySourceTest(unittest.TestCase):
+    CASES = [{"id": "c1", "ground_truth": [{"id": "D1", "label_source": "bot-one"},
+                                           {"id": "D2", "label_source": "bot-two"}]}]
+
+    def test_recall_splits_by_label_source_and_version(self):
+        grades = [{"case_id": "c1", "version": "baseline", "defect_id": "D1", "verdict": "found"},
+                  {"case_id": "c1", "version": "baseline", "defect_id": "D2", "verdict": "partial"},
+                  {"case_id": "c1", "version": "candidate", "defect_id": "D1", "verdict": "missed"}]
+        table = mine.recall_by_source(self.CASES, grades)
+        self.assertEqual(table, {("bot-one", "baseline"): (1.0, 1), ("bot-two", "baseline"): (0.5, 1),
+                                 ("bot-one", "candidate"): (0.0, 1)})
+        with tempfile.TemporaryDirectory() as tmp:
+            mine.write_jsonl(Path(tmp) / "c.jsonl", self.CASES)
+            mine.write_jsonl(Path(tmp) / "g.jsonl", grades)
+            code, stdout, _ = run("by-source", "--cases", Path(tmp) / "c.jsonl", "--grades", Path(tmp) / "g.jsonl")
+        self.assertEqual(code, 0)
+        self.assertIn("| bot-two | 0.5/1 = 50% | n/a |", stdout)
+
+    def test_recall_rejects_unknown_defects_and_verdicts(self):
+        for grade in ({"case_id": "c1", "version": "v", "defect_id": "D9", "verdict": "found"},
+                      {"case_id": "c1", "version": "v", "defect_id": "D1", "verdict": "maybe"}):
+            with self.assertRaises(mine.MiningError):
+                mine.recall_by_source(self.CASES, [grade])
+
+
+class MiningDocsTest(unittest.TestCase):
+    def test_skill_links_the_mining_reference_and_stays_generic(self):
+        skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+        doc = (ROOT / "references" / "mining.md").read_text(encoding="utf-8")
+        self.assertIn("references/mining.md", skill)
+        self.assertLess(len(skill.splitlines()), 500)
+        for sub in ("fetch", "build", "classify", "select", "by-source"):
+            self.assertIn(f"mine_review_cases.py {sub}", doc)
+        script = (ROOT / "scripts" / "mine_review_cases.py").read_text(encoding="utf-8")
+        self.assertIsNone(re.search(r"/Users/|/home/", doc + skill + script))
+
+
+if __name__ == "__main__":
+    unittest.main()

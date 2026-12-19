@@ -1,0 +1,19 @@
+{"repository": {
+  "pr11": {"number": 11, "title": "Fictional: bound the retry queue", "url": "https://github.com/example-org/example-repo/pull/11",
+    "mergedAt": "2026-01-05T10:00:00Z", "author": {"login": "dev-a"},
+    "commits": {"totalCount": 2, "nodes": [
+      {"commit": {"oid": "1111111111111111111111111111111111111111", "parents": {"totalCount": 1, "nodes": [{"oid": "0000000000000000000000000000000000000000"}]}}},
+      {"commit": {"oid": "2222222222222222222222222222222222222222", "parents": {"totalCount": 1, "nodes": [{"oid": "1111111111111111111111111111111111111111"}]}}}]},
+    "reviewThreads": {"totalCount": 1, "nodes": [
+      {"isResolved": true, "path": "queue.py", "line": null, "originalLine": 7,
+       "comments": {"totalCount": 2, "nodes": [
+         {"author": {"login": "review-bot", "__typename": "Bot"}, "createdAt": "2026-01-04T09:00:00Z",
+          "body": "**P1** The retry loop never stops when the queue is full.", "originalCommit": {"oid": "1111111111111111111111111111111111111111"}},
+         {"author": {"login": "dev-a", "__typename": "User"}, "createdAt": "2026-01-04T10:00:00Z",
+          "body": "Fixed in 2222222.", "originalCommit": {"oid": "1111111111111111111111111111111111111111"}}]}}]}},
+  "pr12": null,
+  "pr13": {"number": 13, "title": "Fictional: large PR", "url": "https://github.com/example-org/example-repo/pull/13",
+    "mergedAt": "2026-01-06T10:00:00Z", "author": null,
+    "commits": {"totalCount": 300, "nodes": []},
+    "reviewThreads": {"totalCount": 0, "nodes": []}}
+}}
