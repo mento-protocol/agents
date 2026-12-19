@@ -1,0 +1,135 @@
+# Mine test cases from past work
+
+Read this when the behavior under test already ran on real work, such as code
+review on merged pull requests, and you need hard test cases with an answer key.
+Mined test cases come before synthetic ones: their inputs are real and their
+labels have a recorded correction behind them.
+
+The method below comes from one pilot on an agent-operations repository. That
+pilot read 775 merged PRs, built 59 packets and picked 7 hard test cases by
+hand. It then used them to compare a review skill with and without a second
+model. The numbers in this document come from that pilot. They show where the
+method fails. They are not rates for other repositories.
+
+## What counts as a label
+
+A label is a review thread that a later change proved right:
+
+- A reviewer posted the thread on the PR. The reviewer is a bot or a person
+  you name as a label source. The PR author's own threads never count.
+- The PR author replied in the thread.
+- A later commit in the same PR changed the thread's path.
+
+The two conditions together filter well. In the pilot the classifier marked 185
+of 189 such threads as real and fixed. A thread the author declined, or one that
+no later commit touched, is not a defect. Keep it in `excluded_threads`: it is
+a candidate negative control and evidence for an unmatched finding.
+
+Treat every mined answer key as **partial**. It holds only what earlier
+reviewers posted. Report recall on the labelled subset. A finding the key does
+not list is an unresolved claim, not a false positive
+([methodology](methodology.md#handle-incomplete-labels-and-new-findings)).
+
+## Pin each test case
+
+Each test case records three commits:
+
+- `base_sha`: the parent of the PR's first commit.
+- `prefix_head_sha`: the first commit the label sources reviewed, which is the
+  change before any fix. The subject reviews `base_sha..prefix_head_sha`.
+- `final_head_sha`: the merged head. The grader reads
+  `prefix_head_sha..final_head_sha` to see how each defect was fixed.
+
+Drop a PR when one of these commits is missing from the local clone, when a
+merge commit comes before the reviewed commit, or when no commit follows it.
+Force-pushes remove reviewed commits: in the pilot, 44 of 154 PRs failed for
+that reason. Fetch PR heads into the clone first, for example with
+`git fetch origin '+refs/pull/*/head:refs/remotes/origin/pr/*'`.
+
+## Run the steps
+
+`scripts/mine_review_cases.py` runs each step separately and writes a file
+a person can read. It needs `gh` with read access for `fetch` and a local
+clone for `build`. No other step uses the network.
+
+```sh
+S=<skill-dir>/scripts/mine_review_cases.py
+python3 $S fetch --repo owner/name --since 2026-01-01 --until 2026-03-31 \
+  --out mined/fetched.json
+python3 $S build --input mined/fetched.json --repo-dir ~/code/name \
+  --label-source review-bot-login=review-bot --human-source human \
+  --severities P0,P1,P2 --min-lines 250 --max-lines 2500 \
+  --out mined/packets.jsonl
+python3 $S classify --input mined/packets.jsonl --out-dir mined/classified \
+  --command "<llm cli that reads stdin and prints JSON>"
+python3 $S select --input mined/packets.jsonl --classified-dir mined/classified \
+  --min-hard 6 --out mined/shortlist.jsonl
+python3 $S by-source --cases approved.jsonl --grades grades.jsonl
+```
+
+- `mine_review_cases.py fetch` reads merged PRs in the date window, with their
+  review threads and commits. GitHub search returns at most 1,000 PRs, so the
+  step stops and asks for a narrower window above that. A PR whose lists the
+  API truncated is marked and later dropped.
+- `mine_review_cases.py build` applies the label rule and the pins above. Each
+  `--label-source LOGIN=SOURCE` names a reviewer login and the source name the
+  results report. `--human-source` also counts other human reviewers.
+  `--severities` keeps only threads with a matching badge, such as `P1`. It
+  prints a funnel that says why each dropped PR was dropped.
+- `mine_review_cases.py classify` sends one prompt per packet to `--command`
+  and saves the parsed verdict and difficulty for each thread. Run a command
+  with no tools and no repository context. A malformed answer is saved as an
+  error, not as a guess. A rerun skips packets that are already classified.
+- `mine_review_cases.py select` keeps threads the classifier marked
+  real-fixed and shortlists test cases that are hard: at least two labels, two
+  of them medium or hard, and one of them hard. It exits with status 3 when
+  fewer than `--min-hard` qualify.
+- `mine_review_cases.py by-source` prints recall per label source and version
+  from saved grades.
+
+## Choose the final set
+
+The shortlist has `status: proposed`. A person picks the final set and sets
+`status: approved`; the script never does. Pick for spread across areas, for a
+size the subject can review within the trial limit, and for enough labels per
+test case. Record why each test case was chosen and why others were not.
+
+Set the minimum number of hard test cases from the decision before you look at
+the shortlist. When fewer qualify, do not pad the set with easy test cases:
+they dilute the comparison toward ties. Widen the date window, add a label
+source, or lower the minimum as a recorded decision.
+
+Do not trust a single LLM call for difficulty. In the pilot, 53 of 59 packets
+came back "hard". The number of labels, the per-label difficulty and the size
+of the change sorted the packets better. `select` prints the difficulty spread;
+check it before you use it.
+
+Add negative controls from the same source. A clean revision after the fix, or
+a PR whose threads were all declined, tests that "no defect" is reported.
+
+## Report the label bias
+
+The answer key inherits the reviewers that posted it. A version that shares a
+model family with a label source may find that source's labels because it
+agrees with that source, not because the labels are easy. In the pilot, 19 of
+30 labels came from one bot, and the version that ran the same model family
+gained most on that bot's labels. Run `mine_review_cases.py by-source` and put
+recall by label source in the results whenever a version shares a model family
+with a source. Say in the limits which sources produced the key.
+
+## Transcripts are optional
+
+Linking a PR to the agent session that wrote it adds context: the request, the
+tools the agent used, and the corrections the user made. In the pilot, a text
+search linked only 2 of 7 test cases to a session. Do not make a transcript a
+requirement for a test case. Link only by recorded identifiers, such as a PR
+number or a head SHA stored next to the session key when the PR was opened.
+Pass those records to `build --transcripts` as JSONL rows with `pr` or
+`head_sha` and a `ref`. A test case without a link stays usable.
+
+## Keep the key away from the subject
+
+The packets and the shortlist contain the answer key. Store them outside the
+subject's checkout and follow the isolation rules in the entry skill. Give the
+subject a fresh checkout at `prefix_head_sha`, and do not give it the
+later commits.
