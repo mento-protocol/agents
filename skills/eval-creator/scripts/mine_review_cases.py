@@ -16,11 +16,15 @@ references/mining.md for the method and its limits.
 """
 import argparse
 import collections
+import hashlib
 import json
+import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 VERDICTS = ("real-fixed", "real-unfixed", "not-defect", "unclear")
@@ -35,7 +39,7 @@ SEARCH_QUERY = """query($q: String!, $after: String) {
 
 PR_FRAGMENT = """
  pr%(n)d: pullRequest(number: %(n)d) { number title url mergedAt author { login }
-   commits(first: 250) { totalCount nodes { commit { oid parents(first: 2) { totalCount nodes { oid } } } } }
+   commits(first: 100) { totalCount nodes { commit { oid parents(first: 2) { totalCount nodes { oid } } } } }
    reviewThreads(first: 100) { totalCount nodes { isResolved path line originalLine
      comments(first: 50) { totalCount nodes { author { login __typename } createdAt body originalCommit { oid } } } } } }"""
 
@@ -55,12 +59,14 @@ For each finding decide:
            broke, state over time, concurrency or ordering, a trust or security boundary, or an
            edge case reachable only through a non-obvious path.
 - root_cause: one sentence naming the mechanism and its consequence, without naming the reviewer.
+- duplicate_of: the idx of an EARLIER real-fixed finding with the same root cause (one fix
+  resolves both), or null.
 
 For the PR give area: a short kebab-case label for the part of the system it changes.
 
 Return ONLY a JSON object:
 {"area": "...", "findings": [{"idx": 0, "verdict": "...", "difficulty": "easy|medium|hard|null",
-"root_cause": "..."}], "notes": "at most 200 characters"}"""
+"root_cause": "...", "duplicate_of": null}], "notes": "at most 200 characters"}"""
 
 
 class MiningError(Exception):
@@ -88,6 +94,16 @@ def git(repo_dir, *args):
 
 def has_commit(repo_dir, sha):
     return bool(sha) and git(repo_dir, "cat-file", "-e", f"{sha}^{{commit}}") is not None
+
+
+def paths_changed(repo_dir, base, head):
+    out = git(repo_dir, "diff", "-z", "--name-only", f"{base}..{head}")
+    return [p for p in (out or "").split("\0") if p]
+
+
+def commit_paths(repo_dir, sha):
+    out = git(repo_dir, "diff-tree", "-z", "-r", "--root", "--no-commit-id", "--name-only", sha)
+    return {p for p in (out or "").split("\0") if p}
 
 
 def changed_lines(repo_dir, base, head):
@@ -197,10 +213,13 @@ def cmd_fetch(args, graphql=gh_graphql):
 # ---------- build ----------
 
 def label_source(comment, pr_author, sources, human_source):
+    """The PR author's own threads never count, even when the author is a named source."""
     login = (comment["login"] or "").lower()
+    if not login or login == (pr_author or "").lower():
+        return None
     if login in sources:
         return sources[login]
-    if human_source and comment["kind"] == "User" and login and login != (pr_author or "").lower():
+    if human_source and comment["kind"] == "User":
         return human_source
     return None
 
@@ -240,6 +259,10 @@ def build_packet(pr, cfg):
     repo_dir = cfg["repo_dir"]
     if not all(has_commit(repo_dir, sha) for sha in (base, prefix_head, final_head)):
         return None, "pinned commit missing from the local clone"
+    # Only the PR's own follow-up commits count as fixes: a merge of the base branch after
+    # the review can change a path without fixing anything.
+    followups = [(c["oid"], commit_paths(repo_dir, c["oid"])) for c in pr["commits"][pos + 1:]
+                 if c["parent_count"] == 1]
     size = changed_lines(repo_dir, base, prefix_head)
     if size is None or not cfg["min_lines"] <= size <= cfg["max_lines"]:
         return None, "change size out of range"
@@ -247,12 +270,16 @@ def build_packet(pr, cfg):
     for idx, thread, first, source, severity in labelled:
         if first["commit"] != prefix_head:
             continue
-        replies = [c["body"][:400] for c in thread["comments"][1:] if c["login"] == pr["author"]]
-        later = git(repo_dir, "diff", f"{prefix_head}..{final_head}", "--", thread["path"]) or ""
+        replies = [c["body"][:400] for c in thread["comments"][1:]
+                   if pr["author"] and c["login"] == pr["author"]]
+        fixes = [sha for sha, paths in followups if thread["path"] in paths]
         row = {"thread": idx, "label_source": source, "reviewer": first["login"], "severity": severity,
                "path": thread["path"], "line": thread["line"], "resolved": thread["resolved"],
-               "body": first["body"], "author_replies": replies, "path_touched_later": bool(later.strip())}
-        if replies and row["path_touched_later"]:
+               "body": first["body"], "author_replies": replies, "path_touched_later": bool(fixes),
+               "fix_commits": fixes}
+        if replies and fixes:
+            later = "".join(git(repo_dir, "show", "--format=commit %H", sha, "--", thread["path"]) or ""
+                            for sha in fixes)
             row["later_diff"] = later[:cfg["diff_cap"]]
             threads.append(row)
         else:
@@ -260,7 +287,7 @@ def build_packet(pr, cfg):
             excluded.append(row)
     if len(threads) < cfg["min_labels"]:
         return None, "too few confirmed-and-fixed threads on the reviewed commit"
-    files = (git(repo_dir, "diff", "--name-only", f"{base}..{prefix_head}") or "").split()
+    files = paths_changed(repo_dir, base, prefix_head)
     return {
         "id": case_id(cfg["repo"], pr["number"]), "pr": pr["number"], "pr_url": pr["url"], "title": pr["title"],
         "base_sha": base, "prefix_head_sha": prefix_head, "final_head_sha": final_head,
@@ -311,7 +338,7 @@ def classify_prompt(packet):
     for i, t in enumerate(packet["threads"]):
         parts.append(f"\n### Finding {i} ({t['severity'] or 'no severity'}) {t['path']}:{t['line']}\n{t['body']}\n"
                      f"Author replies: {json.dumps(t['author_replies'])[:900]}\n"
-                     f"Later diff of this path (truncated):\n{t['later_diff']}\n")
+                     f"Later fix commits on this path (truncated):\n{t['later_diff']}\n")
     return "".join(parts)
 
 
@@ -336,8 +363,10 @@ def check_classification(obj, n_threads):
     findings = obj.get("findings")
     if not isinstance(obj.get("area"), str) or not isinstance(findings, list):
         raise MiningError("classifier output needs 'area' and 'findings'")
-    seen = set()
+    seen, real = set(), set()
     for f in findings:
+        if not isinstance(f, dict):
+            raise MiningError("classifier finding is not an object")
         idx = f.get("idx")
         if not isinstance(idx, int) or not 0 <= idx < n_threads or idx in seen:
             raise MiningError(f"classifier finding idx {idx!r} is invalid or repeated")
@@ -346,52 +375,106 @@ def check_classification(obj, n_threads):
             raise MiningError(f"classifier verdict {f.get('verdict')!r} is not one of {VERDICTS}")
         if f["verdict"].startswith("real") and f.get("difficulty") not in DIFFICULTIES:
             raise MiningError(f"classifier difficulty {f.get('difficulty')!r} is not one of {DIFFICULTIES}")
+        if f["verdict"] == "real-fixed":
+            real.add(idx)
+    for f in findings:
+        dup = f.get("duplicate_of")
+        if dup is not None and (f["verdict"] != "real-fixed" or not isinstance(dup, int)
+                                or dup >= f["idx"] or dup not in real):
+            raise MiningError(f"finding {f['idx']}: duplicate_of must name an earlier real-fixed finding")
     if seen != set(range(n_threads)):
         raise MiningError("classifier skipped a finding")
     return obj
+
+
+def prompt_digest(prompt):
+    return "sha256:" + hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+
+
+def load_classification(out_dir, packet):
+    """A saved record counts only if it classified exactly this packet's prompt."""
+    path = Path(out_dir) / f"{packet['id']}.json"
+    if not path.exists():
+        return None
+    record = json.loads(path.read_text(encoding="utf-8"))
+    if record.get("status") != "classified" or record.get("prompt_sha256") != prompt_digest(classify_prompt(packet)):
+        return None
+    return record["classification"]
+
+
+def run_bounded(command, prompt, timeout):
+    """Run one call in its own process group and kill the whole group on timeout."""
+    proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            text=True, start_new_session=True)
+    try:
+        out, err = proc.communicate(prompt, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.communicate()
+        raise MiningError(f"classifier call exceeded {timeout:.0f} s and was stopped") from None
+    return proc.returncode, out, err
 
 
 def cmd_classify(args):
     command = shlex.split(args.command)
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    errors = 0
+    deadline = time.monotonic() + args.budget_seconds
+    errors, left = 0, []
     for packet in read_jsonl(args.input):
-        dst = out_dir / f"{packet['id']}.json"
-        if dst.exists() and json.loads(dst.read_text(encoding="utf-8")).get("status") == "classified":
+        if load_classification(out_dir, packet) is not None:
             continue
+        remaining = deadline - time.monotonic()
+        if remaining < 1:
+            left.append(packet["id"])
+            continue
+        prompt = classify_prompt(packet)
         try:
-            result = subprocess.run(command, input=classify_prompt(packet), capture_output=True, text=True,
-                                    timeout=args.timeout)
-            if result.returncode != 0:
-                raise MiningError(f"classifier exited {result.returncode}: {result.stderr.strip()[:200]}")
-            record = {"status": "classified", "classification": parse_classification(result.stdout,
-                                                                                     len(packet["threads"]))}
-        except (MiningError, subprocess.TimeoutExpired, json.JSONDecodeError) as exc:
+            code, out, err = run_bounded(command, prompt, min(args.timeout, remaining))
+            if code != 0:
+                raise MiningError(f"classifier exited {code}: {err.strip()[:200]}")
+            record = {"status": "classified", "classification": parse_classification(out, len(packet["threads"]))}
+        except (MiningError, json.JSONDecodeError) as exc:
             errors += 1
             record = {"status": "error", "error": str(exc)[:500]}
-        record["id"] = packet["id"]
-        dst.write_text(json.dumps(record, indent=1), encoding="utf-8")
+        record.update(id=packet["id"], prompt_sha256=prompt_digest(prompt))
+        (out_dir / f"{packet['id']}.json").write_text(json.dumps(record, indent=1), encoding="utf-8")
         print(packet["id"], record["status"], flush=True)
     print(f"classifier errors: {errors}")
-    return 1 if errors else 0
+    if left:
+        print(f"budget of {args.budget_seconds} s reached; {len(left)} packets not classified: "
+              + ", ".join(left), file=sys.stderr)
+    return 1 if errors or left else 0
 
 
 # ---------- select ----------
 
 def draft_case(packet, classification):
+    """One ground-truth defect per root cause; a duplicate thread adds its source, not a defect."""
     by_idx = {f["idx"]: f for f in classification["findings"]}
-    truth, excluded = [], list(packet["excluded_threads"])
+    truth, excluded, defect_of = [], list(packet["excluded_threads"]), {}
     for i, t in enumerate(packet["threads"]):
         f = by_idx[i]
         if f["verdict"] != "real-fixed":
             excluded.append({**{k: v for k, v in t.items() if k != "later_diff"},
                              "excluded_reason": f"classifier verdict {f['verdict']}"})
             continue
-        truth.append({"id": f"D{len(truth) + 1}", "thread": t["thread"], "label_source": t["label_source"],
-                      "severity": t["severity"], "path": t["path"], "line": t["line"],
-                      "difficulty_llm": f["difficulty"], "root_cause": f.get("root_cause", ""),
-                      "validation": "author replied; a later commit changed the path"})
+        if f.get("duplicate_of") is not None:
+            defect = defect_of[f["duplicate_of"]]
+            defect["also_threads"].append(t["thread"])
+            defect["found_by"] = sorted(set(defect["found_by"]) | {t["label_source"]})
+            defect_of[i] = defect
+            continue
+        defect = {"id": f"D{len(truth) + 1}", "thread": t["thread"], "also_threads": [],
+                  "found_by": [t["label_source"]], "severity": t["severity"], "path": t["path"],
+                  "line": t["line"], "difficulty_llm": f["difficulty"], "root_cause": f.get("root_cause", ""),
+                  "fix_commits": t["fix_commits"],
+                  "validation": "author replied; a later PR commit changed the path"}
+        truth.append(defect)
+        defect_of[i] = defect
     keep = ("id", "pr", "pr_url", "title", "base_sha", "prefix_head_sha", "final_head_sha",
             "prefix_changed_lines", "files", "transcripts", "provenance")
     return {**{k: packet[k] for k in keep}, "area": classification["area"], "ground_truth": truth,
@@ -410,20 +493,19 @@ def cmd_select(args):
     packets = {p["id"]: p for p in read_jsonl(args.input)}
     cases, unclassified, difficulty = [], [], collections.Counter()
     for pid, packet in packets.items():
-        path = Path(args.classified_dir) / f"{pid}.json"
-        record = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-        if record.get("status") != "classified":
+        classification = load_classification(args.classified_dir, packet)
+        if classification is None:
             unclassified.append(pid)
             continue
-        case = draft_case(packet, record["classification"])
+        case = draft_case(packet, classification)
         difficulty.update(d["difficulty_llm"] for d in case["ground_truth"])
         cases.append(case)
     hard = [c for c in cases if is_hard(c, args.min_labels)]
     hard.sort(key=lambda c: (-sum(d["difficulty_llm"] == "hard" for d in c["ground_truth"]),
                              -len(c["ground_truth"]), -c["prefix_changed_lines"], c["id"]))
     write_jsonl(args.out, hard)
-    sources = collections.Counter(d["label_source"] for c in hard for d in c["ground_truth"])
-    print(f"{len(cases)} classified, {len(unclassified)} unclassified, {len(hard)} hard on the shortlist")
+    sources = collections.Counter(source_name(d) for c in hard for d in c["ground_truth"])
+    print(f"{len(cases)} classified, {len(unclassified)} unclassified or stale, {len(hard)} hard on the shortlist")
     print(f"  label difficulty across classified packets: {dict(sorted(difficulty.items()))}")
     print(f"  shortlist labels by source: {dict(sorted(sources.items()))}")
     if len(sources) == 1:
@@ -442,9 +524,15 @@ def cmd_select(args):
 POINTS = {"found": 1.0, "partial": 0.5, "missed": 0.0}
 
 
+def source_name(defect):
+    """Defects that several sources reported form their own group, such as 'bot-a+bot-b'."""
+    return "+".join(defect.get("found_by") or [defect["label_source"]])
+
+
 def recall_by_source(cases, grades):
-    source = {(c["id"], d["id"]): d["label_source"] for c in cases for d in c["ground_truth"]}
-    table = collections.defaultdict(lambda: [0.0, 0])
+    """Pool one grade row per trial. A cell is incomplete when the version left a defect ungraded."""
+    source = {(c["id"], d["id"]): source_name(d) for c in cases for d in c["ground_truth"]}
+    table = collections.defaultdict(lambda: {"points": 0.0, "grades": 0, "graded": set()})
     for g in grades:
         key = (g["case_id"], g["defect_id"])
         if key not in source:
@@ -452,9 +540,18 @@ def recall_by_source(cases, grades):
         if g["verdict"] not in POINTS:
             raise MiningError(f"grade verdict {g['verdict']!r} is not found, partial or missed")
         cell = table[(source[key], g["version"])]
-        cell[0] += POINTS[g["verdict"]]
-        cell[1] += 1
-    return {k: tuple(v) for k, v in table.items()}
+        cell["points"] += POINTS[g["verdict"]]
+        cell["grades"] += 1
+        cell["graded"].add(key)
+    versions = {g["version"] for g in grades}
+    out = {}
+    for src in set(source.values()):
+        expected = {k for k, v in source.items() if v == src}
+        for version in versions:
+            cell = table.get((src, version), {"points": 0.0, "grades": 0, "graded": set()})
+            out[(src, version)] = {"points": cell["points"], "grades": cell["grades"],
+                                   "ungraded": len(expected - cell["graded"])}
+    return out
 
 
 def cmd_by_source(args):
@@ -462,13 +559,20 @@ def cmd_by_source(args):
     versions = sorted({v for _, v in table})
     print("| label source | " + " | ".join(versions) + " |")
     print("|---" * (len(versions) + 1) + "|")
+    incomplete = False
     for src in sorted({s for s, _ in table}):
         cells = []
         for v in versions:
-            points, n = table.get((src, v), (0.0, 0))
-            cells.append(f"{points:g}/{n} = {points / n:.0%}" if n else "n/a")
+            cell = table[(src, v)]
+            if cell["ungraded"]:
+                incomplete = True
+                cells.append(f"incomplete: {cell['ungraded']} defects ungraded")
+            else:
+                cells.append(f"{cell['points']:g}/{cell['grades']} = {cell['points'] / cell['grades']:.0%}")
         print(f"| {src} | " + " | ".join(cells) + " |")
-    return 0
+    if incomplete:
+        print("a version left a defect ungraded; its recall is not comparable", file=sys.stderr)
+    return 1 if incomplete else 0
 
 
 # ---------- CLI ----------
@@ -499,7 +603,9 @@ def parser():
     c.add_argument("--input", required=True, help="output of build")
     c.add_argument("--command", required=True, help="command that reads the prompt on stdin and prints JSON")
     c.add_argument("--out-dir", required=True)
-    c.add_argument("--timeout", type=int, default=600)
+    c.add_argument("--budget-seconds", type=int, required=True,
+                   help="shared limit for all classifier calls in this run; counts toward the approved allowance")
+    c.add_argument("--timeout", type=int, default=600, help="limit for one call, within the budget")
     s = sub.add_parser("select", help="shortlist hard test cases")
     s.add_argument("--input", required=True, help="output of build")
     s.add_argument("--classified-dir", required=True)
@@ -508,7 +614,8 @@ def parser():
     s.add_argument("--out", required=True)
     g = sub.add_parser("by-source", help="recall split by who posted each label")
     g.add_argument("--cases", required=True)
-    g.add_argument("--grades", required=True, help="JSONL of {case_id, version, defect_id, verdict}")
+    g.add_argument("--grades", required=True,
+                   help="JSONL with one row per trial and defect: {case_id, version, defect_id, verdict}")
     return p
 
 

@@ -7,7 +7,8 @@ labels have a recorded correction behind them.
 
 The method below comes from one pilot on an agent-operations repository. That
 pilot read 775 merged PRs, built 59 packets and picked 7 hard test cases by
-hand. It then used them to compare a review skill with and without a second
+hand. A packet is one PR's pinned commits and its labelled review threads,
+before an LLM classifies them. It then used them to compare a review skill with and without a second
 model. The numbers in this document come from that pilot. They show where the
 method fails. They are not rates for other repositories.
 
@@ -18,12 +19,18 @@ A label is a review thread that a later change proved right:
 - A reviewer posted the thread on the PR. The reviewer is a bot or a person
   you name as a label source. The PR author's own threads never count.
 - The PR author replied in the thread.
-- A later commit in the same PR changed the thread's path.
+- A later commit of the PR itself changed the thread's path. A merge of the
+  base branch into the PR does not count: it can change the path without
+  fixing anything.
 
 The two conditions together filter well. In the pilot the classifier marked 185
-of 189 such threads as real and fixed. A thread the author declined, or one that
+of the 189 threads in the built packets as real and fixed. A thread the author declined, or one that
 no later commit touched, is not a defect. Keep it in `excluded_threads`: it is
 a candidate negative control and evidence for an unmatched finding.
+
+When two reviewers report one root cause, the test case has one defect with
+both sources in `found_by`, not two defects. The classifier marks the later
+thread with `duplicate_of`.
 
 Treat every mined answer key as **partial**. It holds only what earlier
 reviewers posted. Report recall on the labelled subset. A finding the key does
@@ -42,6 +49,8 @@ Each test case records three commits:
 
 Drop a PR when one of these commits is missing from the local clone, when a
 merge commit comes before the reviewed commit, or when no commit follows it.
+`fetch` reads at most 100 commits and 100 review threads per PR; a longer PR is
+marked truncated and dropped.
 Force-pushes remove reviewed commits: in the pilot, 44 of 154 PRs failed for
 that reason. Fetch PR heads into the clone first, for example with
 `git fetch origin '+refs/pull/*/head:refs/remotes/origin/pr/*'`.
@@ -50,7 +59,13 @@ that reason. Fetch PR heads into the clone first, for example with
 
 `scripts/mine_review_cases.py` runs each step separately and writes a file
 a person can read. It needs `gh` with read access for `fetch` and a local
-clone for `build`. No other step uses the network.
+clone for `build`.
+
+`classify` sends each packet's PR title, review comments, replies and fix diffs
+to the command you give it. Read access to the PRs is not permission to send
+them to a model provider. Before you name a hosted model, confirm that the
+owner approved sending this repository's content to that provider. Its calls
+count toward the eval's approved allowance; `--budget-seconds` bounds them.
 
 ```sh
 S=<skill-dir>/scripts/mine_review_cases.py
@@ -61,7 +76,7 @@ python3 $S build --input mined/fetched.json --repo-dir ~/code/name \
   --severities P0,P1,P2 --min-lines 250 --max-lines 2500 \
   --out mined/packets.jsonl
 python3 $S classify --input mined/packets.jsonl --out-dir mined/classified \
-  --command "<llm cli that reads stdin and prints JSON>"
+  --budget-seconds 900 --command "<llm cli that reads stdin and prints JSON>"
 python3 $S select --input mined/packets.jsonl --classified-dir mined/classified \
   --min-hard 6 --out mined/shortlist.jsonl
 python3 $S by-source --cases approved.jsonl --grades grades.jsonl
@@ -79,13 +94,22 @@ python3 $S by-source --cases approved.jsonl --grades grades.jsonl
 - `mine_review_cases.py classify` sends one prompt per packet to `--command`
   and saves the parsed verdict and difficulty for each thread. Run a command
   with no tools and no repository context. A malformed answer is saved as an
-  error, not as a guess. A rerun skips packets that are already classified.
+  error, not as a guess. Each call runs in its own process group, which is
+  killed at the call's timeout. The run stops starting calls when the shared
+  budget runs out and exits 1 with the packets it left. A descendant that
+  starts its own session escapes that cleanup; for such a command, use the
+  [process supervisor](process-supervision.md). Each record stores a hash of
+  its prompt. A rerun skips a packet only when the hash matches, so a packet
+  rebuilt with other threads is classified again, and `select` ignores the
+  stale record.
 - `mine_review_cases.py select` keeps threads the classifier marked
   real-fixed and shortlists test cases that are hard: at least two labels, two
   of them medium or hard, and one of them hard. It exits with status 3 when
   fewer than `--min-hard` qualify.
 - `mine_review_cases.py by-source` prints recall per label source and version
-  from saved grades.
+  from saved grades, one row per trial and defect. A cell where a version left
+  a defect ungraded reads "incomplete" and the command exits 1, because its
+  recall would not be comparable.
 
 ## Choose the final set
 
@@ -104,8 +128,12 @@ came back "hard". The number of labels, the per-label difficulty and the size
 of the change sorted the packets better. `select` prints the difficulty spread;
 check it before you use it.
 
-Add negative controls from the same source. A clean revision after the fix, or
-a PR whose threads were all declined, tests that "no defect" is reported.
+Negative controls can come from the same source, but a mined control is
+unverified until a person checks it. A revision after the fix, or a PR whose
+threads were all declined, can still hold real defects: a declined thread may
+be deferred, and an unchanged path may have been fixed elsewhere. Check the
+pinned revision before you use it as a case where "no defect" is correct, and
+record who checked it.
 
 ## Report the label bias
 

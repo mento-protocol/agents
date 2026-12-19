@@ -1,12 +1,19 @@
 """Fictional classifier for the mining tests: reads a prompt, prints a Claude-style JSON envelope."""
 import json
+import subprocess
 import sys
+import time
 
 mode = sys.argv[1]
 prompt = sys.stdin.read()
 count = prompt.count("\n### Finding ")
 if mode == "fail":
     sys.exit(4)
+if mode == "sleep":
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    with open(sys.argv[2], "w", encoding="utf-8") as handle:
+        handle.write(str(child.pid))
+    time.sleep(60)
 if mode == "bad":
     print(json.dumps({"result": json.dumps({"area": "queue", "findings": [{"idx": 0, "verdict": "maybe"}]})}))
     sys.exit(0)
