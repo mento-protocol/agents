@@ -123,12 +123,13 @@ def parse_label_sources(values):
         login, sep, name = value.partition("=")
         if not sep or not login or not name:
             raise MiningError(f"--label-source {value!r}: expected LOGIN=SOURCE")
-        sources[login.lower()] = name
+        # GraphQL reports an app's login without the "[bot]" suffix that the web UI shows.
+        sources[login.lower().removesuffix("[bot]")] = name
     return sources
 
 
 def case_id(repo, number):
-    return f"{repo.split('/')[-1].lower()}-pr{number}"
+    return f"{repo.replace('/', '-').lower()}-pr{number}"
 
 
 # ---------- fetch ----------
@@ -240,17 +241,19 @@ def build_packet(pr, cfg):
         if not source:
             continue
         severity = severity_of(first["body"], cfg["severity_pattern"])
-        if cfg["severities"] and severity not in cfg["severities"]:
+        # People rarely write a severity badge, so the filter applies to named sources only.
+        if cfg["severities"] and source != cfg["human_source"] and severity not in cfg["severities"]:
             continue
         labelled.append((idx, thread, first, source, severity))
     if len(labelled) < cfg["min_labels"]:
         return None, "too few labelled threads"
-    labelled.sort(key=lambda item: item[2]["at"])
-    prefix_head = labelled[0][2]["commit"]
     shas = [c["oid"] for c in pr["commits"]]
-    if prefix_head not in shas:
+    reviewed = [shas.index(item[2]["commit"]) for item in labelled if item[2]["commit"] in shas]
+    if not reviewed:
         return None, "reviewed commit not in PR commit list"
-    pos = shas.index(prefix_head)
+    # The earliest reviewed commit in PR order is the change before any fix.
+    pos = min(reviewed)
+    prefix_head = shas[pos]
     if any(c["parent_count"] != 1 for c in pr["commits"][:pos + 1]):
         return None, "merge commit before the reviewed commit"
     if pos == len(shas) - 1:
@@ -269,6 +272,9 @@ def build_packet(pr, cfg):
     threads, excluded = [], []
     for idx, thread, first, source, severity in labelled:
         if first["commit"] != prefix_head:
+            excluded.append({"thread": idx, "label_source": source, "reviewer": first["login"],
+                             "severity": severity, "path": thread["path"], "line": thread["line"],
+                             "body": first["body"], "excluded_reason": "posted on another commit"})
             continue
         replies = [c["body"][:400] for c in thread["comments"][1:]
                    if pr["author"] and c["login"] == pr["author"]]
@@ -292,15 +298,16 @@ def build_packet(pr, cfg):
         "id": case_id(cfg["repo"], pr["number"]), "pr": pr["number"], "pr_url": pr["url"], "title": pr["title"],
         "base_sha": base, "prefix_head_sha": prefix_head, "final_head_sha": final_head,
         "prefix_changed_lines": size, "files": files, "threads": threads, "excluded_threads": excluded,
-        "transcripts": link_transcripts(pr["number"], (prefix_head, final_head), cfg["transcripts"]),
+        "transcripts": link_transcripts(cfg["repo"], pr["number"], (prefix_head, final_head), cfg["transcripts"]),
     }, None
 
 
-def link_transcripts(number, heads, index):
-    """Match by recorded identifiers only (PR number or head SHA); never by text search."""
+def link_transcripts(repo, number, heads, index):
+    """Match by recorded identifiers only: a head SHA, or a PR number with its repo. Never by text search."""
     if index is None:
         return None
-    return [row["ref"] for row in index if row.get("pr") == number or row.get("head_sha") in heads] or None
+    return [row["ref"] for row in index
+            if row.get("head_sha") in heads or (row.get("pr") == number and row.get("repo") == repo)] or None
 
 
 def cmd_build(args):
@@ -368,7 +375,7 @@ def check_classification(obj, n_threads):
         if not isinstance(f, dict):
             raise MiningError("classifier finding is not an object")
         idx = f.get("idx")
-        if not isinstance(idx, int) or not 0 <= idx < n_threads or idx in seen:
+        if type(idx) is not int or not 0 <= idx < n_threads or idx in seen:
             raise MiningError(f"classifier finding idx {idx!r} is invalid or repeated")
         seen.add(idx)
         if f.get("verdict") not in VERDICTS:
@@ -379,7 +386,7 @@ def check_classification(obj, n_threads):
             real.add(idx)
     for f in findings:
         dup = f.get("duplicate_of")
-        if dup is not None and (f["verdict"] != "real-fixed" or not isinstance(dup, int)
+        if dup is not None and (f["verdict"] != "real-fixed" or type(dup) is not int
                                 or dup >= f["idx"] or dup not in real):
             raise MiningError(f"finding {f['idx']}: duplicate_of must name an earlier real-fixed finding")
     if seen != set(range(n_threads)):
@@ -404,18 +411,33 @@ def load_classification(out_dir, packet):
 
 def run_bounded(command, prompt, timeout):
     """Run one call in its own process group and kill the whole group on timeout."""
-    proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            text=True, start_new_session=True)
     try:
-        out, err = proc.communicate(prompt, timeout=timeout)
+        proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                start_new_session=True)
+    except OSError as exc:
+        raise MiningError(f"cannot start the classifier: {exc}") from None
+    try:
+        out, err = proc.communicate(prompt.encode("utf-8"), timeout=timeout)
+    except BaseException as exc:  # a timeout, or Ctrl-C: never leave the call running
+        stop_group(proc)
+        if isinstance(exc, subprocess.TimeoutExpired):
+            raise MiningError(f"classifier call exceeded {timeout:.0f} s and was stopped") from None
+        raise
+    return proc.returncode, out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
+
+
+def stop_group(proc):
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    try:
+        proc.communicate(timeout=5)
     except subprocess.TimeoutExpired:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        proc.communicate()
-        raise MiningError(f"classifier call exceeded {timeout:.0f} s and was stopped") from None
-    return proc.returncode, out, err
+        # A descendant in its own session still holds the pipes; stop waiting for it.
+        for pipe in (proc.stdout, proc.stderr):
+            pipe.close()
+        proc.wait()
 
 
 def cmd_classify(args):
@@ -437,7 +459,7 @@ def cmd_classify(args):
             if code != 0:
                 raise MiningError(f"classifier exited {code}: {err.strip()[:200]}")
             record = {"status": "classified", "classification": parse_classification(out, len(packet["threads"]))}
-        except (MiningError, json.JSONDecodeError) as exc:
+        except (MiningError, json.JSONDecodeError, OSError) as exc:
             errors += 1
             record = {"status": "error", "error": str(exc)[:500]}
         record.update(id=packet["id"], prompt_sha256=prompt_digest(prompt))
@@ -526,31 +548,51 @@ POINTS = {"found": 1.0, "partial": 0.5, "missed": 0.0}
 
 def source_name(defect):
     """Defects that several sources reported form their own group, such as 'bot-a+bot-b'."""
-    return "+".join(defect.get("found_by") or [defect["label_source"]])
+    return "+".join(defect.get("found_by") or [defect.get("label_source", "unknown")])
+
+
+GRADE_FIELDS = ("case_id", "version", "trial", "defect_id", "verdict")
 
 
 def recall_by_source(cases, grades):
-    """Pool one grade row per trial. A cell is incomplete when the version left a defect ungraded."""
-    source = {(c["id"], d["id"]): source_name(d) for c in cases for d in c["ground_truth"]}
-    table = collections.defaultdict(lambda: {"points": 0.0, "grades": 0, "graded": set()})
+    """Pool one grade per trial and defect over the approved test cases.
+
+    A version's trials are the (case, trial) pairs it has any grade for. A cell is incomplete
+    when one of those trials left a defect of that source ungraded, so versions compare only
+    on full grids.
+    """
+    approved = [c for c in cases if c.get("status") == "approved"]
+    if not approved:
+        raise MiningError("no test case has status 'approved'; a person approves the final set first")
+    source = {(c["id"], d["id"]): source_name(d) for c in approved for d in c["ground_truth"]}
+    defects = collections.defaultdict(set)
+    for case_id_, defect_id in source:
+        defects[case_id_].add(defect_id)
+    table = collections.defaultdict(lambda: {"points": 0.0, "grades": 0})
+    seen, trials = set(), collections.defaultdict(set)
     for g in grades:
+        missing = [k for k in GRADE_FIELDS if k not in g]
+        if missing:
+            raise MiningError(f"grade row lacks {', '.join(missing)}: {json.dumps(g)[:200]}")
         key = (g["case_id"], g["defect_id"])
         if key not in source:
-            raise MiningError(f"grade for unknown defect {key}")
+            raise MiningError(f"grade for a defect of no approved test case: {key}")
         if g["verdict"] not in POINTS:
             raise MiningError(f"grade verdict {g['verdict']!r} is not found, partial or missed")
+        row = (g["version"], g["case_id"], g["trial"], g["defect_id"])
+        if row in seen:
+            raise MiningError(f"duplicate grade for {row}")
+        seen.add(row)
+        trials[g["version"]].add((g["case_id"], g["trial"]))
         cell = table[(source[key], g["version"])]
         cell["points"] += POINTS[g["verdict"]]
         cell["grades"] += 1
-        cell["graded"].add(key)
-    versions = {g["version"] for g in grades}
     out = {}
-    for src in set(source.values()):
-        expected = {k for k, v in source.items() if v == src}
-        for version in versions:
-            cell = table.get((src, version), {"points": 0.0, "grades": 0, "graded": set()})
-            out[(src, version)] = {"points": cell["points"], "grades": cell["grades"],
-                                   "ungraded": len(expected - cell["graded"])}
+    for version, version_trials in trials.items():
+        for src in set(source.values()):
+            expected = {(version, c, t, d) for c, t in version_trials for d in defects[c] if source[(c, d)] == src}
+            cell = table.get((src, version), {"points": 0.0, "grades": 0})
+            out[(src, version)] = {**cell, "ungraded": len(expected - seen)}
     return out
 
 
@@ -568,7 +610,8 @@ def cmd_by_source(args):
                 incomplete = True
                 cells.append(f"incomplete: {cell['ungraded']} defects ungraded")
             else:
-                cells.append(f"{cell['points']:g}/{cell['grades']} = {cell['points'] / cell['grades']:.0%}")
+                cells.append(f"{cell['points']:g}/{cell['grades']} = {cell['points'] / cell['grades']:.0%}"
+                             if cell["grades"] else "n/a")
         print(f"| {src} | " + " | ".join(cells) + " |")
     if incomplete:
         print("a version left a defect ungraded; its recall is not comparable", file=sys.stderr)
@@ -592,12 +635,13 @@ def parser():
                    help="reviewer login whose threads count as labels, and the source name to report")
     b.add_argument("--human-source", help="also count threads from human reviewers other than the author")
     b.add_argument("--severity-pattern", default=r"\bP[0-3]\b", help="regex for a severity badge")
-    b.add_argument("--severities", help="comma list; when set, keep only threads with one of these badges")
+    b.add_argument("--severities",
+                   help="comma list; when set, keep only named-source threads with one of these badges")
     b.add_argument("--min-labels", type=int, default=2)
     b.add_argument("--min-lines", type=int, default=1)
     b.add_argument("--max-lines", type=int, default=3000)
     b.add_argument("--diff-cap", type=int, default=3500, help="characters of later diff per thread")
-    b.add_argument("--transcripts", help="optional JSONL of {pr|head_sha, ref} records")
+    b.add_argument("--transcripts", help="optional JSONL of {head_sha, ref} or {repo, pr, ref} records")
     b.add_argument("--out", required=True)
     c = sub.add_parser("classify", help="LLM verdict and difficulty per thread")
     c.add_argument("--input", required=True, help="output of build")
@@ -613,9 +657,9 @@ def parser():
     s.add_argument("--min-hard", type=int, required=True, help="fewest hard test cases the decision needs")
     s.add_argument("--out", required=True)
     g = sub.add_parser("by-source", help="recall split by who posted each label")
-    g.add_argument("--cases", required=True)
+    g.add_argument("--cases", required=True, help="test cases; only those with status 'approved' count")
     g.add_argument("--grades", required=True,
-                   help="JSONL with one row per trial and defect: {case_id, version, defect_id, verdict}")
+                   help="JSONL with one row per trial and defect: {case_id, version, trial, defect_id, verdict}")
     return p
 
 

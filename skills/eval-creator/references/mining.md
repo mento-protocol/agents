@@ -49,8 +49,12 @@ Each test case records three commits:
 
 Drop a PR when one of these commits is missing from the local clone, when a
 merge commit comes before the reviewed commit, or when no commit follows it.
-`fetch` reads at most 100 commits and 100 review threads per PR; a longer PR is
-marked truncated and dropped.
+`fetch` reads at most 100 commits and 100 review threads per PR, and 50
+comments per thread; a longer PR is marked truncated and dropped.
+
+The pre-fix head is the earliest commit, in PR order, that a label source
+reviewed. Labelled threads posted on another commit are kept in
+`excluded_threads` with the reason "posted on another commit".
 Force-pushes remove reviewed commits: in the pilot, 44 of 154 PRs failed for
 that reason. Fetch PR heads into the clone first, for example with
 `git fetch origin '+refs/pull/*/head:refs/remotes/origin/pr/*'`.
@@ -88,8 +92,10 @@ python3 $S by-source --cases approved.jsonl --grades grades.jsonl
   API truncated is marked and later dropped.
 - `mine_review_cases.py build` applies the label rule and the pins above. Each
   `--label-source LOGIN=SOURCE` names a reviewer login and the source name the
-  results report. `--human-source` also counts other human reviewers.
-  `--severities` keeps only threads with a matching badge, such as `P1`. It
+  results report; a trailing `[bot]` on the login is ignored. `--human-source`
+  also counts other human reviewers. `--severities` keeps only named-source
+  threads with a matching badge, such as `P1`; human threads rarely carry a
+  badge, so the filter does not apply to them. It
   prints a funnel that says why each dropped PR was dropped.
 - `mine_review_cases.py classify` sends one prompt per packet to `--command`
   and saves the parsed verdict and difficulty for each thread. Run a command
@@ -107,9 +113,11 @@ python3 $S by-source --cases approved.jsonl --grades grades.jsonl
   of them medium or hard, and one of them hard. It exits with status 3 when
   fewer than `--min-hard` qualify.
 - `mine_review_cases.py by-source` prints recall per label source and version
-  from saved grades, one row per trial and defect. A cell where a version left
-  a defect ungraded reads "incomplete" and the command exits 1, because its
-  recall would not be comparable.
+  over the approved test cases. Give it one grade row per trial and defect:
+  `case_id`, `version`, `trial`, `defect_id` and `verdict` (found, partial or
+  missed; partial counts 0.5). A cell where one of a version's trials left a
+  defect ungraded reads "incomplete" and the command exits 1, because its
+  recall would not be comparable. A duplicate row is an error.
 
 ## Choose the final set
 
@@ -152,8 +160,8 @@ tools the agent used, and the corrections the user made. In the pilot, a text
 search linked only 2 of 7 test cases to a session. Do not make a transcript a
 requirement for a test case. Link only by recorded identifiers, such as a PR
 number or a head SHA stored next to the session key when the PR was opened.
-Pass those records to `build --transcripts` as JSONL rows with `pr` or
-`head_sha` and a `ref`. A test case without a link stays usable.
+Pass those records to `build --transcripts` as JSONL rows with a `ref` and
+either a `head_sha` or both `repo` (`owner/name`) and `pr`. A test case without a link stays usable.
 
 ## Keep the key away from the subject
 

@@ -9,8 +9,10 @@ prompt = sys.stdin.read()
 count = prompt.count("\n### Finding ")
 if mode == "fail":
     sys.exit(4)
-if mode == "sleep":
-    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+if mode in ("sleep", "escape"):
+    # "escape" starts a child in its own session that keeps the output pipes open.
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"],
+                             start_new_session=mode == "escape")
     with open(sys.argv[2], "w", encoding="utf-8") as handle:
         handle.write(str(child.pid))
     time.sleep(60)
