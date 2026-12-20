@@ -16,6 +16,7 @@ references/mining.md for the method and its limits.
 """
 import argparse
 import collections
+import functools
 import hashlib
 import json
 import os
@@ -119,6 +120,9 @@ def git_bytes(repo_dir, *args):
     return result.stdout
 
 
+# Commits never change, so a read of one can be reused: several threads share a path, and each
+# later commit is compared with every earlier one.
+@functools.lru_cache(maxsize=256)
 def file_state(repo_dir, commit, path):
     """The path's (mode, lines) in a commit, or None when no file is there. Lines keep their newline."""
     entry = git_bytes(repo_dir, "ls-tree", "-z", "--full-tree", commit, "--", path)
@@ -452,7 +456,7 @@ def build_packet(pr, cfg):
     size = changed_lines(repo_dir, base, prefix_head)
     if size is None or not cfg["min_lines"] <= size <= cfg["max_lines"]:
         return None, "change size out of range"
-    threads, excluded = [], []
+    threads, excluded, reverted_on = [], [], {}
     for idx, thread, first, source, severity in labelled:
         if first["commit"] != prefix_head:
             excluded.append({"thread": idx, "label_source": source, "reviewer": first["login"],
@@ -467,7 +471,9 @@ def build_packet(pr, cfg):
         # partial revert shows as unfixed.
         net = git(repo_dir, "diff", f"{prefix_head}..{final_head}", "--", thread["path"]) or ""
         touched = [sha for sha, paths in followups if thread["path"] in paths]
-        reverted = reverted_commits(repo_dir, touched, thread["path"]) if net.strip() else []
+        if net.strip() and thread["path"] not in reverted_on:
+            reverted_on[thread["path"]] = reverted_commits(repo_dir, touched, thread["path"])
+        reverted = reverted_on[thread["path"]] if net.strip() else []
         fixes = touched if net.strip() and not reverted else []
         row = {"thread": idx, "label_source": source, "reviewer": first["login"], "severity": severity,
                "path": thread["path"], "line": thread["line"], "resolved": thread["resolved"],
