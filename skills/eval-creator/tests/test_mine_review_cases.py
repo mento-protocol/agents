@@ -380,6 +380,23 @@ class BuildTest(MiningTestBase):
         fix, around, revert = commit("sXYe"), commit("sXpXYqYe"), commit("sXpABqYe")
         self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, around, revert], "inside.py"), [fix, revert])
 
+    def test_changing_a_copy_beside_the_fix_is_not_a_revert(self):
+        def commit(letters):
+            self.repo.write("copy.py", "".join(f"{c}\n" for c in letters))
+            return self.repo.commit(letters)
+
+        commit("sABe")
+        fix, copies, other = commit("sXYe"), commit("sXpXYqXYe"), commit("sXpABqXYe")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, copies, other], "copy.py"), [])
+
+    def test_every_offset_of_overlapping_changes_is_tried(self):
+        # Lines 2:4 overlap an insertion of three lines and a deletion of two.
+        drift = [(3, 3, 3, 6), (3, 5, 6, 6)]
+        self.assertEqual(list(mine.places(2, 4, drift, lambda place: True)), [2, 3, 5])
+        self.assertEqual(list(mine.places(2, 4, drift, lambda place: place == 5)), [5])
+        self.assertEqual(list(mine.places(2, 4, drift, lambda place: place == 4)), [4])
+        self.assertEqual(list(mine.places(9, 10, drift, lambda place: True)), [10])
+
     def test_a_revert_of_several_places_must_restore_all_of_them(self):
         lines = [f"line {i}\n" for i in range(30)]
 

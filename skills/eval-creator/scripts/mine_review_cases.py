@@ -146,25 +146,27 @@ def changed_ranges(repo_dir, old, new, path):
     return ranges
 
 
-def places(start, end, drift):
-    """Where lines start:end can stand after drift: possible new starts, for the caller to check.
+def places(start, end, drift, intact):
+    """Where lines start:end stand after drift: the possible new starts at which intact(place) holds.
 
     An empty range is the point where lines were deleted. When drift inserted or replaced text
     around that point, every point in the new text is possible. When drift overlaps other lines,
-    they can still be whole anywhere from before it to after it: git may report an insertion a
-    few lines off when the neighbouring blocks share a line.
+    git may have reported a neighbouring change a few lines off, because the blocks share a line.
+    Each offset that drift gives is tried first. Only when the lines are whole at none of them
+    can they stand in between; a copy of them elsewhere is not the changed place.
     """
-    shift, overlapped_from = 0, None
+    offsets = [0]
     for old_start, old_end, new_start, new_end in drift:
         if start == end and old_start <= start <= old_end:
             return range(new_start, new_end + 1)
         if old_start >= end:
             break
-        if old_end > start and overlapped_from is None:
-            overlapped_from = start + shift
-        shift = new_end - old_end
-    ends = sorted((start + shift, start + shift if overlapped_from is None else overlapped_from))
-    return range(max(ends[0], 0), ends[1] + 1)
+        if old_end <= start:
+            offsets = []
+        offsets.append(new_end - old_end)
+    low, high = max(start + min(offsets), 0), start + max(offsets)
+    return ([place for place in sorted({start + n for n in offsets}) if place >= 0 and intact(place)]
+            or [place for place in range(low, high + 1) if intact(place)])
 
 
 def change_of(repo_dir, commit, path):
@@ -199,9 +201,10 @@ def undoes(repo_dir, earlier, later, path):
     reached, gained = {0}, 0
     for old_start, old_end, new_start, new_end in changed_ranges(repo_dir, f"{earlier}^", earlier, path):
         restored, fixed, following = before[1][old_start:old_end], after[1][new_start:new_end], set()
-        for place in places(new_start, new_end, drift):
+        for place in places(new_start, new_end, drift,
+                            lambda at, fixed=fixed: start[1][at:at + len(fixed)] == fixed):
             at = place + gained
-            if start[1][place:place + len(fixed)] == fixed and end[1][at:at + len(restored)] == restored and any(
+            if end[1][at:at + len(restored)] == restored and any(
                     point <= place and start[1][point:place] == end[1][point + gained:at] for point in reached):
                 following.add(place + len(fixed))
         reached, gained = following, gained + len(restored) - len(fixed)
