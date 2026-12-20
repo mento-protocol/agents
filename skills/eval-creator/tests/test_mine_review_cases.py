@@ -350,6 +350,48 @@ class BuildTest(MiningTestBase):
         self.assertTrue(later.startswith("Net change from the reviewed commit to the merged head:"))
         self.assertLess(later.index("+fixed 0"), later.index("Fix commits on this path:"))
 
+    def long_fix(self, before, after, line):
+        """The later diff of threads on one line of a file whose earlier lines changed a lot too."""
+        self.repo.write("long.py", before)
+        reviewed = self.repo.commit("feature")
+        self.repo.write("long.py", after)
+        fix = self.repo.commit("fix")
+        pr = full_pr(self.repo)
+        pr["commits"] = [{"oid": o, "parents": [p], "parent_count": 1}
+                         for o, p in ((reviewed, self.repo.fix), (fix, reviewed))]
+        reply = comment("dev-a", "Fixed.", reviewed, "2026-01-02T00:00:00Z", "User")
+        pr["threads"] = [thread("long.py", comment("bot-one", f"P1 finding {i}", reviewed, "2026-01-01T01:00:00Z"),
+                                reply, line=line) for i in range(2)]
+        _, _, _, [packet] = self.build([pr], "--diff-cap", "1500")
+        return packet["threads"][0]["later_diff"]
+
+    def test_a_long_net_change_keeps_the_hunk_at_the_thread(self):
+        before = [f"line {i}\n" for i in range(400)]
+        after = [f"edited {i}\n" if i % 10 == 0 else text for i, text in enumerate(before)]
+        after[350] = "the fix\n"
+        later = self.long_fix("".join(before), "".join(after), 351)
+        self.assertIn("+the fix", later)
+        self.assertNotIn("+edited 0\n", later)
+        self.assertIn("hunks shown, nearest to line 351", later)
+        self.assertLess(len(later), 1700)
+
+    def test_one_long_hunk_keeps_the_text_that_replaced_the_thread_line(self):
+        later = self.long_fix("".join(f"old {i}\n" for i in range(400)),
+                              "".join(f"new {i}\n" for i in range(400)), 301)
+        self.assertIn("-old 300\n", later)
+        self.assertIn("+new 300\n", later)
+        self.assertNotIn("-old 0\n", later)
+        self.assertIn("[lines left out]", later)
+        self.assertLess(len(later), 1700)
+
+    def test_focus_diff_handles_short_diffs_and_one_overlong_line(self):
+        head = "diff --git a/x b/x\n--- a/x\n+++ b/x\n"
+        short = head + "@@ -1 +1 @@\n-a\n+b\n"
+        self.assertEqual(mine.focus_diff(short, 1, 500), short)
+        wide = head + "@@ -1 +1 @@\n-" + "a" * 900 + "\n+b\n"
+        self.assertLess(len(mine.focus_diff(wide, 1, 300)), 420)
+        self.assertEqual(mine.focus_diff(wide, None, 300), wide[:300])
+
     def test_a_fix_diff_that_is_not_utf8_does_not_abort_the_build(self):
         pr = full_pr(self.repo)
         (self.repo.dir / "queue.py").write_bytes(b"caf\xe9 au lait\n")

@@ -213,6 +213,77 @@ def reverted_commits(repo_dir, shas, path):
     return reverted
 
 
+def hunk_distance(hunk, line):
+    """How far the old side of a hunk is from a line of the old file; 0 when the hunk covers it."""
+    match = re.match(r"@@ -(\d+)(?:,(\d+))?", hunk)
+    first = int(match.group(1))
+    last = first + max(int(match.group(2) or 1) - 1, 0)
+    return max(first - line, line - last, 0)
+
+
+def trim_hunk(hunk, line, cap):
+    """The part of one hunk around an old-file line, and around the text that replaced that line."""
+    head, *body = hunk.splitlines(keepends=True)
+    number, at = int(re.match(r"@@ -(\d+)", head).group(1)), 0
+    for i, text in enumerate(body):
+        if text[0] in " -":
+            if number > line:
+                break
+            at, number = i, number + 1
+    anchors = [at]
+    if body and body[at][0] == "-":
+        start = end = at
+        while start and body[start - 1][0] == "-":
+            start -= 1
+        while end < len(body) and body[end][0] in "-\\":
+            end += 1
+        stop = end
+        while stop < len(body) and body[stop][0] == "+":
+            stop += 1
+        if stop > end:  # the same relative position in the added lines
+            anchors.append(end + (at - start) * (stop - end) // (end - start))
+    keep, share = set(), (cap - len(head)) // len(anchors)
+    for anchor in anchors:
+        room, low, high = share, anchor - 1, anchor
+        while True:
+            grown = False
+            for i in (high, low):
+                if 0 <= i < len(body) and (i in keep or len(body[i]) <= room):
+                    room -= 0 if i in keep else len(body[i])
+                    keep.add(i)
+                    high, low = (high + 1, low) if i == high else (high, low - 1)
+                    grown = True
+            if not grown:
+                break
+    if not keep:  # one line alone is longer than the cap
+        return hunk[:cap]
+    out, last = [head], -1
+    for i in sorted(keep):
+        out += ["[lines left out]\n"] * (i != last + 1) + [body[i]]
+        last = i
+    return "".join(out)
+
+
+def focus_diff(diff, line, cap):
+    """Shorten one path's diff to about cap characters, keeping the hunks nearest to a line of the old file.
+
+    A cut at the top of the file can drop the one hunk that fixed the finding, and the
+    classifier then cannot tell whether it was fixed.
+    """
+    starts = [m.start() for m in re.finditer(r"^@@ ", diff, re.M)]
+    if len(diff) <= cap or not starts or line is None:
+        return diff[:cap]
+    hunks = [diff[a:b] for a, b in zip(starts, starts[1:] + [len(diff)])]
+    room, kept = cap - starts[0], {}
+    for i in sorted(range(len(hunks)), key=lambda i: hunk_distance(hunks[i], line)):
+        kept[i] = hunks[i] if len(hunks[i]) <= room else trim_hunk(hunks[i], line, room)
+        room -= len(kept[i])
+        if kept[i] != hunks[i] or room <= 0:
+            break
+    note = f"[{len(kept)} of {len(hunks)} hunks shown, nearest to line {line}; a shown hunk can be shortened]\n"
+    return diff[:starts[0]] + note + "".join(kept[i] for i in sorted(kept))
+
+
 def changed_lines(repo_dir, base, head):
     out = git(repo_dir, "diff", "--numstat", f"{base}..{head}")
     if out is None:
@@ -405,9 +476,13 @@ def build_packet(pr, cfg):
         if replies and fixes:
             commits = "".join(git(repo_dir, "show", "--format=commit %H", sha, "--", thread["path"]) or ""
                               for sha in fixes)
-            later = (f"Net change from the reviewed commit to the merged head:\n{net}\n"
-                     f"Fix commits on this path:\n{commits}")
-            row["later_diff"] = later[:cfg["diff_cap"]]
+            title = "Net change from the reviewed commit to the merged head:\n"
+            # The net change starts at the reviewed commit, so the thread's line is a line of its old side.
+            shown = focus_diff(net, thread["line"], cfg["diff_cap"] - len(title))
+            later = f"{title}{shown}\n"
+            if shown == net:
+                later = f"{later}Fix commits on this path:\n{commits}"[:cfg["diff_cap"]]
+            row["later_diff"] = later
             threads.append(row)
         else:
             row["excluded_reason"] = ("no author reply" if not replies else
@@ -858,7 +933,7 @@ def parser():
     b.add_argument("--min-labels", type=int, default=2)
     b.add_argument("--min-lines", type=int, default=1)
     b.add_argument("--max-lines", type=int, default=3000)
-    b.add_argument("--diff-cap", type=int, default=3500, help="characters of later diff per thread")
+    b.add_argument("--diff-cap", type=int, default=3500, help="characters of later diff per thread; a longer diff keeps the hunks nearest to the thread's line")
     b.add_argument("--transcripts", help="optional JSONL of {head_sha, ref} or {repo, pr, ref} records")
     b.add_argument("--out", required=True)
     c = sub.add_parser("classify", help="LLM verdict and difficulty per thread")

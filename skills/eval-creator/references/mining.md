@@ -108,7 +108,9 @@ python3 $S by-source --cases approved.jsonl --plan plan.jsonl --grades grades.js
   `P1`. Human threads matched only by `--human-source` rarely carry a badge,
   so the filter does not apply to them, even when a named reviewer reports
   under the same source name. It
-  prints a funnel that says why each dropped PR was dropped.
+  prints a funnel that says why each dropped PR was dropped. A net change longer
+  than `--diff-cap` keeps the hunks nearest to the thread's line, not the top
+  of the file: a cut that drops the fix makes the classifier answer "unclear".
 - `mine_review_cases.py classify` sends one prompt per packet to `--command`
   and saves the parsed verdict and difficulty for each thread. Its rubric
   makes the net change at the merged head decide whether a finding was
