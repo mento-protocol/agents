@@ -117,8 +117,9 @@ python3 $S by-source --cases approved.jsonl --plan plan.jsonl --grades grades.js
   budget runs out and exits 1 with the packets it left. Ctrl-C or SIGTERM to
   the mining process also kills the active call's process group. A descendant that
   starts its own session escapes that cleanup; for such a command, use the
-  [process supervisor](process-supervision.md). Each record stores a hash of
-  its prompt and the classifier command. A rerun skips a packet only when both
+  [process supervisor](process-supervision.md). Each record is written to a
+  temporary file and then renamed into place, so a stopped run leaves no
+  partial record. It stores a hash of its prompt and the classifier command. A rerun skips a packet only when both
   match, so a packet rebuilt with other threads, or a run with another
   command, is classified again. `select` ignores a stale record and warns when
   the records come from more than one command. A real-fixed finding without a

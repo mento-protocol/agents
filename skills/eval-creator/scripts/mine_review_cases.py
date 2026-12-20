@@ -448,6 +448,17 @@ def check_classification(obj, n_threads):
     return obj
 
 
+def write_atomic(path, text):
+    """Write to a temporary file beside path, then os.replace, so a stopped run leaves no partial record."""
+    path = Path(path)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def prompt_digest(prompt):
     return "sha256:" + hashlib.sha256(prompt.encode("utf-8")).hexdigest()
 
@@ -547,7 +558,7 @@ def classify_all(args):
             record = {"status": "error", "error": str(exc)[:500]}
         record.update(id=packet["id"], prompt_sha256=prompt_digest(prompt), classifier=args.command,
                       replaced_bytes=replaced)
-        (out_dir / f"{packet['id']}.json").write_text(json.dumps(record, indent=1), encoding="utf-8")
+        write_atomic(out_dir / f"{packet['id']}.json", json.dumps(record, indent=1))
         print(packet["id"], record["status"], flush=True)
     print(f"classifier errors: {errors}")
     if left:

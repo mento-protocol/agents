@@ -428,6 +428,43 @@ class ClassifyAndSelectTest(MiningTestBase):
         record = json.loads((self.root / "classified" / "example-org-example-repo-pr7.json").read_text(encoding="utf-8"))
         self.assertTrue(record["classifier"].endswith("medium"))
 
+    def test_cache_records_are_written_atomically(self):
+        path = self.root / "rec.json"
+        path.write_text("old", encoding="utf-8")
+        real_replace = os.replace
+        calls = []
+
+        def record(src, dst):
+            calls.append((Path(src).read_text(encoding="utf-8"), Path(dst).read_text(encoding="utf-8")))
+            real_replace(src, dst)
+
+        mine.os.replace = record
+        try:
+            mine.write_atomic(path, "new")
+        finally:
+            mine.os.replace = real_replace
+        # The record was complete in the temp file while the old one stayed in place.
+        self.assertEqual(calls, [("new", "old")])
+        self.assertEqual(path.read_text(encoding="utf-8"), "new")
+        self.assertEqual([p.name for p in self.root.iterdir() if p.name.startswith(".rec")], [])
+
+    def test_a_failed_write_leaves_the_old_record(self):
+        path = self.root / "rec.json"
+        path.write_text("old", encoding="utf-8")
+        real_replace = os.replace
+
+        def boom(src, dst):
+            raise OSError("disk full")
+
+        mine.os.replace = boom
+        try:
+            with self.assertRaises(OSError):
+                mine.write_atomic(path, "new")
+        finally:
+            mine.os.replace = real_replace
+        self.assertEqual(path.read_text(encoding="utf-8"), "old")
+        self.assertEqual([p.name for p in self.root.iterdir() if p.name.startswith(".rec")], [])
+
     def test_the_budget_stops_new_calls(self):
         code, _, stderr = self.classify(self.packets(), "hard", budget=0)
         self.assertEqual(code, 1)
