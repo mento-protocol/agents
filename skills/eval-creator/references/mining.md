@@ -23,8 +23,9 @@ A label is a review thread that a later change proved right:
   base branch into the PR does not count: it can change the path without
   fixing anything.
 - No follow-up change to the path was reverted. When a later commit exactly
-  undoes an earlier one on that path (matched by Git's patch id with
-  whitespace kept, so two separate indentation changes do not match), the thread
+  undoes an earlier one on that path (matched on the added and removed
+  lines only, whitespace kept, so neither a reindented nearby line nor two
+  separate indentation changes decide the match), the thread
   is excluded with the reason "a change to the path was reverted later", even
   when other edits in the same file survive: which edit fixed the thread is
   then unknown. The classifier also sees the net change from the reviewed

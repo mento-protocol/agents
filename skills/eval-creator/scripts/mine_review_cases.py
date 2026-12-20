@@ -111,34 +111,46 @@ def commit_paths(repo_dir, sha):
     return {p for p in (out or "").split("\0") if p}
 
 
-def patch_id(repo_dir, old, new, path):
-    """Git's patch id of one path's change from old to new, or None when nothing changed.
+def change_id(repo_dir, old, new, path):
+    """A digest of one path's added and removed lines from old to new, or None when none changed.
 
-    --verbatim keeps whitespace: two separate indentation changes are not a revert pair.
+    The diff has no context lines (-U0), so a nearby reindented line cannot hide a revert,
+    and whitespace in the changed lines is kept, so two separate indentation changes do not
+    match. A binary change has no such lines and never matches.
     """
-    diff = subprocess.run(["git", "-C", str(repo_dir), "diff", "--binary", old, new, "--", path],
-                          capture_output=True)
-    if diff.returncode != 0 or not diff.stdout.strip():
+    diff = subprocess.run(["git", "-C", str(repo_dir), "diff", "-U0", "--no-color", "--no-ext-diff",
+                           old, new, "--", path], capture_output=True)
+    if diff.returncode != 0:
+        raise MiningError(f"git diff {old}..{new} -- {path} failed: "
+                          f"{diff.stderr.decode('utf-8', 'replace').strip()[:200]}")
+    changed, in_hunk = [], False
+    for line in diff.stdout.split(b"\n"):
+        if line.startswith(b"diff --git"):
+            in_hunk = False
+        elif line.startswith(b"@@"):
+            in_hunk = True
+            changed.append(b"@@")
+        elif in_hunk and line[:1] in (b"+", b"-"):
+            changed.append(line)
+    if not any(line != b"@@" for line in changed):
         return None
-    out = subprocess.run(["git", "-C", str(repo_dir), "patch-id", "--verbatim"], input=diff.stdout,
-                         capture_output=True)
-    return out.stdout.split()[0] if out.returncode == 0 and out.stdout.strip() else None
+    return hashlib.sha256(b"\n".join(changed)).hexdigest()
 
 
 def reverted_commits(repo_dir, shas, path):
     """Commits whose change to path a later commit in shas exactly reverted, with those reverts.
 
-    A revert is matched by Git's patch id: the later commit's change is the earlier one undone.
+    A revert is matched by change_id: the later commit's change is the earlier one undone.
     """
     open_, reverted = [], []
     for sha in shas:
-        undo = patch_id(repo_dir, sha, f"{sha}^", path)
+        undo = change_id(repo_dir, sha, f"{sha}^", path)
         match = next((k for k in open_ if undo is not None and k[1] == undo), None)
         if match:
             open_.remove(match)
             reverted += [match[0], sha]
         else:
-            open_.append((sha, patch_id(repo_dir, f"{sha}^", sha, path)))
+            open_.append((sha, change_id(repo_dir, f"{sha}^", sha, path)))
     return reverted
 
 

@@ -260,6 +260,21 @@ class BuildTest(MiningTestBase):
         self.assertEqual(mine.reverted_commits(self.repo.dir, [four, tab, back], "ws.py"), [tab, back])
         self.assertTrue(start)
 
+    def test_a_reindented_nearby_line_does_not_hide_a_revert(self):
+        self.repo.write("ctx.py", "# limit\nCAP = 1\n")
+        self.repo.commit("start")
+        self.repo.write("ctx.py", "# limit\nCAP = 2\n")
+        fix = self.repo.commit("the fix")
+        self.repo.write("ctx.py", "    # limit\nCAP = 2\n")
+        reindent = self.repo.commit("reindent the comment")
+        self.repo.write("ctx.py", "    # limit\nCAP = 1\n")
+        revert = self.repo.commit("undo the fix")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, reindent, revert], "ctx.py"), [fix, revert])
+
+    def test_a_git_failure_is_an_error_not_a_missing_change(self):
+        with self.assertRaisesRegex(mine.MiningError, "git diff"):
+            mine.change_id(self.repo.dir, MISSING, self.repo.fix, "queue.py")
+
     def test_the_classifier_sees_the_net_change_first(self):
         _, _, _, [packet] = self.build([full_pr(self.repo)], "--severities", "P1,P2")
         later = packet["threads"][0]["later_diff"]
