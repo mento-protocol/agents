@@ -130,8 +130,8 @@ def change_id(repo_dir, old, new, path):
         elif line.startswith(b"@@"):
             in_hunk = True
             changed.append(b"@@")
-        elif in_hunk and line[:1] in (b"+", b"-"):
-            changed.append(line)
+        elif in_hunk and line[:1] in (b"+", b"-", b"\\"):
+            changed.append(line)  # a backslash starts the "No newline at end of file" marker
     if not any(line != b"@@" for line in changed):
         return None
     return hashlib.sha256(b"\n".join(changed)).hexdigest()

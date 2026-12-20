@@ -272,6 +272,22 @@ class BuildTest(MiningTestBase):
         revert = self.repo.commit("undo the fix")
         self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, reindent, revert], "ctx.py"), [fix, revert])
 
+    def test_a_change_that_keeps_the_new_final_newline_is_not_an_exact_revert(self):
+        self.repo.write("eof.txt", "cap 1")
+        self.repo.commit("no final newline")
+        self.repo.write("eof.txt", "cap 2\n")
+        fix = self.repo.commit("the fix, with a final newline")
+        self.repo.write("eof.txt", "cap 1\n")
+        partial = self.repo.commit("the old text, but the newline stays")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, partial], "eof.txt"), [])
+        self.repo.write("eof.txt", "cap 2\n")
+        again = self.repo.commit("the fix again")
+        self.repo.write("eof.txt", "cap 1")
+        self.repo.commit("drop the newline too")
+        undo = self.repo.git("rev-parse", "HEAD")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, undo], "eof.txt"), [fix, undo])
+        self.assertTrue(again)
+
     def test_a_git_failure_is_an_error_not_a_missing_change(self):
         with self.assertRaisesRegex(mine.MiningError, "git diff"):
             mine.change_id(self.repo.dir, MISSING, self.repo.fix, "queue.py")
