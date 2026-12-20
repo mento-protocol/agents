@@ -345,6 +345,15 @@ class BuildTest(MiningTestBase):
         revert = self.repo.commit("bring the risky line back")
         self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, reindent, revert], "nest.py"), [fix, revert])
 
+    def test_each_restored_place_can_lie_on_its_own_side_of_an_insertion(self):
+        def commit(letters):
+            self.repo.write("sides.py", "".join(f"{c}\n" for c in letters))
+            return self.repo.commit(letters)
+
+        commit("aXbcYd")
+        fix, insert, revert = commit("abcd"), commit("anbcNd"), commit("anXbcYNd")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, insert, revert], "sides.py"), [fix, revert])
+
     def test_a_revert_of_several_places_must_restore_all_of_them(self):
         lines = [f"line {i}\n" for i in range(30)]
 
@@ -440,6 +449,21 @@ class BuildTest(MiningTestBase):
         self.assertIn("+new 8 ", shown)
         self.assertNotIn("-old 1 ", shown)
         self.assertLessEqual(len(shown), 1500)
+
+    def test_a_thread_beside_a_long_replaced_block_shows_the_new_text(self):
+        before = [f"line {i}\n" for i in range(1, 301)]
+        after = before[:50] + [f"new {i}\n" for i in range(20)] + before[150:]
+        for line in (48, 50, 51, 151):
+            with self.subTest(line=line):
+                later = self.long_fix("".join(before), "".join(after), line)
+                self.assertIn("\n+new ", later)
+
+    def test_focus_diff_leaves_out_a_hunk_that_has_no_room(self):
+        hunks = "".join(f"@@ -{n},1 +{n},1 @@\n-old {n} {'x' * 200}\n+new {n}\n" for n in (10, 40))
+        shown = mine.focus_diff("--- a/x\n+++ b/x\n" + hunks, 40, 360)
+        self.assertIn("[1 of 2 hunks shown", shown)
+        self.assertNotIn("@@ -10", shown)
+        self.assertIn("+new 40\n", shown)
 
     def test_focus_diff_counts_only_git_lines(self):
         body = "".join(f"-old {i} a\u2028b\u2028c\n+new {i}\n" for i in range(1, 60))

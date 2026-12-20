@@ -231,6 +231,7 @@ def hunk_distance(hunk, line):
 
 
 GAP, CUT = "[lines left out]\n", " [line cut]\n"
+MIN_PART = 300  # characters; a smaller part of one more hunk shows little beyond its header
 
 
 def trim_hunk(hunk, line, cap):
@@ -238,10 +239,13 @@ def trim_hunk(hunk, line, cap):
     head, *body = re.findall(r"[^\n]*\n|[^\n]+", hunk)  # splitlines also splits on characters git keeps
     number, at = int(re.match(r"@@ -(\d+)", head).group(1)), 0
     for i, text in enumerate(body):
-        if text[0] in " -":
+        if text[0] in " -\n":  # with diff.suppressBlankEmpty an empty context line has no space
             if number > line:
                 break
             at, number = i, number + 1
+    changes = [i for i, text in enumerate(body) if text[0] in "-+"]
+    if changes:  # a line beside the change: the change is what shows the fix
+        at = min(changes, key=lambda i: abs(i - at))
     anchors = [at]
     if body and body[at][0] == "-":
         start = end = at
@@ -290,6 +294,8 @@ def focus_diff(diff, line, cap):
     if room <= 0:
         return diff[:cap]
     for i in sorted(range(len(hunks)), key=lambda i: hunk_distance(hunks[i], line)):
+        if kept and len(hunks[i]) > room < MIN_PART:
+            break
         kept[i] = hunks[i] if len(hunks[i]) <= room else trim_hunk(hunks[i], line, room)
         room -= len(kept[i])
         if kept[i] != hunks[i] or room <= 0:
