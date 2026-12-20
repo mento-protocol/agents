@@ -486,7 +486,7 @@ def run_bounded(command, prompt, timeout):
         raise MiningError(f"cannot start the classifier: {exc}") from None
     try:
         out, err = proc.communicate(prompt.encode("utf-8"), timeout=timeout)
-    except BaseException as exc:  # a timeout, or Ctrl-C: never leave the call running
+    except BaseException as exc:  # a timeout, Ctrl-C or SIGTERM: never leave the call running
         stop_group(proc)
         if isinstance(exc, subprocess.TimeoutExpired):
             raise MiningError(f"classifier call exceeded {timeout:.0f} s and was stopped") from None
@@ -508,7 +508,20 @@ def stop_group(proc):
         proc.wait()
 
 
+def exit_on_sigterm(signum, frame):
+    # SystemExit unwinds through run_bounded, which stops the classifier's process group.
+    raise SystemExit(128 + signum)
+
+
 def cmd_classify(args):
+    previous = signal.signal(signal.SIGTERM, exit_on_sigterm)
+    try:
+        return classify_all(args)
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+
+
+def classify_all(args):
     command = shlex.split(args.command)
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

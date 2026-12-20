@@ -114,7 +114,8 @@ python3 $S by-source --cases approved.jsonl --plan plan.jsonl --grades grades.js
   with no tools and no repository context. A malformed answer is saved as an
   error, not as a guess. Each call runs in its own process group, which is
   killed at the call's timeout. The run stops starting calls when the shared
-  budget runs out and exits 1 with the packets it left. A descendant that
+  budget runs out and exits 1 with the packets it left. Ctrl-C or SIGTERM to
+  the mining process also kills the active call's process group. A descendant that
   starts its own session escapes that cleanup; for such a command, use the
   [process supervisor](process-supervision.md). Each record stores a hash of
   its prompt and the classifier command. A rerun skips a packet only when both

@@ -460,6 +460,36 @@ class ClassifyAndSelectTest(MiningTestBase):
         except (OSError, ValueError):
             pass
 
+    def test_sigterm_to_the_miner_stops_the_classifier(self):
+        packets = self.root / "one.jsonl"
+        self.packets()
+        mine.write_jsonl(packets, mine.read_jsonl(self.root / "packets.jsonl")[:1])
+        pid_file = self.root / "child.pid"
+        self.addCleanup(self.kill_pid_file, pid_file)
+        command = f"{sys.executable} -I {FIXTURES / 'fake_classifier.py'} sleep {pid_file}"
+        miner = subprocess.Popen([sys.executable, "-I", str(ROOT / "scripts" / "mine_review_cases.py"), "classify",
+                                  "--input", str(packets), "--command", command, "--out-dir",
+                                  str(self.root / "classified"), "--budget-seconds", "120", "--timeout", "60"],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(200):
+            if pid_file.exists() and pid_file.read_text(encoding="utf-8"):
+                break
+            time.sleep(0.05)
+        else:
+            miner.kill()
+            self.fail("the classifier never started")
+        miner.terminate()
+        self.assertEqual(miner.wait(timeout=20), 128 + 15)
+        child = int(pid_file.read_text(encoding="utf-8"))
+        for _ in range(50):
+            try:
+                os.kill(child, 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.1)
+        else:
+            self.fail("the classifier's child survived SIGTERM to the miner")
+
     def test_a_timed_out_call_is_stopped_with_its_children(self):
         packets = self.root / "one.jsonl"
         self.packets()
