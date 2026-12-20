@@ -404,13 +404,25 @@ def prompt_digest(prompt):
     return "sha256:" + hashlib.sha256(prompt.encode("utf-8")).hexdigest()
 
 
+def sendable_prompt(packet):
+    """The prompt as valid UTF-8, and how many bytes were replaced.
+
+    build keeps bytes that are not UTF-8 (surrogateescape), so a fix diff of a Windows-1252
+    file can carry them. Replace each with U+FFFD once, so the hash and the call see the same text.
+    """
+    raw = classify_prompt(packet)
+    bad = sum(1 for ch in raw if "\udc80" <= ch <= "\udcff")
+    text = raw.encode("utf-8", "surrogateescape").decode("utf-8", "replace") if bad else raw
+    return text, bad
+
+
 def load_classification(out_dir, packet, command=None):
     """A saved record counts only if it classified exactly this packet's prompt (and, when given, command)."""
     path = Path(out_dir) / f"{packet['id']}.json"
     if not path.exists():
         return None
     record = json.loads(path.read_text(encoding="utf-8"))
-    if record.get("status") != "classified" or record.get("prompt_sha256") != prompt_digest(classify_prompt(packet)):
+    if record.get("status") != "classified" or record.get("prompt_sha256") != prompt_digest(sendable_prompt(packet)[0]):
         return None
     if command is not None and record.get("classifier") != command:
         return None
@@ -425,7 +437,7 @@ def run_bounded(command, prompt, timeout):
     except OSError as exc:
         raise MiningError(f"cannot start the classifier: {exc}") from None
     try:
-        out, err = proc.communicate(prompt.encode("utf-8", "replace"), timeout=timeout)
+        out, err = proc.communicate(prompt.encode("utf-8"), timeout=timeout)
     except BaseException as exc:  # a timeout, or Ctrl-C: never leave the call running
         stop_group(proc)
         if isinstance(exc, subprocess.TimeoutExpired):
@@ -461,16 +473,19 @@ def cmd_classify(args):
         if remaining < 1:
             left.append(packet["id"])
             continue
-        prompt = classify_prompt(packet)
+        prompt, replaced = sendable_prompt(packet)
+        if replaced:
+            print(f"{packet['id']}: replaced {replaced} bytes that are not UTF-8 with U+FFFD", file=sys.stderr)
         try:
             code, out, err = run_bounded(command, prompt, min(args.timeout, remaining))
             if code != 0:
                 raise MiningError(f"classifier exited {code}: {err.strip()[:200]}")
             record = {"status": "classified", "classification": parse_classification(out, len(packet["threads"]))}
-        except (MiningError, json.JSONDecodeError, OSError) as exc:
+        except (MiningError, json.JSONDecodeError, OSError, UnicodeError) as exc:
             errors += 1
             record = {"status": "error", "error": str(exc)[:500]}
-        record.update(id=packet["id"], prompt_sha256=prompt_digest(prompt), classifier=args.command)
+        record.update(id=packet["id"], prompt_sha256=prompt_digest(prompt), classifier=args.command,
+                      replaced_bytes=replaced)
         (out_dir / f"{packet['id']}.json").write_text(json.dumps(record, indent=1), encoding="utf-8")
         print(packet["id"], record["status"], flush=True)
     print(f"classifier errors: {errors}")

@@ -104,6 +104,9 @@ class MiningTestBase(unittest.TestCase):
         path.write_text(json.dumps({"meta": meta, "prs": prs}), encoding="utf-8")
         return path
 
+    def extend(self, pr, oid):
+        pr["commits"].append({"oid": oid, "parents": [pr["commits"][-1]["oid"]], "parent_count": 1})
+
     def build(self, prs, *extra):
         out = self.root / "packets.jsonl"
         code, stdout, stderr = run("build", "--input", self.fetched(prs), "--repo-dir", self.repo.dir,
@@ -210,9 +213,6 @@ class BuildTest(MiningTestBase):
         others = [t["thread"] for t in packet["excluded_threads"] if t["excluded_reason"] == "posted on another commit"]
         self.assertEqual(others, [0, 1, 2, 3])
         self.assertEqual(packet["threads"][0]["fix_commits"], [self.repo.fix])
-
-    def extend(self, pr, oid):
-        pr["commits"].append({"oid": oid, "parents": [pr["commits"][-1]["oid"]], "parent_count": 1})
 
     def test_a_fix_that_was_reverted_is_not_a_fix(self):
         pr = full_pr(self.repo)
@@ -356,6 +356,24 @@ class ClassifyAndSelectTest(MiningTestBase):
         self.assertIn("example-org-example-repo-pr7 classified", stdout)
         record = json.loads((self.root / "classified" / "example-org-example-repo-pr7.json").read_text(encoding="utf-8"))
         self.assertEqual(len(record["classification"]["findings"]), 3)
+
+    def test_a_fix_diff_that_is_not_utf8_is_classified_with_replacement(self):
+        pr = full_pr(self.repo, 7)
+        (self.repo.dir / "queue.py").write_bytes(b"caf\xe9 au lait\n")
+        self.extend(pr, self.repo.commit("windows-1252 text"))
+        self.build([pr, full_pr(self.repo, 8)], "--severities", "P1,P2")
+        packets = self.root / "packets.jsonl"
+        code, stdout, stderr = self.classify(packets, "hard")
+        self.assertEqual(code, 0)
+        self.assertIn("example-org-example-repo-pr7 classified", stdout)
+        self.assertIn("example-org-example-repo-pr8 classified", stdout)
+        self.assertRegex(stderr, r"example-org-example-repo-pr7: replaced [1-9]\d* bytes that are not UTF-8")
+        record = json.loads((self.root / "classified" / "example-org-example-repo-pr7.json").read_text(encoding="utf-8"))
+        self.assertGreater(record["replaced_bytes"], 0)
+        # The saved hash matches, so a rerun skips the packet instead of paying for the call again.
+        code, stdout, _ = self.classify(packets, "hard")
+        self.assertEqual(code, 0)
+        self.assertNotIn("example-org-example-repo-pr7", stdout)
 
     def test_another_classifier_command_classifies_again(self):
         packets = self.packets()

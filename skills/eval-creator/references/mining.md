@@ -111,7 +111,9 @@ python3 $S by-source --cases approved.jsonl --plan plan.jsonl --grades grades.js
   match, so a packet rebuilt with other threads, or a run with another
   command, is classified again. `select` ignores a stale record and warns when
   the records come from more than one command. A real-fixed finding without a
-  root cause is an error.
+  root cause is an error. A fix diff with bytes that are not UTF-8 is sent
+  with each such byte replaced by U+FFFD; the run logs the count on stderr
+  and the record keeps it as `replaced_bytes`.
 - `mine_review_cases.py select` keeps threads the classifier marked
   real-fixed and shortlists test cases that are hard: at least two labels, two
   of them medium or hard, and one of them hard. It exits with status 3 when
