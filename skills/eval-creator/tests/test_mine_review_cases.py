@@ -645,6 +645,15 @@ class BySourceTest(unittest.TestCase):
         self.assertIn("| bot-two | 0/1 = 0% | incomplete: 1 defects ungraded |", stdout)
         self.assertNotIn("skipped", stderr)
 
+    def test_unequal_trial_counts_cannot_favour_a_version(self):
+        # Same skill on every test case; only the plan's weights differ.
+        plan = ([{"version": "baseline", "case_id": "c1", "trial": t} for t in (1, 2, 3)]
+                + [{"version": "baseline", "case_id": "c2", "trial": 1}]
+                + [{"version": "candidate", "case_id": "c1", "trial": 1}]
+                + [{"version": "candidate", "case_id": "c2", "trial": t} for t in (1, 2, 3)])
+        with self.assertRaisesRegex(mine.MiningError, "different trial counts"):
+            mine.recall_by_source(self.CASES, [], plan)
+
     def test_recall_rejects_bad_grade_rows_and_plans(self):
         g, plan = self.grade, self.plan()
         for grades in ([g("baseline", 1, "D9", "found")], [g("baseline", 1, "D1", "maybe")],
@@ -657,7 +666,9 @@ class BySourceTest(unittest.TestCase):
         for bad_plan, message in (([], "empty"), (plan + plan[:1], "duplicate plan row"),
                                   ([{"version": "v", "case_id": "c1"}], "lacks trial"),
                                   (plan + [{"version": "v", "case_id": "c3", "trial": 1}], "no approved"),
-                                  (self.plan(cases=("c1",)), "leaves c2 out")):
+                                  (self.plan(cases=("c1",)), "leaves c2 out"),
+                                  (self.plan(versions=("baseline",)) + self.plan(trials=2, versions=("candidate",)),
+                                   "different trial counts for c1")):
             with self.assertRaisesRegex(mine.MiningError, message):
                 mine.recall_by_source(self.CASES, [], bad_plan)
         with self.assertRaisesRegex(mine.MiningError, "approved"):

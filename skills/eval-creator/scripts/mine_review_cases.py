@@ -650,6 +650,13 @@ def read_plan(plan, approved):
         left_out = sorted(approved - {c for v, c, _ in planned if v == version})
         if left_out:
             raise MiningError(f"the plan leaves {', '.join(left_out)} out of version {version!r}")
+    # Pooled recall weights each test case by its trials, so versions must plan equal counts.
+    counts = collections.Counter((v, c) for v, c, _ in planned)
+    for case in sorted(approved):
+        per_version = {v: counts[(v, case)] for v in sorted(versions)}
+        if len(set(per_version.values())) > 1:
+            raise MiningError(f"versions plan different trial counts for {case}: {per_version}; "
+                              "plan the same number per test case")
     return planned
 
 

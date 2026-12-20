@@ -131,7 +131,8 @@ python3 $S by-source --cases approved.jsonl --plan plan.jsonl --grades grades.js
 - `mine_review_cases.py by-source` prints recall per label source and version
   over the approved test cases. Give it the planned trial grid with `--plan`,
   one row per planned trial: `version`, `case_id` and `trial`. Every version
-  must plan every approved test case. Give it one grade row per trial and
+  must plan every approved test case with the same number of trials, because
+  pooled recall weights each test case by its trials. Give it one grade row per trial and
   defect: `case_id`, `version`, `trial`, `defect_id` and `verdict` (found,
   partial or missed; partial counts 0.5). The plan sets the denominator. A
   cell where a planned trial left a defect ungraded reads "incomplete", each
