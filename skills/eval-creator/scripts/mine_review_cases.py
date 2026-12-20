@@ -92,9 +92,9 @@ def write_jsonl(path, rows):
 
 def git(repo_dir, *args):
     # surrogateescape keeps bytes that are not UTF-8 (a Windows-1252 file, an odd path) round-trippable.
-    result = subprocess.run(["git", "-C", str(repo_dir), *args], capture_output=True, text=True,
-                            encoding="utf-8", errors="surrogateescape")
-    return result.stdout if result.returncode == 0 else None
+    # Text mode would also turn a carriage return inside a line into a line break.
+    result = subprocess.run(["git", "--literal-pathspecs", "-C", str(repo_dir), *args], capture_output=True)
+    return result.stdout.decode("utf-8", "surrogateescape") if result.returncode == 0 else None
 
 
 def has_commit(repo_dir, sha):
@@ -112,7 +112,7 @@ def commit_paths(repo_dir, sha):
 
 
 def git_bytes(repo_dir, *args):
-    result = subprocess.run(["git", "-C", str(repo_dir), *args], capture_output=True)
+    result = subprocess.run(["git", "--literal-pathspecs", "-C", str(repo_dir), *args], capture_output=True)
     if result.returncode != 0:
         raise MiningError(f"git {' '.join(args)[:200]} failed: "
                           f"{result.stderr.decode('utf-8', 'replace').strip()[:200]}")
@@ -151,19 +151,20 @@ def places(start, end, drift):
 
     An empty range is the point where lines were deleted. When drift inserted or replaced text
     around that point, every point in the new text is possible. When drift overlaps other lines,
-    they can still be whole before or after it: git may report an insertion a few lines off
-    when the neighbouring blocks share a line.
+    they can still be whole anywhere from before it to after it: git may report an insertion a
+    few lines off when the neighbouring blocks share a line.
     """
-    shift, possible = 0, set()
+    shift, overlapped_from = 0, None
     for old_start, old_end, new_start, new_end in drift:
         if start == end and old_start <= start <= old_end:
-            return set(range(new_start, new_end + 1))
+            return range(new_start, new_end + 1)
         if old_start >= end:
             break
-        if old_end > start:
-            possible.add(start + shift)
+        if old_end > start and overlapped_from is None:
+            overlapped_from = start + shift
         shift = new_end - old_end
-    return possible | {start + shift}
+    ends = sorted((start + shift, start + shift if overlapped_from is None else overlapped_from))
+    return range(max(ends[0], 0), ends[1] + 1)
 
 
 def change_of(repo_dir, commit, path):
@@ -293,7 +294,7 @@ def focus_diff(diff, line, cap):
     classifier then cannot tell whether it was fixed.
     """
     cap = max(cap, 0)
-    starts = [m.start() for m in re.finditer(r"^@@ ", diff, re.M)]
+    starts = [m.start() for m in re.finditer(r"^@@ -\d", diff, re.M)]
     if len(diff) <= cap or not starts or line is None:
         return diff[:cap]
     hunks = [diff[a:b] for a, b in zip(starts, starts[1:] + [len(diff)])]
@@ -507,8 +508,9 @@ def build_packet(pr, cfg):
                               for sha in fixes)
             title = "Net change from the reviewed commit to the merged head:\n"
             # The net change starts at the reviewed commit, so the thread's line is a line of its old
-            # side. A thread on a deleted line counts lines of the base instead and gives no place.
-            line = None if thread.get("side") == "LEFT" else thread["line"]
+            # side. A thread on a deleted line counts lines of the base instead and gives no place;
+            # a file fetched before the side was recorded does not say which it is.
+            line = thread["line"] if thread.get("side") == "RIGHT" else None
             shown = focus_diff(net, line, cfg["diff_cap"] - len(title))
             later = f"{title}{shown}\n"
             if shown == net:

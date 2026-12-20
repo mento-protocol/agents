@@ -69,7 +69,7 @@ class Repo:
 
 
 def thread(path, first, *replies, line=3):
-    return {"path": path, "line": line, "resolved": True, "comments": [first, *replies]}
+    return {"path": path, "line": line, "side": "RIGHT", "resolved": True, "comments": [first, *replies]}
 
 
 def full_pr(repo, number=7):
@@ -371,6 +371,15 @@ class BuildTest(MiningTestBase):
         self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, neighbour, revert], "cases.py"), [fix, revert])
         self.assertTrue(base)
 
+    def test_a_revert_inside_one_block_git_reports_for_both_neighbours_is_found(self):
+        def commit(letters):
+            self.repo.write("inside.py", "".join(f"{c}\n" for c in letters))
+            return self.repo.commit(letters)
+
+        commit("sABe")
+        fix, around, revert = commit("sXYe"), commit("sXpXYqYe"), commit("sXpABqYe")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, around, revert], "inside.py"), [fix, revert])
+
     def test_a_revert_of_several_places_must_restore_all_of_them(self):
         lines = [f"line {i}\n" for i in range(30)]
 
@@ -506,11 +515,30 @@ class BuildTest(MiningTestBase):
 
     def test_a_thread_on_a_deleted_line_does_not_pick_hunks_by_its_line(self):
         pr = full_pr(self.repo)
-        for item in pr["threads"]:
-            item["side"] = "LEFT"
-        with mock.patch.object(mine, "focus_diff", wraps=mine.focus_diff) as focus:
-            self.build([pr], "--severities", "P1,P2")
-        self.assertEqual({call.args[1] for call in focus.call_args_list}, {None})
+        for side, line in (("LEFT", None), (None, None), ("RIGHT", 3)):
+            for item in pr["threads"]:
+                item["side"] = side
+            with self.subTest(side=side), mock.patch.object(mine, "focus_diff", wraps=mine.focus_diff) as focus:
+                self.build([pr], "--severities", "P1,P2")
+                self.assertEqual({call.args[1] for call in focus.call_args_list}, {line})
+
+    def test_a_path_that_looks_like_pathspec_syntax_is_read_literally(self):
+        name = ":!notes.txt"
+        self.repo.write(name, "a\n")
+        fix = self.repo.commit("add")
+        (self.repo.dir / name).unlink()
+        revert = self.repo.commit("remove")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, revert], name), [fix, revert])
+
+    def test_a_carriage_return_inside_a_line_is_not_a_hunk(self):
+        before = "".join(f"line {i}\n" for i in range(200))
+        (self.repo.dir / "cr.txt").write_bytes(before.encode())
+        old = self.repo.commit("start")
+        (self.repo.dir / "cr.txt").write_bytes(before.replace("line 150\n", "fix\r@@ -1 text\n").replace(
+            "line 5\n", "z" * 900 + "\n").encode())
+        new = self.repo.commit("fix")
+        diff = mine.git(self.repo.dir, "diff", f"{old}..{new}", "--", "cr.txt")
+        self.assertIn("+fix\r@@ -1 text", mine.focus_diff(diff, 151, 600))
 
     def test_a_fix_diff_that_is_not_utf8_does_not_abort_the_build(self):
         pr = full_pr(self.repo)
