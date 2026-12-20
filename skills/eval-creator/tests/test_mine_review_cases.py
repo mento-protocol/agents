@@ -128,7 +128,7 @@ class BuildTest(MiningTestBase):
         self.assertIn("fixed 0", packet["threads"][0]["later_diff"])
         self.assertEqual(packet["threads"][0]["fix_commits"], [self.repo.fix])
         reasons = {t["thread"]: t["excluded_reason"] for t in packet["excluded_threads"]}
-        self.assertEqual(reasons, {2: "path not changed later", 3: "no author reply"})
+        self.assertEqual(reasons, {2: "path not changed at the merged head", 3: "no author reply"})
         self.assertIsNone(packet["transcripts"])
         self.assertEqual(packet["provenance"]["label_sources"], ["bot-one", "bot-two"])
 
@@ -210,6 +210,25 @@ class BuildTest(MiningTestBase):
         others = [t["thread"] for t in packet["excluded_threads"] if t["excluded_reason"] == "posted on another commit"]
         self.assertEqual(others, [0, 1, 2, 3])
         self.assertEqual(packet["threads"][0]["fix_commits"], [self.repo.fix])
+
+    def extend(self, pr, oid):
+        pr["commits"].append({"oid": oid, "parents": [pr["commits"][-1]["oid"]], "parent_count": 1})
+
+    def test_a_fix_that_was_reverted_is_not_a_fix(self):
+        pr = full_pr(self.repo)
+        self.repo.write("queue.py", "".join(f"changed {i}\n" for i in range(20)))
+        self.extend(pr, self.repo.commit("revert the fix"))
+        _, stdout, _, rows = self.build([pr], "--severities", "P1,P2")
+        self.assertEqual(rows, [])
+        self.assertIn("too few confirmed-and-fixed threads", stdout)
+
+    def test_a_fix_diff_that_is_not_utf8_does_not_abort_the_build(self):
+        pr = full_pr(self.repo)
+        (self.repo.dir / "queue.py").write_bytes(b"caf\xe9 au lait\n")
+        self.extend(pr, self.repo.commit("windows-1252 text"))
+        code, _, _, [packet] = self.build([pr], "--severities", "P1,P2")
+        self.assertEqual(code, 0)
+        self.assertIn("caf", packet["threads"][0]["later_diff"])
 
     def test_changed_paths_keep_spaces(self):
         self.repo.write("release notes.md", "notes\n")
@@ -309,7 +328,7 @@ class ClassifyAndSelectTest(MiningTestBase):
         record = json.loads((self.root / "classified" / "example-org-example-repo-pr7.json").read_text(encoding="utf-8"))
         self.assertEqual(record["classification"]["area"], "queue")
         self.assertEqual(len(record["classification"]["findings"]), 2)
-        code, stdout, _ = self.classify(packets, "fail")
+        code, stdout, _ = self.classify(packets, "hard")
         self.assertEqual(code, 0)
         self.assertNotIn("example-org-example-repo-pr7", stdout)
 
@@ -337,6 +356,15 @@ class ClassifyAndSelectTest(MiningTestBase):
         self.assertIn("example-org-example-repo-pr7 classified", stdout)
         record = json.loads((self.root / "classified" / "example-org-example-repo-pr7.json").read_text(encoding="utf-8"))
         self.assertEqual(len(record["classification"]["findings"]), 3)
+
+    def test_another_classifier_command_classifies_again(self):
+        packets = self.packets()
+        self.assertEqual(self.classify(packets, "hard")[0], 0)
+        code, stdout, _ = self.classify(packets, "medium")
+        self.assertEqual(code, 0)
+        self.assertIn("example-org-example-repo-pr7 classified", stdout)
+        record = json.loads((self.root / "classified" / "example-org-example-repo-pr7.json").read_text(encoding="utf-8"))
+        self.assertTrue(record["classifier"].endswith("medium"))
 
     def test_the_budget_stops_new_calls(self):
         code, _, stderr = self.classify(self.packets(), "hard", budget=0)
@@ -408,6 +436,10 @@ class ClassifyAndSelectTest(MiningTestBase):
                 mine.parse_classification(json.dumps({"result": json.dumps(bad)}), n)
         with self.assertRaises(mine.MiningError):
             mine.parse_classification("no json here", 1)
+        for cause in (None, "", "  ", 3):
+            finding = {"idx": 0, "verdict": "real-fixed", "difficulty": "hard", "root_cause": cause}
+            with self.assertRaisesRegex(mine.MiningError, "root_cause"):
+                mine.parse_classification(json.dumps({"area": "x", "findings": [finding]}), 1)
 
     def write_classification(self, pid, findings):
         packet = next(p for p in mine.read_jsonl(self.root / "packets.jsonl") if p["id"] == pid)

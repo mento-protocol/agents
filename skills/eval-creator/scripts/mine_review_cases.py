@@ -88,7 +88,9 @@ def write_jsonl(path, rows):
 
 
 def git(repo_dir, *args):
-    result = subprocess.run(["git", "-C", str(repo_dir), *args], capture_output=True, text=True)
+    # surrogateescape keeps bytes that are not UTF-8 (a Windows-1252 file, an odd path) round-trippable.
+    result = subprocess.run(["git", "-C", str(repo_dir), *args], capture_output=True, text=True,
+                            encoding="utf-8", errors="surrogateescape")
     return result.stdout if result.returncode == 0 else None
 
 
@@ -278,7 +280,9 @@ def build_packet(pr, cfg):
             continue
         replies = [c["body"][:400] for c in thread["comments"][1:]
                    if pr["author"] and c["login"] == pr["author"]]
-        fixes = [sha for sha, paths in followups if thread["path"] in paths]
+        # A fix that a later commit reverted leaves no net change on the path at the merged head.
+        net = git(repo_dir, "diff", "--name-only", f"{prefix_head}..{final_head}", "--", thread["path"])
+        fixes = [sha for sha, paths in followups if thread["path"] in paths] if (net or "").strip() else []
         row = {"thread": idx, "label_source": source, "reviewer": first["login"], "severity": severity,
                "path": thread["path"], "line": thread["line"], "resolved": thread["resolved"],
                "body": first["body"], "author_replies": replies, "path_touched_later": bool(fixes),
@@ -289,7 +293,7 @@ def build_packet(pr, cfg):
             row["later_diff"] = later[:cfg["diff_cap"]]
             threads.append(row)
         else:
-            row["excluded_reason"] = "no author reply" if not replies else "path not changed later"
+            row["excluded_reason"] = "no author reply" if not replies else "path not changed at the merged head"
             excluded.append(row)
     if len(threads) < cfg["min_labels"]:
         return None, "too few confirmed-and-fixed threads on the reviewed commit"
@@ -383,6 +387,8 @@ def check_classification(obj, n_threads):
         if f["verdict"].startswith("real") and f.get("difficulty") not in DIFFICULTIES:
             raise MiningError(f"classifier difficulty {f.get('difficulty')!r} is not one of {DIFFICULTIES}")
         if f["verdict"] == "real-fixed":
+            if not isinstance(f.get("root_cause"), str) or not f["root_cause"].strip():
+                raise MiningError(f"finding {idx}: a real-fixed finding needs a root_cause")
             real.add(idx)
     for f in findings:
         dup = f.get("duplicate_of")
@@ -398,15 +404,17 @@ def prompt_digest(prompt):
     return "sha256:" + hashlib.sha256(prompt.encode("utf-8")).hexdigest()
 
 
-def load_classification(out_dir, packet):
-    """A saved record counts only if it classified exactly this packet's prompt."""
+def load_classification(out_dir, packet, command=None):
+    """A saved record counts only if it classified exactly this packet's prompt (and, when given, command)."""
     path = Path(out_dir) / f"{packet['id']}.json"
     if not path.exists():
         return None
     record = json.loads(path.read_text(encoding="utf-8"))
     if record.get("status") != "classified" or record.get("prompt_sha256") != prompt_digest(classify_prompt(packet)):
         return None
-    return record["classification"]
+    if command is not None and record.get("classifier") != command:
+        return None
+    return {**record["classification"], "classifier": record.get("classifier")}
 
 
 def run_bounded(command, prompt, timeout):
@@ -417,7 +425,7 @@ def run_bounded(command, prompt, timeout):
     except OSError as exc:
         raise MiningError(f"cannot start the classifier: {exc}") from None
     try:
-        out, err = proc.communicate(prompt.encode("utf-8"), timeout=timeout)
+        out, err = proc.communicate(prompt.encode("utf-8", "replace"), timeout=timeout)
     except BaseException as exc:  # a timeout, or Ctrl-C: never leave the call running
         stop_group(proc)
         if isinstance(exc, subprocess.TimeoutExpired):
@@ -447,7 +455,7 @@ def cmd_classify(args):
     deadline = time.monotonic() + args.budget_seconds
     errors, left = 0, []
     for packet in read_jsonl(args.input):
-        if load_classification(out_dir, packet) is not None:
+        if load_classification(out_dir, packet, args.command) is not None:
             continue
         remaining = deadline - time.monotonic()
         if remaining < 1:
@@ -462,7 +470,7 @@ def cmd_classify(args):
         except (MiningError, json.JSONDecodeError, OSError) as exc:
             errors += 1
             record = {"status": "error", "error": str(exc)[:500]}
-        record.update(id=packet["id"], prompt_sha256=prompt_digest(prompt))
+        record.update(id=packet["id"], prompt_sha256=prompt_digest(prompt), classifier=args.command)
         (out_dir / f"{packet['id']}.json").write_text(json.dumps(record, indent=1), encoding="utf-8")
         print(packet["id"], record["status"], flush=True)
     print(f"classifier errors: {errors}")
@@ -499,7 +507,8 @@ def draft_case(packet, classification):
         defect_of[i] = defect
     keep = ("id", "pr", "pr_url", "title", "base_sha", "prefix_head_sha", "final_head_sha",
             "prefix_changed_lines", "files", "transcripts", "provenance")
-    return {**{k: packet[k] for k in keep}, "area": classification["area"], "ground_truth": truth,
+    return {**{k: packet[k] for k in keep}, "area": classification["area"],
+            "classifier": classification.get("classifier"), "ground_truth": truth,
             "excluded_threads": [{k: v for k, v in t.items() if k != "later_diff"} for t in excluded],
             "labels": "partial", "status": "proposed"}
 
@@ -530,6 +539,9 @@ def cmd_select(args):
     print(f"{len(cases)} classified, {len(unclassified)} unclassified or stale, {len(hard)} hard on the shortlist")
     print(f"  label difficulty across classified packets: {dict(sorted(difficulty.items()))}")
     print(f"  shortlist labels by source: {dict(sorted(sources.items()))}")
+    classifiers = sorted({str(c.get("classifier")) for c in cases})
+    if len(classifiers) > 1:
+        print(f"  warning: the classified packets come from {len(classifiers)} classifier commands: {classifiers}")
     if len(sources) == 1:
         print("  warning: every shortlist label comes from one source; recall measures agreement with it")
     if len(hard) < args.min_hard:

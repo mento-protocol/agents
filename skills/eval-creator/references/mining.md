@@ -22,6 +22,8 @@ A label is a review thread that a later change proved right:
 - A later commit of the PR itself changed the thread's path. A merge of the
   base branch into the PR does not count: it can change the path without
   fixing anything.
+- The path still differs at the merged head, so a fix that a later commit
+  reverted does not count.
 
 The two conditions together filter well. In the pilot the classifier marked 185
 of the 189 threads in the built packets as real and fixed. A thread the author declined, or one that
@@ -105,9 +107,11 @@ python3 $S by-source --cases approved.jsonl --grades grades.jsonl
   budget runs out and exits 1 with the packets it left. A descendant that
   starts its own session escapes that cleanup; for such a command, use the
   [process supervisor](process-supervision.md). Each record stores a hash of
-  its prompt. A rerun skips a packet only when the hash matches, so a packet
-  rebuilt with other threads is classified again, and `select` ignores the
-  stale record.
+  its prompt and the classifier command. A rerun skips a packet only when both
+  match, so a packet rebuilt with other threads, or a run with another
+  command, is classified again. `select` ignores a stale record and warns when
+  the records come from more than one command. A real-fixed finding without a
+  root cause is an error.
 - `mine_review_cases.py select` keeps threads the classifier marked
   real-fixed and shortlists test cases that are hard: at least two labels, two
   of them medium or hard, and one of them hard. It exits with status 3 when
