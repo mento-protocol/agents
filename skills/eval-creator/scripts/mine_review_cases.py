@@ -49,9 +49,11 @@ diff of each cited path up to the merged head. The net change at the merged head
 a finding whose fix that net change does not contain was not fixed.
 
 For each finding decide:
-- verdict: "real-fixed" (a genuine defect that the later diff or a reply shows was fixed),
-  "real-unfixed" (genuine, but not fixed or deferred), "not-defect" (the reviewer was wrong,
-  the author declined it, or it is a preference), or "unclear".
+- verdict: "real-fixed" (a genuine defect whose fix the net change at the merged head
+  contains; an author's reply alone is not proof, it only says what to look for),
+  "real-unfixed" (genuine, but the net change does not fix it, or the fix was deferred), "not-defect" (the reviewer was wrong,
+  the author declined it, or it is a preference), or "unclear" (for example, the reply
+  says fixed but the truncated net change neither shows the fix nor rules it out).
 - difficulty, only for real findings:
   easy   = visible inside one hunk with no other context (typo, wrong flag, a comment that
            contradicts the code on the same lines);

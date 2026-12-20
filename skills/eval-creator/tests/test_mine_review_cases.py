@@ -468,6 +468,14 @@ class ClassifyAndSelectTest(MiningTestBase):
         else:
             self.fail("the classifier's child process survived the timeout")
 
+    def test_the_rubric_lets_only_the_net_change_prove_a_fix(self):
+        verdicts = mine.RUBRIC[mine.RUBRIC.index("- verdict:"):mine.RUBRIC.index("- difficulty")]
+        self.assertIn("net change at the merged head", verdicts)
+        self.assertIn("reply alone is not proof", verdicts)
+        self.assertNotRegex(verdicts, r"(?i)\bor a reply shows\b")
+        packet = mine.read_jsonl(self.packets())[0]
+        self.assertIn("reply alone is not proof", mine.classify_prompt(packet))
+
     def test_parse_classification_rejects_incomplete_answers(self):
         good = {"area": "x", "findings": [{"idx": 0, "verdict": "not-defect"}]}
         self.assertEqual(mine.parse_classification(json.dumps(good), 1), good)

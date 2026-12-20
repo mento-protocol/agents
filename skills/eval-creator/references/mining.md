@@ -107,7 +107,9 @@ python3 $S by-source --cases approved.jsonl --plan plan.jsonl --grades grades.js
   under the same source name. It
   prints a funnel that says why each dropped PR was dropped.
 - `mine_review_cases.py classify` sends one prompt per packet to `--command`
-  and saves the parsed verdict and difficulty for each thread. Run a command
+  and saves the parsed verdict and difficulty for each thread. Its rubric
+  makes the net change at the merged head decide whether a finding was
+  fixed; an author's reply alone is not proof. Run a command
   with no tools and no repository context. A malformed answer is saved as an
   error, not as a guess. Each call runs in its own process group, which is
   killed at the call's timeout. The run stops starting calls when the shared
