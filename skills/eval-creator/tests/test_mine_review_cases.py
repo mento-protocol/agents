@@ -222,6 +222,27 @@ class BuildTest(MiningTestBase):
         self.assertEqual(rows, [])
         self.assertIn("too few confirmed-and-fixed threads", stdout)
 
+    def test_a_reverted_fix_does_not_count_when_other_edits_survive(self):
+        pr = full_pr(self.repo)
+        fixed = (self.repo.dir / "queue.py").read_text(encoding="utf-8")
+        self.repo.write("queue.py", "".join(f"changed {i}\n" for i in range(20)))
+        self.extend(pr, self.repo.commit("revert the fix"))
+        self.repo.write("queue.py", "".join(f"changed {i}\n" for i in range(20)) + "unrelated tail\n")
+        self.extend(pr, self.repo.commit("unrelated edit"))
+        self.assertNotEqual(fixed, (self.repo.dir / "queue.py").read_text(encoding="utf-8"))
+        _, stdout, _, rows = self.build([pr], "--severities", "P1,P2")
+        self.assertEqual(rows, [])
+        self.assertIn("too few confirmed-and-fixed threads", stdout)
+        fix, revert, unrelated = (c["oid"] for c in pr["commits"][2:])
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, revert, unrelated], "queue.py"), [fix, revert])
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, unrelated], "queue.py"), [])
+
+    def test_the_classifier_sees_the_net_change_first(self):
+        _, _, _, [packet] = self.build([full_pr(self.repo)], "--severities", "P1,P2")
+        later = packet["threads"][0]["later_diff"]
+        self.assertTrue(later.startswith("Net change from the reviewed commit to the merged head:"))
+        self.assertLess(later.index("+fixed 0"), later.index("Fix commits on this path:"))
+
     def test_a_fix_diff_that_is_not_utf8_does_not_abort_the_build(self):
         pr = full_pr(self.repo)
         (self.repo.dir / "queue.py").write_bytes(b"caf\xe9 au lait\n")

@@ -22,8 +22,13 @@ A label is a review thread that a later change proved right:
 - A later commit of the PR itself changed the thread's path. A merge of the
   base branch into the PR does not count: it can change the path without
   fixing anything.
-- The path still differs at the merged head, so a fix that a later commit
-  reverted does not count.
+- No follow-up change to the path was reverted. When a later commit exactly
+  undoes an earlier one on that path (matched by Git's patch id), the thread
+  is excluded with the reason "a change to the path was reverted later", even
+  when other edits in the same file survive: which edit fixed the thread is
+  then unknown. The classifier also sees the net change from the reviewed
+  commit to the merged head before the fix commits, so a partial revert
+  shows as unfixed.
 
 The two conditions together filter well. In the pilot the classifier marked 185
 of the 189 threads in the built packets as real and fixed. A thread the author declined, or one that

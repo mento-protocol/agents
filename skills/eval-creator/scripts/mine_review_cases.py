@@ -45,7 +45,8 @@ PR_FRAGMENT = """
 
 RUBRIC = """You sort code-review findings into eval labels. Input: one merged pull request, the
 review findings posted on its FIRST reviewed commit, the PR author's replies, and the later
-diff of each cited path up to the merged head.
+diff of each cited path up to the merged head. The net change at the merged head comes first;
+a finding whose fix that net change does not contain was not fixed.
 
 For each finding decide:
 - verdict: "real-fixed" (a genuine defect that the later diff or a reply shows was fixed),
@@ -106,6 +107,34 @@ def paths_changed(repo_dir, base, head):
 def commit_paths(repo_dir, sha):
     out = git(repo_dir, "diff-tree", "-z", "-r", "--root", "--no-commit-id", "--name-only", sha)
     return {p for p in (out or "").split("\0") if p}
+
+
+def patch_id(repo_dir, old, new, path):
+    """Git's stable patch id of one path's change from old to new, or None when nothing changed."""
+    diff = subprocess.run(["git", "-C", str(repo_dir), "diff", "--binary", old, new, "--", path],
+                          capture_output=True)
+    if diff.returncode != 0 or not diff.stdout.strip():
+        return None
+    out = subprocess.run(["git", "-C", str(repo_dir), "patch-id", "--stable"], input=diff.stdout,
+                         capture_output=True)
+    return out.stdout.split()[0] if out.returncode == 0 and out.stdout.strip() else None
+
+
+def reverted_commits(repo_dir, shas, path):
+    """Commits whose change to path a later commit in shas exactly reverted, with those reverts.
+
+    A revert is matched by Git's patch id: the later commit's change is the earlier one undone.
+    """
+    open_, reverted = [], []
+    for sha in shas:
+        undo = patch_id(repo_dir, sha, f"{sha}^", path)
+        match = next((k for k in open_ if undo is not None and k[1] == undo), None)
+        if match:
+            open_.remove(match)
+            reverted += [match[0], sha]
+        else:
+            open_.append((sha, patch_id(repo_dir, f"{sha}^", sha, path)))
+    return reverted
 
 
 def changed_lines(repo_dir, base, head):
@@ -280,20 +309,29 @@ def build_packet(pr, cfg):
             continue
         replies = [c["body"][:400] for c in thread["comments"][1:]
                    if pr["author"] and c["login"] == pr["author"]]
-        # A fix that a later commit reverted leaves no net change on the path at the merged head.
-        net = git(repo_dir, "diff", "--name-only", f"{prefix_head}..{final_head}", "--", thread["path"])
-        fixes = [sha for sha, paths in followups if thread["path"] in paths] if (net or "").strip() else []
+        # A fix that a later commit reverted is no fix. When any follow-up change to the path was
+        # exactly reverted, which surviving edit fixed the thread is unknown, so the label is
+        # dropped. The classifier also gets the net change at the merged head first, so a
+        # partial revert shows as unfixed.
+        net = git(repo_dir, "diff", f"{prefix_head}..{final_head}", "--", thread["path"]) or ""
+        touched = [sha for sha, paths in followups if thread["path"] in paths]
+        reverted = reverted_commits(repo_dir, touched, thread["path"]) if net.strip() else []
+        fixes = touched if net.strip() and not reverted else []
         row = {"thread": idx, "label_source": source, "reviewer": first["login"], "severity": severity,
                "path": thread["path"], "line": thread["line"], "resolved": thread["resolved"],
                "body": first["body"], "author_replies": replies, "path_touched_later": bool(fixes),
-               "fix_commits": fixes}
+               "fix_commits": fixes, "reverted_commits": reverted}
         if replies and fixes:
-            later = "".join(git(repo_dir, "show", "--format=commit %H", sha, "--", thread["path"]) or ""
-                            for sha in fixes)
+            commits = "".join(git(repo_dir, "show", "--format=commit %H", sha, "--", thread["path"]) or ""
+                              for sha in fixes)
+            later = (f"Net change from the reviewed commit to the merged head:\n{net}\n"
+                     f"Fix commits on this path:\n{commits}")
             row["later_diff"] = later[:cfg["diff_cap"]]
             threads.append(row)
         else:
-            row["excluded_reason"] = "no author reply" if not replies else "path not changed at the merged head"
+            row["excluded_reason"] = ("no author reply" if not replies else
+                                      "a change to the path was reverted later" if reverted else
+                                      "path not changed at the merged head")
             excluded.append(row)
     if len(threads) < cfg["min_labels"]:
         return None, "too few confirmed-and-fixed threads on the reviewed commit"
@@ -349,7 +387,7 @@ def classify_prompt(packet):
     for i, t in enumerate(packet["threads"]):
         parts.append(f"\n### Finding {i} ({t['severity'] or 'no severity'}) {t['path']}:{t['line']}\n{t['body']}\n"
                      f"Author replies: {json.dumps(t['author_replies'])[:900]}\n"
-                     f"Later fix commits on this path (truncated):\n{t['later_diff']}\n")
+                     f"Later changes to this path (truncated):\n{t['later_diff']}\n")
     return "".join(parts)
 
 
