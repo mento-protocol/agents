@@ -3,6 +3,7 @@ import io
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -541,6 +542,36 @@ class ClassifyAndSelectTest(MiningTestBase):
             time.sleep(0.1)
         else:
             self.fail("the classifier's child survived SIGTERM to the miner")
+
+    def test_sigterm_while_the_classifier_starts_still_stops_it(self):
+        real_popen, started = subprocess.Popen, []
+
+        def popen_then_signal(*args, **kwargs):
+            started.append(real_popen(*args, **kwargs))
+            os.kill(os.getpid(), signal.SIGTERM)  # lands before run_bounded's cleanup block
+            return started[-1]
+
+        previous = signal.signal(signal.SIGTERM, mine.exit_on_sigterm)
+        mine.subprocess.Popen = popen_then_signal
+        try:
+            with self.assertRaises(SystemExit):
+                mine.run_bounded([sys.executable, "-I", str(FIXTURES / "fake_classifier.py"), "sleep",
+                                  str(self.root / "unused.pid")], "prompt", 60)
+        finally:
+            mine.subprocess.Popen = real_popen
+            signal.signal(signal.SIGTERM, previous)
+        [proc] = started
+        self.addCleanup(lambda: proc.poll() is None and proc.kill())
+        # The classifier was killed and reaped, not left waiting on its input.
+        self.assertIsNotNone(proc.returncode)
+        self.assertEqual(proc.returncode, -signal.SIGKILL)
+
+    def test_the_classifier_does_not_inherit_held_signals(self):
+        code, out, _ = mine.run_bounded([sys.executable, "-I", str(FIXTURES / "fake_classifier.py"), "mask"], "", 30)
+        self.assertEqual(code, 0)
+        blocked = json.loads(out)["blocked"]
+        self.assertNotIn(int(signal.SIGTERM), blocked)
+        self.assertNotIn(int(signal.SIGINT), blocked)
 
     def test_a_timed_out_call_is_stopped_with_its_children(self):
         packets = self.root / "one.jsonl"

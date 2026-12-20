@@ -502,12 +502,22 @@ def load_classification(out_dir, packet, command=None):
 
 def run_bounded(command, prompt, timeout):
     """Run one call in its own process group and kill the whole group on timeout."""
+    # Hold SIGTERM and SIGINT until the call is inside the cleanup block below, so a signal that
+    # arrives while the classifier starts cannot leave it running. The child gets the old mask.
+    held = {signal.SIGTERM, signal.SIGINT}
+    old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, held)
     try:
         proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                start_new_session=True)
+                                start_new_session=True,
+                                preexec_fn=lambda: signal.pthread_sigmask(signal.SIG_SETMASK, old_mask))
     except OSError as exc:
+        signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
         raise MiningError(f"cannot start the classifier: {exc}") from None
+    except BaseException:
+        signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+        raise
     try:
+        signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)  # a held signal is delivered here
         out, err = proc.communicate(prompt.encode("utf-8"), timeout=timeout)
     except BaseException as exc:  # a timeout, Ctrl-C or SIGTERM: never leave the call running
         stop_group(proc)

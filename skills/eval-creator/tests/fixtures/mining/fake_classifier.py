@@ -1,5 +1,6 @@
 """Fictional classifier for the mining tests: reads a prompt, prints a Claude-style JSON envelope."""
 import json
+import signal
 import subprocess
 import sys
 import time
@@ -7,6 +8,10 @@ import time
 mode = sys.argv[1]
 prompt = sys.stdin.read()
 count = prompt.count("\n### Finding ")
+if mode == "mask":
+    blocked = signal.pthread_sigmask(signal.SIG_BLOCK, [])
+    print(json.dumps({"blocked": sorted(int(x) for x in blocked)}))
+    sys.exit(0)
 if mode == "fail":
     sys.exit(4)
 if mode in ("sleep", "escape"):
