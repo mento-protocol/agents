@@ -67,6 +67,15 @@ passing scores, and split ratios are not universal requirements.
 Use one plan sized for the decision. Do not impose a mandatory light/full ladder
 or schedule a larger run automatically after a small one.
 
+When the behavior already ran on real work, mine test cases from that work
+before you write synthetic ones; read [mining](references/mining.md). For code
+review, a thread the PR author answered, whose path a later commit changed, is
+a known defect. Pin each test case's base and pre-fix head. An LLM proposes
+verdicts and difficulty; a person picks the final set. Set a minimum number of
+hard test cases and do not pad a short set with easy ones. The answer key is
+partial and biased toward its reviewers, so report recall by label source.
+Agent transcripts are optional enrichment, linked only by recorded identifiers.
+
 Use consistent terms. A **test case** is one input for the agent, with the
 checks that decide whether a trial passes; never call a test case a task, sample
 or candidate. A **trial** is one attempt at one test case under one
