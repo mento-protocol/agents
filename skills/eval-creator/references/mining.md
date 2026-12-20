@@ -176,6 +176,12 @@ gained most on that bot's labels. Run `mine_review_cases.py by-source` and put
 recall by label source in the results whenever a version shares a model family
 with a source. Say in the limits which sources produced the key.
 
+Known limitation: a defect that two sources reported counts once, in a
+combined row such as `bot-a+bot-b`, not in each source's own row. The row for
+one source therefore omits the defects it shared, and can be missing when all
+its defects were shared. Read the combined rows with each source's row, or
+count shared defects per source by hand before you draw a bias conclusion.
+
 ## Transcripts are optional
 
 Linking a PR to the agent session that wrote it adds context: the request, the
