@@ -299,9 +299,50 @@ class BuildTest(MiningTestBase):
         revert = self.repo.commit("undo the mode change")
         self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, revert], "run.sh"), [fix, revert])
 
+    def test_the_inverse_edit_at_another_place_is_not_a_revert(self):
+        self.repo.write("limits.py", "a\ncap = 1\nb\nc\ncap = 2\nd\n")
+        self.repo.commit("two limits")
+        self.repo.write("limits.py", "a\ncap = 2\nb\nc\ncap = 2\nd\n")
+        fix = self.repo.commit("raise the first limit")
+        self.repo.write("limits.py", "a\ncap = 2\nb\nc\ncap = 1\nd\n")
+        other = self.repo.commit("lower the second limit")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, other], "limits.py"), [])
+
+    def test_a_revert_is_found_after_its_place_moved(self):
+        def commit(text):
+            self.repo.write("moved.py", text)
+            return self.repo.commit("edit")
+
+        commit("a\nb\nrisky\nc\nd\n")
+        fix = commit("a\nb\nc\nd\n")  # the fix only deletes a line
+        above = commit("new 1\nnew 2\na\nb\nc\nd\n")
+        revert = commit("new 1\nnew 2\na\nb\nrisky\nc\nd\n")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, above, revert], "moved.py"), [fix, revert])
+
+    def test_a_revert_beside_a_line_inserted_at_the_same_place_is_found(self):
+        for text in ("a\nnew\nrisky\nb\n", "a\nrisky\nnew\nb\n"):
+            with self.subTest(text=text):
+                self.repo.write("gap.py", "a\nrisky\nb\n")
+                self.repo.commit(f"start for {text!r}")
+                self.repo.write("gap.py", "a\nb\n")
+                fix = self.repo.commit("delete the risky line")
+                self.repo.write("gap.py", "a\nnew\nb\n")
+                insert = self.repo.commit("insert where it stood")
+                self.repo.write("gap.py", text)
+                revert = self.repo.commit("bring the risky line back")
+                self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, insert, revert], "gap.py"),
+                                 [fix, revert])
+
+    def test_removing_a_file_the_fix_added_is_a_revert(self):
+        self.repo.write("guard.py", "guard\n")
+        fix = self.repo.commit("add the guard")
+        (self.repo.dir / "guard.py").unlink()
+        revert = self.repo.commit("remove the guard")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, revert], "guard.py"), [fix, revert])
+
     def test_a_git_failure_is_an_error_not_a_missing_change(self):
-        with self.assertRaisesRegex(mine.MiningError, "git diff"):
-            mine.change_id(self.repo.dir, MISSING, self.repo.fix, "queue.py")
+        with self.assertRaisesRegex(mine.MiningError, "git ls-tree"):
+            mine.reverted_commits(self.repo.dir, [self.repo.fix, MISSING], "queue.py")
 
     def test_the_classifier_sees_the_net_change_first(self):
         _, _, _, [packet] = self.build([full_pr(self.repo)], "--severities", "P1,P2")

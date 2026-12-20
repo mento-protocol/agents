@@ -111,50 +111,105 @@ def commit_paths(repo_dir, sha):
     return {p for p in (out or "").split("\0") if p}
 
 
-def change_id(repo_dir, old, new, path):
-    """A digest of one path's added and removed lines from old to new, or None when none changed.
+def git_bytes(repo_dir, *args):
+    result = subprocess.run(["git", "-C", str(repo_dir), *args], capture_output=True)
+    if result.returncode != 0:
+        raise MiningError(f"git {' '.join(args)[:200]} failed: "
+                          f"{result.stderr.decode('utf-8', 'replace').strip()[:200]}")
+    return result.stdout
 
-    The diff has no context lines (-U0), so a nearby reindented line cannot hide a revert,
-    and whitespace in the changed lines is kept, so two separate indentation changes do not
-    match. A binary change has no such lines and never matches.
-    """
-    diff = subprocess.run(["git", "-C", str(repo_dir), "diff", "-U0", "--no-color", "--no-ext-diff",
-                           old, new, "--", path], capture_output=True)
-    if diff.returncode != 0:
-        raise MiningError(f"git diff {old}..{new} -- {path} failed: "
-                          f"{diff.stderr.decode('utf-8', 'replace').strip()[:200]}")
-    changed, modes, in_hunk = [], [], False
-    for line in diff.stdout.split(b"\n"):
-        if line.startswith(b"diff --git"):
-            in_hunk = False
-        elif line.startswith(b"@@"):
-            in_hunk = True
-            changed.append(b"@@")
-        elif in_hunk and line[:1] in (b"+", b"-", b"\\"):
-            changed.append(line)  # a backslash starts the "No newline at end of file" marker
-        elif not in_hunk and line.startswith((b"old mode ", b"new mode ")):
-            modes.append(line)
-    if not any(line != b"@@" for line in changed):
-        changed = modes  # only the file mode changed, such as the executable bit
-    if not changed:
+
+def file_state(repo_dir, commit, path):
+    """The path's (mode, lines) in a commit, or None when no file is there. Lines keep their newline."""
+    entry = git_bytes(repo_dir, "ls-tree", "-z", "--full-tree", commit, "--", path)
+    if not entry:
         return None
-    return hashlib.sha256(b"\n".join(changed)).hexdigest()
+    mode, kind, oid = entry.split(b"\t", 1)[0].split()
+    if kind == b"tree":
+        return None
+    # A submodule has no content here; its commit id stands in for it.
+    content = oid if kind == b"commit" else git_bytes(repo_dir, "cat-file", "blob", oid.decode())
+    parts = content.split(b"\n")
+    return mode, [part + b"\n" for part in parts[:-1]] + ([parts[-1]] if parts[-1] else [])
+
+
+def changed_ranges(repo_dir, old, new, path):
+    """(old start, old end, new start, new end) of each changed run of lines, 0-based, end excluded."""
+    diff = git_bytes(repo_dir, "diff", "-U0", "--inter-hunk-context=0", "--text", "--no-color", "--no-ext-diff",
+                     "--no-textconv", "--submodule=short", old, new, "--", path)
+    ranges = []
+    for match in re.finditer(rb"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", diff, re.M):
+        old_start, old_len, new_start, new_len = (1 if g is None else int(g) for g in match.groups())
+        # git numbers an empty side by the line before it, and any other side by its first line.
+        old_start, new_start = old_start - bool(old_len), new_start - bool(new_len)
+        ranges.append((old_start, old_start + old_len, new_start, new_start + new_len))
+    return ranges
+
+
+def moved_by(start, end, drift, past_insertion):
+    """How many lines the range start:end moved through drift, or None when drift changed the range.
+
+    An insertion exactly at an empty range can count as before or after it; past_insertion picks.
+    """
+    shift = 0
+    for old_start, old_end, new_start, new_end in drift:
+        if start == end == old_start == old_end:
+            before = past_insertion
+        elif old_end <= start:
+            before = True
+        elif old_start >= end:
+            before = False
+        else:
+            return None
+        if before:
+            shift += (new_end - new_start) - (old_end - old_start)
+    return shift
+
+
+def undoes(repo_dir, earlier, later, path):
+    """Whether later takes back exactly what earlier changed in path, at the same place.
+
+    Both file contents decide, not the diff text: undo the earlier change in the file that
+    later started from, and compare the result with the file that later left. Commits between
+    the two may have moved the place, so it is followed through their changes. When the earlier
+    commit changed only the file mode, the later one must restore that mode.
+    """
+    before, after = (file_state(repo_dir, c, path) for c in (f"{earlier}^", earlier))
+    start, end = (file_state(repo_dir, c, path) for c in (f"{later}^", later))
+    if before == after:
+        return False
+    if before is None or after is None:
+        return start == after and end == before
+    if start is None or end is None:
+        return False
+    if before[1] == after[1]:
+        return start[0] == after[0] and end[0] == before[0]
+    if len(end[1]) - len(start[1]) != len(before[1]) - len(after[1]):
+        return False  # cheap check first: an undo removes as many lines as the change added
+    changes = changed_ranges(repo_dir, f"{earlier}^", earlier, path)
+    drift = changed_ranges(repo_dir, earlier, f"{later}^", path)
+    for past_insertion in (False, True):
+        lines = list(start[1])
+        for old_start, old_end, new_start, new_end in reversed(changes):
+            shift = moved_by(new_start, new_end, drift, past_insertion)
+            if shift is None:
+                return False
+            lines[new_start + shift:new_end + shift] = before[1][old_start:old_end]
+        if lines == end[1]:
+            return True
+    return False
 
 
 def reverted_commits(repo_dir, shas, path):
-    """Commits whose change to path a later commit in shas exactly reverted, with those reverts.
-
-    A revert is matched by change_id: the later commit's change is the earlier one undone.
-    """
+    """Commits whose change to path a later commit in shas exactly undoes, with those reverts."""
     open_, reverted = [], []
     for sha in shas:
-        undo = change_id(repo_dir, sha, f"{sha}^", path)
-        match = next((k for k in open_ if undo is not None and k[1] == undo), None)
+        match = next((earlier for earlier in open_ if undoes(repo_dir, earlier, sha, path)), None)
         if match:
             open_.remove(match)
-            reverted += [match[0], sha]
+            reverted += [match, sha]
         else:
-            open_.append((sha, change_id(repo_dir, f"{sha}^", sha, path)))
+            open_.append(sha)
     return reverted
 
 

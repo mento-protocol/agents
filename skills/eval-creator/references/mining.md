@@ -23,14 +23,15 @@ A label is a review thread that a later change proved right:
   base branch into the PR does not count: it can change the path without
   fixing anything.
 - No follow-up change to the path was reverted. When a later commit exactly
-  undoes an earlier one on that path (matched on the added and removed
-  lines only, whitespace kept, so neither a reindented nearby line nor two
-  separate indentation changes decide the match), the thread
+  undoes an earlier one on that path, the thread
   is excluded with the reason "a change to the path was reverted later", even
   when other edits in the same file survive: which edit fixed the thread is
   then unknown. The classifier also sees the net change from the reviewed
   commit to the merged head before the fix commits, so a partial revert
-  shows as unfixed.
+  shows as unfixed. An exact undo restores the same text at the same place,
+  followed through the commits between the two. Whitespace and the final
+  newline count. A fix that only changed the file mode, such as the executable
+  bit, is undone when that mode comes back.
 
 The two conditions together filter well. In the pilot the classifier marked 185
 of the 189 threads in the built packets as real and fixed. A thread the author declined, or one that
