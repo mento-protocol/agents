@@ -245,15 +245,18 @@ def cmd_fetch(args, graphql=gh_graphql):
 # ---------- build ----------
 
 def label_source(comment, pr_author, sources, human_source):
-    """The PR author's own threads never count, even when the author is a named source."""
+    """Return (source name, how the reviewer matched: "named" or "human"), or (None, None).
+
+    The PR author's own threads never count, even when the author is a named source.
+    """
     login = (comment["login"] or "").lower()
     if not login or login == (pr_author or "").lower():
-        return None
+        return None, None
     if login in sources:
-        return sources[login]
+        return sources[login], "named"
     if human_source and comment["kind"] == "User":
-        return human_source
-    return None
+        return human_source, "human"
+    return None, None
 
 
 def severity_of(body, pattern):
@@ -268,12 +271,14 @@ def build_packet(pr, cfg):
     labelled = []
     for idx, thread in enumerate(pr["threads"]):
         first = thread["comments"][0] if thread["comments"] else None
-        source = first and label_source(first, pr["author"], cfg["sources"], cfg["human_source"])
+        source, matched = (label_source(first, pr["author"], cfg["sources"], cfg["human_source"])
+                           if first else (None, None))
         if not source:
             continue
         severity = severity_of(first["body"], cfg["severity_pattern"])
-        # People rarely write a severity badge, so the filter applies to named sources only.
-        if cfg["severities"] and source != cfg["human_source"] and severity not in cfg["severities"]:
+        # People rarely write a severity badge, so the filter applies to reviewers matched by
+        # --label-source, whatever source name they report under.
+        if cfg["severities"] and matched == "named" and severity not in cfg["severities"]:
             continue
         labelled.append((idx, thread, first, source, severity))
     if len(labelled) < cfg["min_labels"]:

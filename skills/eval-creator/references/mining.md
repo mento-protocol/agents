@@ -100,9 +100,11 @@ python3 $S by-source --cases approved.jsonl --plan plan.jsonl --grades grades.js
 - `mine_review_cases.py build` applies the label rule and the pins above. Each
   `--label-source LOGIN=SOURCE` names a reviewer login and the source name the
   results report; a trailing `[bot]` on the login is ignored. `--human-source`
-  also counts other human reviewers. `--severities` keeps only named-source
-  threads with a matching badge, such as `P1`; human threads rarely carry a
-  badge, so the filter does not apply to them. It
+  also counts other human reviewers. `--severities` keeps only threads
+  from reviewers matched by `--label-source` with a matching badge, such as
+  `P1`. Human threads matched only by `--human-source` rarely carry a badge,
+  so the filter does not apply to them, even when a named reviewer reports
+  under the same source name. It
   prints a funnel that says why each dropped PR was dropped.
 - `mine_review_cases.py classify` sends one prompt per packet to `--command`
   and saves the parsed verdict and difficulty for each thread. Run a command

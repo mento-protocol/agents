@@ -149,6 +149,16 @@ class BuildTest(MiningTestBase):
         self.assertNotIn(5, sources)
         self.assertNotIn(7, sources)
 
+    def test_the_severity_filter_keys_on_how_the_reviewer_matched(self):
+        # person-b is named, so the filter applies, though the source name equals --human-source.
+        _, _, _, [packet] = self.build([full_pr(self.repo)], "--severities", "P1,P2", "--human-source", "human",
+                                       "--label-source", "person-b=human")
+        self.assertEqual([t["thread"] for t in packet["threads"]], [0, 1])
+        self.assertEqual(mine.label_source(comment("person-b", "x", "c", "t", "User"), "dev-a",
+                                           {"person-b": "human"}, "human"), ("human", "named"))
+        self.assertEqual(mine.label_source(comment("person-c", "x", "c", "t", "User"), "dev-a", {}, "human"),
+                         ("human", "human"))
+
     def test_funnel_names_why_each_pr_was_dropped(self):
         def variant(number, **change):
             pr = full_pr(self.repo, number)
