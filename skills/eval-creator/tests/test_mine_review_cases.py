@@ -521,54 +521,85 @@ class ClassifyAndSelectTest(MiningTestBase):
 class BySourceTest(unittest.TestCase):
     CASES = [{"id": "c1", "status": "approved", "ground_truth": [{"id": "D1", "found_by": ["bot-one"]},
                                                                  {"id": "D2", "found_by": ["bot-two"]}]},
-             {"id": "c2", "status": "proposed", "ground_truth": [{"id": "D1", "found_by": ["bot-one"]}]}]
+             {"id": "c2", "status": "approved", "ground_truth": [{"id": "D1", "found_by": ["bot-one"]}]},
+             {"id": "c3", "status": "proposed", "ground_truth": [{"id": "D1", "found_by": ["bot-one"]}]}]
 
     @staticmethod
-    def grade(version, trial, defect, verdict):
-        return {"case_id": "c1", "version": version, "trial": trial, "defect_id": defect, "verdict": verdict}
+    def grade(version, trial, defect, verdict, case="c1"):
+        return {"case_id": case, "version": version, "trial": trial, "defect_id": defect, "verdict": verdict}
+
+    @staticmethod
+    def plan(trials=1, versions=("baseline", "candidate"), cases=("c1", "c2")):
+        return [{"version": v, "case_id": c, "trial": t} for v in versions for c in cases
+                for t in range(1, trials + 1)]
+
+    def full(self, version, verdicts, trials=1):
+        """Grade every planned trial: verdicts maps (case, defect) to a verdict."""
+        return [self.grade(version, t, d, verdict, c) for t in range(1, trials + 1)
+                for (c, d), verdict in verdicts.items()]
 
     def test_recall_splits_by_label_source_and_version(self):
-        g = self.grade
-        grades = [g("baseline", 1, "D1", "found"), g("baseline", 1, "D2", "partial"),
-                  g("candidate", 1, "D1", "missed"), g("candidate", 2, "D1", "found"),
-                  g("candidate", 1, "D2", "found"), g("candidate", 2, "D2", "found")]
-        table = mine.recall_by_source(self.CASES, grades)
-        self.assertEqual(table[("bot-one", "candidate")], {"points": 1.0, "grades": 2, "ungraded": 0})
-        self.assertNotIn(("bot-one", "c2"), table)
+        grades = (self.full("baseline", {("c1", "D1"): "found", ("c1", "D2"): "partial", ("c2", "D1"): "missed"})
+                  + self.full("candidate", {("c1", "D1"): "found", ("c1", "D2"): "found", ("c2", "D1"): "found"}))
+        table, skipped = mine.recall_by_source(self.CASES, grades, self.plan())
+        self.assertEqual(skipped, [])
+        self.assertEqual(table[("bot-one", "baseline")], {"points": 1.0, "grades": 2, "ungraded": 0})
         self.assertEqual(table[("bot-two", "baseline")], {"points": 0.5, "grades": 1, "ungraded": 0})
-        code, stdout, _ = self.by_source(grades)
+        code, stdout, _ = self.by_source(grades, self.plan())
         self.assertEqual(code, 0)
-        self.assertIn("| bot-one | 1/1 = 100% | 1/2 = 50% |", stdout)
+        self.assertIn("| bot-one | 1/2 = 50% | 2/2 = 100% |", stdout)
 
-    def test_a_version_with_an_ungraded_defect_is_incomplete_not_better(self):
-        g = self.grade
-        grades = [g("baseline", 1, "D1", "found"), g("baseline", 1, "D2", "missed"),
-                  g("candidate", 1, "D1", "found")]
-        code, stdout, stderr = self.by_source(grades)
+    def test_a_version_that_skipped_a_whole_planned_trial_is_incomplete(self):
+        # The candidate graded only c1; it never ran c2. Without the plan it would read 100%.
+        grades = (self.full("baseline", {("c1", "D1"): "found", ("c1", "D2"): "found", ("c2", "D1"): "missed"})
+                  + self.full("candidate", {("c1", "D1"): "found", ("c1", "D2"): "found"}))
+        table, skipped = mine.recall_by_source(self.CASES, grades, self.plan())
+        self.assertEqual(skipped, [("candidate", "c2", 1)])
+        self.assertEqual(table[("bot-one", "candidate")]["ungraded"], 1)
+        code, stdout, stderr = self.by_source(grades, self.plan())
+        self.assertEqual(code, 1)
+        self.assertIn("| bot-one | 1/2 = 50% | incomplete: 1 defects ungraded |", stdout)
+        self.assertIn("version 'candidate' skipped planned trial 1 of 'c2'", stderr)
+
+    def test_a_skipped_second_trial_is_incomplete(self):
+        verdicts = {("c1", "D1"): "found", ("c1", "D2"): "found", ("c2", "D1"): "found"}
+        grades = self.full("baseline", verdicts, trials=2) + self.full("candidate", verdicts, trials=1)
+        _, skipped = mine.recall_by_source(self.CASES, grades, self.plan(trials=2))
+        self.assertEqual(skipped, [("candidate", "c1", 2), ("candidate", "c2", 2)])
+
+    def test_a_trial_that_left_one_defect_ungraded_is_incomplete(self):
+        grades = (self.full("baseline", {("c1", "D1"): "found", ("c1", "D2"): "missed", ("c2", "D1"): "found"})
+                  + self.full("candidate", {("c1", "D1"): "found", ("c2", "D1"): "found"}))
+        code, stdout, stderr = self.by_source(grades, self.plan())
         self.assertEqual(code, 1)
         self.assertIn("| bot-two | 0/1 = 0% | incomplete: 1 defects ungraded |", stdout)
-        self.assertIn("not comparable", stderr)
-        # A second trial that skips a defect is incomplete too.
-        code, stdout, _ = self.by_source(grades + [g("candidate", 1, "D2", "found"), g("candidate", 2, "D1", "found")])
-        self.assertEqual(code, 1)
-        self.assertIn("| bot-two | 0/1 = 0% | incomplete: 1 defects ungraded |", stdout)
+        self.assertNotIn("skipped", stderr)
 
-    def by_source(self, grades):
+    def test_recall_rejects_bad_grade_rows_and_plans(self):
+        g, plan = self.grade, self.plan()
+        for grades in ([g("baseline", 1, "D9", "found")], [g("baseline", 1, "D1", "maybe")],
+                       [g("baseline", 1, "D1", "found", "c3")],
+                       [{"case_id": "c1", "version": "baseline", "defect_id": "D1", "verdict": "found"}],
+                       [g("baseline", 1, "D1", "found"), g("baseline", 1, "D1", "missed")],
+                       [g("baseline", 2, "D1", "found")], [g("other", 1, "D1", "found")]):
+            with self.assertRaises(mine.MiningError):
+                mine.recall_by_source(self.CASES, grades, plan)
+        for bad_plan, message in (([], "empty"), (plan + plan[:1], "duplicate plan row"),
+                                  ([{"version": "v", "case_id": "c1"}], "lacks trial"),
+                                  (plan + [{"version": "v", "case_id": "c3", "trial": 1}], "no approved"),
+                                  (self.plan(cases=("c1",)), "leaves c2 out")):
+            with self.assertRaisesRegex(mine.MiningError, message):
+                mine.recall_by_source(self.CASES, [], bad_plan)
+        with self.assertRaisesRegex(mine.MiningError, "approved"):
+            mine.recall_by_source([{**self.CASES[0], "status": "proposed"}], [], plan)
+
+    def by_source(self, grades, plan):
         with tempfile.TemporaryDirectory() as tmp:
             mine.write_jsonl(Path(tmp) / "c.jsonl", self.CASES)
             mine.write_jsonl(Path(tmp) / "g.jsonl", grades)
-            return run("by-source", "--cases", Path(tmp) / "c.jsonl", "--grades", Path(tmp) / "g.jsonl")
-
-    def test_recall_rejects_bad_grade_rows(self):
-        g = self.grade
-        for grades in ([g("v", 1, "D9", "found")], [g("v", 1, "D1", "maybe")],
-                       [{"case_id": "c2", "version": "v", "trial": 1, "defect_id": "D1", "verdict": "found"}],
-                       [{"case_id": "c1", "version": "v", "defect_id": "D1", "verdict": "found"}],
-                       [g("v", 1, "D1", "found"), g("v", 1, "D1", "missed")]):
-            with self.assertRaises(mine.MiningError):
-                mine.recall_by_source(self.CASES, grades)
-        with self.assertRaisesRegex(mine.MiningError, "approved"):
-            mine.recall_by_source([{**self.CASES[0], "status": "proposed"}], [])
+            mine.write_jsonl(Path(tmp) / "p.jsonl", plan)
+            return run("by-source", "--cases", Path(tmp) / "c.jsonl", "--grades", Path(tmp) / "g.jsonl",
+                       "--plan", Path(tmp) / "p.jsonl")
 
 
 class MiningDocsTest(unittest.TestCase):

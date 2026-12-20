@@ -564,24 +564,49 @@ def source_name(defect):
 
 
 GRADE_FIELDS = ("case_id", "version", "trial", "defect_id", "verdict")
+PLAN_FIELDS = ("version", "case_id", "trial")
 
 
-def recall_by_source(cases, grades):
-    """Pool one grade per trial and defect over the approved test cases.
+def read_plan(plan, approved):
+    """The planned trial grid: one (version, case_id, trial) row per planned trial."""
+    planned = set()
+    for row in plan:
+        missing = [k for k in PLAN_FIELDS if k not in row]
+        if missing:
+            raise MiningError(f"plan row lacks {', '.join(missing)}: {json.dumps(row)[:200]}")
+        if row["case_id"] not in approved:
+            raise MiningError(f"plan names {row['case_id']!r}, which is no approved test case")
+        key = (row["version"], row["case_id"], row["trial"])
+        if key in planned:
+            raise MiningError(f"duplicate plan row for {key}")
+        planned.add(key)
+    if not planned:
+        raise MiningError("the plan is empty")
+    versions = {v for v, _, _ in planned}
+    for version in sorted(versions):
+        left_out = sorted(approved - {c for v, c, _ in planned if v == version})
+        if left_out:
+            raise MiningError(f"the plan leaves {', '.join(left_out)} out of version {version!r}")
+    return planned
 
-    A version's trials are the (case, trial) pairs it has any grade for. A cell is incomplete
-    when one of those trials left a defect of that source ungraded, so versions compare only
-    on full grids.
+
+def recall_by_source(cases, grades, plan):
+    """Pool one grade per planned trial and defect over the approved test cases.
+
+    The plan fixes the denominator: every planned trial must grade every defect of its test
+    case. A cell is incomplete when a planned trial left a defect of that source ungraded,
+    including a trial with no grade rows at all. Returns (table, skipped trials).
     """
-    approved = [c for c in cases if c.get("status") == "approved"]
-    if not approved:
+    approved_cases = [c for c in cases if c.get("status") == "approved"]
+    if not approved_cases:
         raise MiningError("no test case has status 'approved'; a person approves the final set first")
-    source = {(c["id"], d["id"]): source_name(d) for c in approved for d in c["ground_truth"]}
+    source = {(c["id"], d["id"]): source_name(d) for c in approved_cases for d in c["ground_truth"]}
     defects = collections.defaultdict(set)
     for case_id_, defect_id in source:
         defects[case_id_].add(defect_id)
+    planned = read_plan(plan, {c["id"] for c in approved_cases})
     table = collections.defaultdict(lambda: {"points": 0.0, "grades": 0})
-    seen, trials = set(), collections.defaultdict(set)
+    seen, graded_trials = set(), set()
     for g in grades:
         missing = [k for k in GRADE_FIELDS if k not in g]
         if missing:
@@ -591,25 +616,29 @@ def recall_by_source(cases, grades):
             raise MiningError(f"grade for a defect of no approved test case: {key}")
         if g["verdict"] not in POINTS:
             raise MiningError(f"grade verdict {g['verdict']!r} is not found, partial or missed")
-        row = (g["version"], g["case_id"], g["trial"], g["defect_id"])
+        trial = (g["version"], g["case_id"], g["trial"])
+        if trial not in planned:
+            raise MiningError(f"grade for a trial the plan does not list: {trial}")
+        row = (*trial, g["defect_id"])
         if row in seen:
             raise MiningError(f"duplicate grade for {row}")
         seen.add(row)
-        trials[g["version"]].add((g["case_id"], g["trial"]))
+        graded_trials.add(trial)
         cell = table[(source[key], g["version"])]
         cell["points"] += POINTS[g["verdict"]]
         cell["grades"] += 1
     out = {}
-    for version, version_trials in trials.items():
+    for version in {v for v, _, _ in planned}:
         for src in set(source.values()):
-            expected = {(version, c, t, d) for c, t in version_trials for d in defects[c] if source[(c, d)] == src}
+            expected = {(v, c, t, d) for v, c, t in planned if v == version
+                        for d in defects[c] if source[(c, d)] == src}
             cell = table.get((src, version), {"points": 0.0, "grades": 0})
             out[(src, version)] = {**cell, "ungraded": len(expected - seen)}
-    return out
+    return out, sorted(planned - graded_trials, key=str)
 
 
 def cmd_by_source(args):
-    table = recall_by_source(read_jsonl(args.cases), read_jsonl(args.grades))
+    table, skipped = recall_by_source(read_jsonl(args.cases), read_jsonl(args.grades), read_jsonl(args.plan))
     versions = sorted({v for _, v in table})
     print("| label source | " + " | ".join(versions) + " |")
     print("|---" * (len(versions) + 1) + "|")
@@ -625,8 +654,10 @@ def cmd_by_source(args):
                 cells.append(f"{cell['points']:g}/{cell['grades']} = {cell['points'] / cell['grades']:.0%}"
                              if cell["grades"] else "n/a")
         print(f"| {src} | " + " | ".join(cells) + " |")
+    for version, case, trial in skipped:
+        print(f"version {version!r} skipped planned trial {trial!r} of {case!r}: no grade rows", file=sys.stderr)
     if incomplete:
-        print("a version left a defect ungraded; its recall is not comparable", file=sys.stderr)
+        print("a version left a planned defect ungraded; its recall is not comparable", file=sys.stderr)
     return 1 if incomplete else 0
 
 
@@ -670,6 +701,8 @@ def parser():
     s.add_argument("--out", required=True)
     g = sub.add_parser("by-source", help="recall split by who posted each label")
     g.add_argument("--cases", required=True, help="test cases; only those with status 'approved' count")
+    g.add_argument("--plan", required=True,
+                   help="JSONL with one row per planned trial: {version, case_id, trial}")
     g.add_argument("--grades", required=True,
                    help="JSONL with one row per trial and defect: {case_id, version, trial, defect_id, verdict}")
     return p

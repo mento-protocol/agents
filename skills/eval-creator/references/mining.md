@@ -85,7 +85,7 @@ python3 $S classify --input mined/packets.jsonl --out-dir mined/classified \
   --budget-seconds 900 --command "<llm cli that reads stdin and prints JSON>"
 python3 $S select --input mined/packets.jsonl --classified-dir mined/classified \
   --min-hard 6 --out mined/shortlist.jsonl
-python3 $S by-source --cases approved.jsonl --grades grades.jsonl
+python3 $S by-source --cases approved.jsonl --plan plan.jsonl --grades grades.jsonl
 ```
 
 - `mine_review_cases.py fetch` reads merged PRs in the date window, with their
@@ -117,11 +117,15 @@ python3 $S by-source --cases approved.jsonl --grades grades.jsonl
   of them medium or hard, and one of them hard. It exits with status 3 when
   fewer than `--min-hard` qualify.
 - `mine_review_cases.py by-source` prints recall per label source and version
-  over the approved test cases. Give it one grade row per trial and defect:
-  `case_id`, `version`, `trial`, `defect_id` and `verdict` (found, partial or
-  missed; partial counts 0.5). A cell where one of a version's trials left a
-  defect ungraded reads "incomplete" and the command exits 1, because its
-  recall would not be comparable. A duplicate row is an error.
+  over the approved test cases. Give it the planned trial grid with `--plan`,
+  one row per planned trial: `version`, `case_id` and `trial`. Every version
+  must plan every approved test case. Give it one grade row per trial and
+  defect: `case_id`, `version`, `trial`, `defect_id` and `verdict` (found,
+  partial or missed; partial counts 0.5). The plan sets the denominator. A
+  cell where a planned trial left a defect ungraded reads "incomplete", each
+  planned trial without any grade row is named as skipped, and the command
+  exits 1, because that recall would not be comparable. A duplicate row, or a
+  grade for an unplanned trial, is an error.
 
 ## Choose the final set
 
