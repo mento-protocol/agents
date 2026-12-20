@@ -123,7 +123,7 @@ def change_id(repo_dir, old, new, path):
     if diff.returncode != 0:
         raise MiningError(f"git diff {old}..{new} -- {path} failed: "
                           f"{diff.stderr.decode('utf-8', 'replace').strip()[:200]}")
-    changed, in_hunk = [], False
+    changed, modes, in_hunk = [], [], False
     for line in diff.stdout.split(b"\n"):
         if line.startswith(b"diff --git"):
             in_hunk = False
@@ -132,7 +132,11 @@ def change_id(repo_dir, old, new, path):
             changed.append(b"@@")
         elif in_hunk and line[:1] in (b"+", b"-", b"\\"):
             changed.append(line)  # a backslash starts the "No newline at end of file" marker
+        elif not in_hunk and line.startswith((b"old mode ", b"new mode ")):
+            modes.append(line)
     if not any(line != b"@@" for line in changed):
+        changed = modes  # only the file mode changed, such as the executable bit
+    if not changed:
         return None
     return hashlib.sha256(b"\n".join(changed)).hexdigest()
 

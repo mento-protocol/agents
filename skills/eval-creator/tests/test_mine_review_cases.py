@@ -288,6 +288,17 @@ class BuildTest(MiningTestBase):
         self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, undo], "eof.txt"), [fix, undo])
         self.assertTrue(again)
 
+    def test_a_revert_of_only_the_executable_bit_is_detected(self):
+        script = self.repo.dir / "run.sh"
+        self.repo.write("run.sh", "echo hi\n")
+        script.chmod(0o644)
+        self.repo.commit("not executable")
+        script.chmod(0o755)
+        fix = self.repo.commit("make it executable")
+        script.chmod(0o644)
+        revert = self.repo.commit("undo the mode change")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, revert], "run.sh"), [fix, revert])
+
     def test_a_git_failure_is_an_error_not_a_missing_change(self):
         with self.assertRaisesRegex(mine.MiningError, "git diff"):
             mine.change_id(self.repo.dir, MISSING, self.repo.fix, "queue.py")
