@@ -525,6 +525,22 @@ class BuildTest(MiningTestBase):
             _, _, _, [packet] = self.build([full_pr(self.repo)], "--severities", "P1,P2", "--diff-cap", cap)
             self.assertLessEqual(len(packet["threads"][0]["later_diff"]), int(cap))
 
+    def test_a_cut_marks_text_left_out_before_and_after_it(self):
+        body = "".join(f"-old {i}\n+new {i}\n" for i in range(1, 200))
+        shown = mine.focus_diff("--- a/x\n+++ b/x\n@@ -1,199 +1,199 @@\n" + body, 100, 500)
+        self.assertIn("@@ -1,199 +1,199 @@\n[lines left out]\n", shown)
+        self.assertTrue(shown.endswith("\n[lines left out]\n"))
+        self.assertLessEqual(len(shown), 500)
+
+    def test_fetch_records_the_side_of_each_thread(self):
+        self.assertIn(" diffSide", mine.PR_FRAGMENT)
+        raw = {"number": 1, "title": "t", "url": "u", "mergedAt": "m", "author": None,
+               "commits": {"totalCount": 0, "nodes": []},
+               "reviewThreads": {"totalCount": 2, "nodes": [
+                   {"isResolved": True, "path": "a", "line": 1, "originalLine": 1, "diffSide": side,
+                    "comments": {"totalCount": 0, "nodes": []}} for side in ("LEFT", "RIGHT")]}}
+        self.assertEqual([t["side"] for t in mine.normalize_pr(raw)["threads"]], ["LEFT", "RIGHT"])
+
     def test_focus_diff_counts_only_git_lines(self):
         body = "".join(f"-old {i} a\u2028b\u2028c\n+new {i}\n" for i in range(1, 60))
         shown = mine.focus_diff("--- a/x\n+++ b/x\n@@ -1,59 +1,59 @@\n" + body, 50, 500)

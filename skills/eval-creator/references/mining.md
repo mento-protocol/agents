@@ -31,7 +31,9 @@ A label is a review thread that a later change proved right:
   shows as unfixed. An exact undo restores the same text at the same place,
   followed through the commits between the two. Whitespace and the final
   newline count. A fix that only changed the file mode, such as the executable
-  bit, is undone when that mode comes back.
+  bit, is undone when that mode comes back. Repeated lines can hide an undo:
+  when a commit in between adds a copy of the fixed lines, or repeats the line
+  after a deleted one, the thread can stay, and only the net change shows it.
 
 The two conditions together filter well. In the pilot the classifier marked 185
 of the 189 threads in the built packets as real and fixed. A thread the author declined, or one that
@@ -111,6 +113,9 @@ python3 $S by-source --cases approved.jsonl --plan plan.jsonl --grades grades.js
   prints a funnel that says why each dropped PR was dropped. A net change longer
   than `--diff-cap` keeps the hunks nearest to the thread's line, not the top
   of the file: a cut that drops the fix makes the classifier answer "unclear".
+  A thread on a deleted line, and a file that an older `fetch` wrote without
+  the side of each thread, still get the top of the diff. Run `fetch` again
+  for such a file.
 - `mine_review_cases.py classify` sends one prompt per packet to `--command`
   and saves the parsed verdict and difficulty for each thread. Its rubric
   makes the net change at the merged head decide whether a finding was

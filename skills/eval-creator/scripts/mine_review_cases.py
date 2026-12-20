@@ -264,7 +264,7 @@ def trim_hunk(hunk, line, cap):
             stop += 1
         if stop > end:  # the same relative position in the added lines
             anchors.append(end + (at - start) * (stop - end) // (end - start))
-    total = max(cap - len(head) - 2 * len(GAP), 0)
+    total = max(cap - len(head) - 3 * len(GAP), 0)
     shortest = min(len(body[i]) for i in anchors)
     width = max(total - shortest, total // 2) if len(anchors) > 1 else total
     body = [text if len(text) <= width else text[:max(width - len(CUT), 0)] + CUT for text in body]
@@ -287,6 +287,7 @@ def trim_hunk(hunk, line, cap):
     for i in sorted(keep):
         out += [GAP] * (i != last + 1) + [body[i]]
         last = i
+    out += [GAP] * (last < len(body) - 1)
     return "".join(out)[:cap]
 
 
