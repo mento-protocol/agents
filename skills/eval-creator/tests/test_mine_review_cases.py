@@ -563,14 +563,22 @@ class ClassifyAndSelectTest(MiningTestBase):
         for bad, n in ((good, 2), ({"area": "x", "findings": [{"idx": 0, "verdict": "real-fixed"}]}, 1),
                        ({"area": "x", "findings": [{"idx": 3, "verdict": "unclear"}]}, 1),
                        ({"findings": []}, 0), ({"area": "x", "findings": [None]}, 1),
-                       ({"area": "x", "findings": [{"idx": 0, "verdict": "real-fixed", "difficulty": "hard",
-                                                    "duplicate_of": 0}]}, 1),
-                       ({"area": "x", "findings": [{"idx": 0, "verdict": "not-defect"},
-                                                   {"idx": 1, "verdict": "real-fixed", "difficulty": "hard",
-                                                    "duplicate_of": 0}]}, 2),
-                       ({"area": "x", "findings": [{"idx": True, "verdict": "not-defect"}]}, 2)):
+                       ):
             with self.assertRaises(mine.MiningError):
                 mine.parse_classification(json.dumps({"result": json.dumps(bad)}), n)
+        # Each fixture below is valid apart from the field under test, and the message names that field.
+        real = {"verdict": "real-fixed", "difficulty": "hard", "root_cause": "Loop never ends."}
+        for bad, n in (({"area": "x", "findings": [{"idx": 0, **real, "duplicate_of": 0}]}, 1),
+                       ({"area": "x", "findings": [{"idx": 0, "verdict": "not-defect"},
+                                                   {"idx": 1, **real, "duplicate_of": 0}]}, 2)):
+            mine.parse_classification(json.dumps({"area": "x", "findings": [
+                {k: v for k, v in f.items() if k != "duplicate_of"} for f in bad["findings"]]}), n)
+            with self.assertRaisesRegex(mine.MiningError, "duplicate_of must name an earlier real-fixed"):
+                mine.parse_classification(json.dumps(bad), n)
+        two = [{"idx": 0, "verdict": "not-defect"}, {"idx": 1, "verdict": "not-defect"}]
+        mine.parse_classification(json.dumps({"area": "x", "findings": two}), 2)
+        with self.assertRaisesRegex(mine.MiningError, r"idx True is invalid"):
+            mine.parse_classification(json.dumps({"area": "x", "findings": [two[0], {**two[1], "idx": True}]}), 2)
         with self.assertRaises(mine.MiningError):
             mine.parse_classification("no json here", 1)
         for cause in (None, "", "  ", 3):
