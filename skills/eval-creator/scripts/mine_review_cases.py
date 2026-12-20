@@ -40,7 +40,7 @@ SEARCH_QUERY = """query($q: String!, $after: String) {
 PR_FRAGMENT = """
  pr%(n)d: pullRequest(number: %(n)d) { number title url mergedAt author { login }
    commits(first: 100) { totalCount nodes { commit { oid parents(first: 2) { totalCount nodes { oid } } } } }
-   reviewThreads(first: 100) { totalCount nodes { isResolved path line originalLine
+   reviewThreads(first: 100) { totalCount nodes { isResolved path line originalLine diffSide
      comments(first: 50) { totalCount nodes { author { login __typename } createdAt body originalCommit { oid } } } } } }"""
 
 RUBRIC = """You sort code-review findings into eval labels. Input: one merged pull request, the
@@ -92,9 +92,9 @@ def write_jsonl(path, rows):
 
 def git(repo_dir, *args):
     # surrogateescape keeps bytes that are not UTF-8 (a Windows-1252 file, an odd path) round-trippable.
-    result = subprocess.run(["git", "-C", str(repo_dir), *args], capture_output=True, text=True,
-                            encoding="utf-8", errors="surrogateescape")
-    return result.stdout if result.returncode == 0 else None
+    # Text mode would also turn a carriage return inside a line into a line break.
+    result = subprocess.run(["git", "--literal-pathspecs", "-C", str(repo_dir), *args], capture_output=True)
+    return result.stdout.decode("utf-8", "surrogateescape") if result.returncode == 0 else None
 
 
 def has_commit(repo_dir, sha):
@@ -111,47 +111,209 @@ def commit_paths(repo_dir, sha):
     return {p for p in (out or "").split("\0") if p}
 
 
-def change_id(repo_dir, old, new, path):
-    """A digest of one path's added and removed lines from old to new, or None when none changed.
+def git_bytes(repo_dir, *args):
+    result = subprocess.run(["git", "--literal-pathspecs", "-C", str(repo_dir), *args], capture_output=True)
+    if result.returncode != 0:
+        raise MiningError(f"git {' '.join(args)[:200]} failed: "
+                          f"{result.stderr.decode('utf-8', 'replace').strip()[:200]}")
+    return result.stdout
 
-    The diff has no context lines (-U0), so a nearby reindented line cannot hide a revert,
-    and whitespace in the changed lines is kept, so two separate indentation changes do not
-    match. A binary change has no such lines and never matches.
-    """
-    diff = subprocess.run(["git", "-C", str(repo_dir), "diff", "-U0", "--no-color", "--no-ext-diff",
-                           old, new, "--", path], capture_output=True)
-    if diff.returncode != 0:
-        raise MiningError(f"git diff {old}..{new} -- {path} failed: "
-                          f"{diff.stderr.decode('utf-8', 'replace').strip()[:200]}")
-    changed, in_hunk = [], False
-    for line in diff.stdout.split(b"\n"):
-        if line.startswith(b"diff --git"):
-            in_hunk = False
-        elif line.startswith(b"@@"):
-            in_hunk = True
-            changed.append(b"@@")
-        elif in_hunk and line[:1] in (b"+", b"-"):
-            changed.append(line)
-    if not any(line != b"@@" for line in changed):
+
+def file_state(repo_dir, commit, path):
+    """The path's (mode, lines) in a commit, or None when no file is there. Lines keep their newline."""
+    entry = git_bytes(repo_dir, "ls-tree", "-z", "--full-tree", commit, "--", path)
+    if not entry:
         return None
-    return hashlib.sha256(b"\n".join(changed)).hexdigest()
+    mode, kind, oid = entry.split(b"\t", 1)[0].split()
+    if kind == b"tree":
+        return None
+    # A submodule has no content here; its commit id stands in for it.
+    content = oid if kind == b"commit" else git_bytes(repo_dir, "cat-file", "blob", oid.decode())
+    parts = content.split(b"\n")
+    return mode, [part + b"\n" for part in parts[:-1]] + ([parts[-1]] if parts[-1] else [])
+
+
+def changed_ranges(repo_dir, old, new, path):
+    """(old start, old end, new start, new end) of each changed run of lines, 0-based, end excluded."""
+    diff = git_bytes(repo_dir, "diff", "-U0", "--inter-hunk-context=0", "--text", "--no-color", "--no-ext-diff",
+                     "--no-textconv", "--submodule=short", old, new, "--", path)
+    ranges = []
+    for match in re.finditer(rb"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", diff, re.M):
+        old_start, old_len, new_start, new_len = (1 if g is None else int(g) for g in match.groups())
+        # git numbers an empty side by the line before it, and any other side by its first line.
+        old_start, new_start = old_start - bool(old_len), new_start - bool(new_len)
+        ranges.append((old_start, old_start + old_len, new_start, new_start + new_len))
+    return ranges
+
+
+def places(start, end, drift, intact):
+    """Where lines start:end stand after drift: the possible new starts at which intact(place) holds.
+
+    An empty range is the point where lines were deleted. When drift inserted or replaced text
+    around that point, every point in the new text is possible. When drift overlaps other lines,
+    git may have reported a neighbouring change a few lines off, because the blocks share a line.
+    Each offset that drift gives is tried first. Only when the lines are whole at none of them
+    can they stand in between; a copy of them elsewhere is not the changed place.
+    """
+    offsets = [0]
+    for old_start, old_end, new_start, new_end in drift:
+        if start == end and old_start <= start <= old_end:
+            return range(new_start, new_end + 1)
+        if old_start >= end:
+            break
+        if old_end <= start:
+            offsets = []
+        offsets.append(new_end - old_end)
+    low, high = max(start + min(offsets), 0), start + max(offsets)
+    return ([place for place in sorted({start + n for n in offsets}) if place >= 0 and intact(place)]
+            or [place for place in range(low, high + 1) if intact(place)])
+
+
+def change_of(repo_dir, commit, path):
+    """How often each line was added (positive) or removed (negative); None stands for the file itself."""
+    before, after = (file_state(repo_dir, c, path) for c in (f"{commit}^", commit))
+    counts = collections.Counter([None, *after[1]] if after else [])
+    counts.subtract([None, *before[1]] if before else [])
+    return {line: n for line, n in counts.items() if n}
+
+
+def undoes(repo_dir, earlier, later, path):
+    """Whether later takes back exactly what earlier changed in path, at the same place.
+
+    Both file contents decide, not the diff text: undo the earlier change in the file that
+    later started from, and compare the result with the file that later left. Commits between
+    the two may have moved the place, so it is followed through their changes. When the earlier
+    commit changed only the file mode, the later one must restore that mode.
+    """
+    before, after = (file_state(repo_dir, c, path) for c in (f"{earlier}^", earlier))
+    start, end = (file_state(repo_dir, c, path) for c in (f"{later}^", later))
+    if before == after:
+        return False
+    if before is None or after is None:
+        return start == after and end == before
+    if start is None or end is None:
+        return False
+    if before[1] == after[1]:
+        return start[0] == after[0] and end[0] == before[0]
+    drift = changed_ranges(repo_dir, earlier, f"{later}^", path)
+    # Walk both files together. Each reached point of start has one matching point in end,
+    # because every undone change so far shifted end by a fixed number of lines.
+    reached, gained = {0}, 0
+    for old_start, old_end, new_start, new_end in changed_ranges(repo_dir, f"{earlier}^", earlier, path):
+        restored, fixed, following = before[1][old_start:old_end], after[1][new_start:new_end], set()
+        for place in places(new_start, new_end, drift,
+                            lambda at, fixed=fixed: start[1][at:at + len(fixed)] == fixed):
+            at = place + gained
+            if end[1][at:at + len(restored)] == restored and any(
+                    point <= place and start[1][point:place] == end[1][point + gained:at] for point in reached):
+                following.add(place + len(fixed))
+        reached, gained = following, gained + len(restored) - len(fixed)
+    return any(start[1][point:] == end[1][point + gained:] for point in reached)
 
 
 def reverted_commits(repo_dir, shas, path):
-    """Commits whose change to path a later commit in shas exactly reverted, with those reverts.
-
-    A revert is matched by change_id: the later commit's change is the earlier one undone.
-    """
+    """Commits whose change to path a later commit in shas exactly undoes, with those reverts."""
     open_, reverted = [], []
     for sha in shas:
-        undo = change_id(repo_dir, sha, f"{sha}^", path)
-        match = next((k for k in open_ if undo is not None and k[1] == undo), None)
+        change = change_of(repo_dir, sha, path)
+        inverse = {line: -n for line, n in change.items()}
+        # An undo has the inverse line counts, so most pairs need no diff. A commit that changed
+        # only the mode has no counts to compare.
+        match = next((e for e in open_ if (not e[1] or e[1] == inverse) and undoes(repo_dir, e[0], sha, path)), None)
         if match:
             open_.remove(match)
             reverted += [match[0], sha]
         else:
-            open_.append((sha, change_id(repo_dir, f"{sha}^", sha, path)))
+            open_.append((sha, change))
     return reverted
+
+
+def hunk_distance(hunk, line):
+    """How far the old side of a hunk is from a line of the old file; 0 when the hunk covers it."""
+    match = re.match(r"@@ -(\d+)(?:,(\d+))?", hunk)
+    first = int(match.group(1))
+    last = first + max(int(match.group(2) or 1) - 1, 0)
+    return max(first - line, line - last, 0)
+
+
+GAP, CUT = "[lines left out]\n", " [line cut]\n"
+MIN_PART = 300  # characters; a smaller part of one more hunk shows little beyond its header
+
+
+def trim_hunk(hunk, line, cap):
+    """The part of one hunk around an old-file line, and around the text that replaced that line."""
+    head, *body = re.findall(r"[^\n]*\n|[^\n]+", hunk)  # splitlines also splits on characters git keeps
+    number, at = int(re.match(r"@@ -(\d+)", head).group(1)), 0
+    for i, text in enumerate(body):
+        if text[0] in " -\n":  # with diff.suppressBlankEmpty an empty context line has no space
+            if number > line:
+                break
+            at, number = i, number + 1
+    changes = [i for i, text in enumerate(body) if text[0] in "-+"]
+    if changes:  # a line beside the change: the change is what shows the fix
+        at = min(changes, key=lambda i: abs(i - at))
+    anchors = [at]
+    if body and body[at][0] == "-":
+        start = end = at
+        while start and body[start - 1][0] == "-":
+            start -= 1
+        while end < len(body) and body[end][0] in "-\\":
+            end += 1
+        stop = end
+        while stop < len(body) and body[stop][0] == "+":
+            stop += 1
+        if stop > end:  # the same relative position in the added lines
+            anchors.append(end + (at - start) * (stop - end) // (end - start))
+    total = max(cap - len(head) - 3 * len(GAP), 0)
+    shortest = min(len(body[i]) for i in anchors)
+    width = max(total - shortest, total // 2) if len(anchors) > 1 else total
+    body = [text if len(text) <= width else text[:max(width - len(CUT), 0)] + CUT for text in body]
+    # The anchors come first; what is left of the cap shows the lines around them.
+    keep = set(anchors)
+    share = (total - sum(len(body[i]) for i in anchors)) // len(anchors)
+    for anchor in anchors:
+        room, low, high = share, anchor - 1, anchor + 1
+        while True:
+            grown = False
+            for i in (high, low):
+                if 0 <= i < len(body) and (i in keep or len(body[i]) <= room):
+                    room -= 0 if i in keep else len(body[i])
+                    keep.add(i)
+                    high, low = (high + 1, low) if i == high else (high, low - 1)
+                    grown = True
+            if not grown:
+                break
+    out, last = [head], -1
+    for i in sorted(keep):
+        out += [GAP] * (i != last + 1) + [body[i]]
+        last = i
+    out += [GAP] * (last < len(body) - 1)
+    return "".join(out)[:cap]
+
+
+def focus_diff(diff, line, cap):
+    """Shorten one path's diff to at most cap characters, keeping the hunks nearest to a line of the old file.
+
+    A cut at the top of the file can drop the one hunk that fixed the finding, and the
+    classifier then cannot tell whether it was fixed.
+    """
+    cap = max(cap, 0)
+    starts = [m.start() for m in re.finditer(r"^@@ -\d", diff, re.M)]
+    if len(diff) <= cap or not starts or line is None:
+        return diff[:cap]
+    hunks = [diff[a:b] for a, b in zip(starts, starts[1:] + [len(diff)])]
+    note = "[{} of {} hunks shown, nearest to line {}; a shown hunk can be shortened]\n"
+    room, kept = cap - starts[0] - len(note.format(len(hunks), len(hunks), line)), {}
+    if room <= 0:
+        return diff[:cap]
+    for i in sorted(range(len(hunks)), key=lambda i: hunk_distance(hunks[i], line)):
+        if kept and len(hunks[i]) > room < MIN_PART:
+            break
+        kept[i] = hunks[i] if len(hunks[i]) <= room else trim_hunk(hunks[i], line, room)
+        room -= len(kept[i])
+        if kept[i] != hunks[i] or room <= 0:
+            break
+    return diff[:starts[0]] + note.format(len(kept), len(hunks), line) + "".join(kept[i] for i in sorted(kept))
 
 
 def changed_lines(repo_dir, base, head):
@@ -235,7 +397,7 @@ def normalize_pr(raw):
         truncated = truncated or comments["totalCount"] > len(comments["nodes"])
         out_threads.append({
             "path": thread["path"], "line": thread["originalLine"] or thread["line"],
-            "resolved": thread["isResolved"],
+            "side": thread.get("diffSide"), "resolved": thread["isResolved"],
             "comments": [{"login": (c["author"] or {}).get("login"), "kind": (c["author"] or {}).get("__typename"),
                           "at": c["createdAt"], "body": (c["body"] or "")[:BODY_CAP],
                           "commit": (c.get("originalCommit") or {}).get("oid")} for c in comments["nodes"]],
@@ -322,7 +484,7 @@ def build_packet(pr, cfg):
     size = changed_lines(repo_dir, base, prefix_head)
     if size is None or not cfg["min_lines"] <= size <= cfg["max_lines"]:
         return None, "change size out of range"
-    threads, excluded = [], []
+    threads, excluded, reverted_on = [], [], {}
     for idx, thread, first, source, severity in labelled:
         if first["commit"] != prefix_head:
             excluded.append({"thread": idx, "label_source": source, "reviewer": first["login"],
@@ -337,7 +499,9 @@ def build_packet(pr, cfg):
         # partial revert shows as unfixed.
         net = git(repo_dir, "diff", f"{prefix_head}..{final_head}", "--", thread["path"]) or ""
         touched = [sha for sha, paths in followups if thread["path"] in paths]
-        reverted = reverted_commits(repo_dir, touched, thread["path"]) if net.strip() else []
+        if net.strip() and thread["path"] not in reverted_on:
+            reverted_on[thread["path"]] = reverted_commits(repo_dir, touched, thread["path"])
+        reverted = reverted_on[thread["path"]] if net.strip() else []
         fixes = touched if net.strip() and not reverted else []
         row = {"thread": idx, "label_source": source, "reviewer": first["login"], "severity": severity,
                "path": thread["path"], "line": thread["line"], "resolved": thread["resolved"],
@@ -346,8 +510,15 @@ def build_packet(pr, cfg):
         if replies and fixes:
             commits = "".join(git(repo_dir, "show", "--format=commit %H", sha, "--", thread["path"]) or ""
                               for sha in fixes)
-            later = (f"Net change from the reviewed commit to the merged head:\n{net}\n"
-                     f"Fix commits on this path:\n{commits}")
+            title = "Net change from the reviewed commit to the merged head:\n"
+            # The net change starts at the reviewed commit, so the thread's line is a line of its old
+            # side. A thread on a deleted line counts lines of the base instead and gives no place;
+            # a file fetched before the side was recorded does not say which it is.
+            line = thread["line"] if thread.get("side") == "RIGHT" else None
+            shown = focus_diff(net, line, cfg["diff_cap"] - len(title))
+            later = f"{title}{shown}\n"
+            if shown == net:
+                later += f"Fix commits on this path:\n{commits}"
             row["later_diff"] = later[:cfg["diff_cap"]]
             threads.append(row)
         else:
@@ -799,7 +970,7 @@ def parser():
     b.add_argument("--min-labels", type=int, default=2)
     b.add_argument("--min-lines", type=int, default=1)
     b.add_argument("--max-lines", type=int, default=3000)
-    b.add_argument("--diff-cap", type=int, default=3500, help="characters of later diff per thread")
+    b.add_argument("--diff-cap", type=int, default=3500, help="characters of later diff per thread; a longer diff keeps the hunks nearest to the thread's line")
     b.add_argument("--transcripts", help="optional JSONL of {head_sha, ref} or {repo, pr, ref} records")
     b.add_argument("--out", required=True)
     c = sub.add_parser("classify", help="LLM verdict and difficulty per thread")

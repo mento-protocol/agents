@@ -11,6 +11,7 @@ import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures" / "mining"
@@ -68,7 +69,7 @@ class Repo:
 
 
 def thread(path, first, *replies, line=3):
-    return {"path": path, "line": line, "resolved": True, "comments": [first, *replies]}
+    return {"path": path, "line": line, "side": "RIGHT", "resolved": True, "comments": [first, *replies]}
 
 
 def full_pr(repo, number=7):
@@ -272,15 +273,305 @@ class BuildTest(MiningTestBase):
         revert = self.repo.commit("undo the fix")
         self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, reindent, revert], "ctx.py"), [fix, revert])
 
+    def test_a_change_that_keeps_the_new_final_newline_is_not_an_exact_revert(self):
+        self.repo.write("eof.txt", "cap 1")
+        self.repo.commit("no final newline")
+        self.repo.write("eof.txt", "cap 2\n")
+        fix = self.repo.commit("the fix, with a final newline")
+        self.repo.write("eof.txt", "cap 1\n")
+        partial = self.repo.commit("the old text, but the newline stays")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, partial], "eof.txt"), [])
+        self.repo.write("eof.txt", "cap 2\n")
+        again = self.repo.commit("the fix again")
+        self.repo.write("eof.txt", "cap 1")
+        self.repo.commit("drop the newline too")
+        undo = self.repo.git("rev-parse", "HEAD")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, undo], "eof.txt"), [fix, undo])
+        self.assertTrue(again)
+
+    def test_a_revert_of_only_the_executable_bit_is_detected(self):
+        script = self.repo.dir / "run.sh"
+        self.repo.write("run.sh", "echo hi\n")
+        script.chmod(0o644)
+        self.repo.commit("not executable")
+        script.chmod(0o755)
+        fix = self.repo.commit("make it executable")
+        script.chmod(0o644)
+        revert = self.repo.commit("undo the mode change")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, revert], "run.sh"), [fix, revert])
+
+    def test_the_inverse_edit_at_another_place_is_not_a_revert(self):
+        self.repo.write("limits.py", "a\ncap = 1\nb\nc\ncap = 2\nd\n")
+        self.repo.commit("two limits")
+        self.repo.write("limits.py", "a\ncap = 2\nb\nc\ncap = 2\nd\n")
+        fix = self.repo.commit("raise the first limit")
+        self.repo.write("limits.py", "a\ncap = 2\nb\nc\ncap = 1\nd\n")
+        other = self.repo.commit("lower the second limit")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, other], "limits.py"), [])
+
+    def test_a_revert_is_found_after_its_place_moved(self):
+        def commit(text):
+            self.repo.write("moved.py", text)
+            return self.repo.commit("edit")
+
+        commit("a\nb\nrisky\nc\nd\n")
+        fix = commit("a\nb\nc\nd\n")  # the fix only deletes a line
+        above = commit("new 1\nnew 2\na\nb\nc\nd\n")
+        revert = commit("new 1\nnew 2\na\nb\nrisky\nc\nd\n")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, above, revert], "moved.py"), [fix, revert])
+
+    def test_a_revert_beside_a_line_inserted_at_the_same_place_is_found(self):
+        for text in ("a\nnew\nrisky\nb\n", "a\nrisky\nnew\nb\n"):
+            with self.subTest(text=text):
+                self.repo.write("gap.py", "a\nrisky\nb\n")
+                self.repo.commit(f"start for {text!r}")
+                self.repo.write("gap.py", "a\nb\n")
+                fix = self.repo.commit("delete the risky line")
+                self.repo.write("gap.py", "a\nnew\nb\n")
+                insert = self.repo.commit("insert where it stood")
+                self.repo.write("gap.py", text)
+                revert = self.repo.commit("bring the risky line back")
+                self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, insert, revert], "gap.py"),
+                                 [fix, revert])
+
+    def test_a_revert_between_two_reindented_neighbours_is_found(self):
+        self.repo.write("nest.py", "top\na\nrisky\nb\nend\n")
+        self.repo.commit("start")
+        self.repo.write("nest.py", "top\na\nb\nend\n")
+        fix = self.repo.commit("delete the risky line")
+        self.repo.write("nest.py", "top\n  a\n  b\nend\n")
+        reindent = self.repo.commit("reindent both neighbours")
+        self.repo.write("nest.py", "top\n  a\nrisky\n  b\nend\n")
+        revert = self.repo.commit("bring the risky line back")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, reindent, revert], "nest.py"), [fix, revert])
+
+    def test_each_restored_place_can_lie_on_its_own_side_of_an_insertion(self):
+        def commit(letters):
+            self.repo.write("sides.py", "".join(f"{c}\n" for c in letters))
+            return self.repo.commit(letters)
+
+        commit("aXbcYd")
+        fix, insert, revert = commit("abcd"), commit("anbcNd"), commit("anXbcYNd")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, insert, revert], "sides.py"), [fix, revert])
+
+    def test_a_neighbour_that_shares_a_blank_line_does_not_hide_a_revert(self):
+        def commit(text):
+            self.repo.write("cases.py", text)
+            return self.repo.commit("edit")
+
+        start, one, two = ("def a():\n    return 1\n", "\ndef case_1():\n    check(1)\n",
+                           "\ndef case_2():\n    check(2)\n")
+        commit(start)
+        fix, neighbour, revert = commit(start + one), commit(start + two + one), commit(start + two)
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, neighbour, revert], "cases.py"), [fix, revert])
+        # The other way round: the neighbour goes first, then the fix.
+        base = commit(start + two + one)
+        fix = commit(start + two)
+        neighbour, revert = commit(start), commit(start + one)
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, neighbour, revert], "cases.py"), [fix, revert])
+        self.assertTrue(base)
+
+    def test_a_revert_inside_one_block_git_reports_for_both_neighbours_is_found(self):
+        def commit(letters):
+            self.repo.write("inside.py", "".join(f"{c}\n" for c in letters))
+            return self.repo.commit(letters)
+
+        commit("sABe")
+        fix, around, revert = commit("sXYe"), commit("sXpXYqYe"), commit("sXpABqYe")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, around, revert], "inside.py"), [fix, revert])
+
+    def test_changing_a_copy_beside_the_fix_is_not_a_revert(self):
+        def commit(letters):
+            self.repo.write("copy.py", "".join(f"{c}\n" for c in letters))
+            return self.repo.commit(letters)
+
+        commit("sABe")
+        fix, copies, other = commit("sXYe"), commit("sXpXYqXYe"), commit("sXpABqXYe")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, copies, other], "copy.py"), [])
+
+    def test_every_offset_of_overlapping_changes_is_tried(self):
+        # Lines 2:4 overlap an insertion of three lines and a deletion of two.
+        drift = [(3, 3, 3, 6), (3, 5, 6, 6)]
+        self.assertEqual(list(mine.places(2, 4, drift, lambda place: True)), [2, 3, 5])
+        self.assertEqual(list(mine.places(2, 4, drift, lambda place: place == 5)), [5])
+        self.assertEqual(list(mine.places(2, 4, drift, lambda place: place == 4)), [4])
+        self.assertEqual(list(mine.places(9, 10, drift, lambda place: True)), [10])
+
+    def test_a_revert_of_several_places_must_restore_all_of_them(self):
+        lines = [f"line {i}\n" for i in range(30)]
+
+        def commit(**edits):
+            text = list(lines)
+            for key, value in edits.items():
+                text[int(key[1:])] = value
+            self.repo.write("many.py", "".join(text))
+            return self.repo.commit(f"edit {edits}")
+
+        commit()
+        fix = commit(l3="one\ntwo\n", l12="", l25="three\n")
+        half = commit(l12="", l25="three\n")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, half], "many.py"), [])
+        commit(l3="one\ntwo\n", l12="", l25="three\n")
+        undo = commit()
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, undo], "many.py"), [fix, undo])
+
+    def test_unrelated_edits_to_one_path_need_no_diff(self):
+        shas = []
+        for i in range(6):
+            self.repo.write("busy.py", f"version {i}\n")
+            shas.append(self.repo.commit(f"edit {i}"))
+        with mock.patch.object(mine, "changed_ranges", side_effect=AssertionError("no diff needed")):
+            self.assertEqual(mine.reverted_commits(self.repo.dir, shas[1:], "busy.py"), [])
+
+    def test_removing_a_file_the_fix_added_is_a_revert(self):
+        self.repo.write("guard.py", "guard\n")
+        fix = self.repo.commit("add the guard")
+        (self.repo.dir / "guard.py").unlink()
+        revert = self.repo.commit("remove the guard")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, revert], "guard.py"), [fix, revert])
+
     def test_a_git_failure_is_an_error_not_a_missing_change(self):
-        with self.assertRaisesRegex(mine.MiningError, "git diff"):
-            mine.change_id(self.repo.dir, MISSING, self.repo.fix, "queue.py")
+        with self.assertRaisesRegex(mine.MiningError, "git ls-tree"):
+            mine.reverted_commits(self.repo.dir, [self.repo.fix, MISSING], "queue.py")
 
     def test_the_classifier_sees_the_net_change_first(self):
         _, _, _, [packet] = self.build([full_pr(self.repo)], "--severities", "P1,P2")
         later = packet["threads"][0]["later_diff"]
         self.assertTrue(later.startswith("Net change from the reviewed commit to the merged head:"))
         self.assertLess(later.index("+fixed 0"), later.index("Fix commits on this path:"))
+
+    def long_fix(self, before, after, line):
+        """The later diff of threads on one line of a file whose earlier lines changed a lot too."""
+        self.repo.write("long.py", before)
+        reviewed = self.repo.commit("feature")
+        self.repo.write("long.py", after)
+        fix = self.repo.commit("fix")
+        pr = full_pr(self.repo)
+        pr["commits"] = [{"oid": o, "parents": [p], "parent_count": 1}
+                         for o, p in ((reviewed, self.repo.fix), (fix, reviewed))]
+        reply = comment("dev-a", "Fixed.", reviewed, "2026-01-02T00:00:00Z", "User")
+        pr["threads"] = [thread("long.py", comment("bot-one", f"P1 finding {i}", reviewed, "2026-01-01T01:00:00Z"),
+                                reply, line=line) for i in range(2)]
+        _, _, _, [packet] = self.build([pr], "--diff-cap", "1500")
+        return packet["threads"][0]["later_diff"]
+
+    def test_a_long_net_change_keeps_the_hunk_at_the_thread(self):
+        before = [f"line {i}\n" for i in range(400)]
+        after = [f"edited {i}\n" if i % 10 == 0 else text for i, text in enumerate(before)]
+        after[350] = "the fix\n"
+        later = self.long_fix("".join(before), "".join(after), 351)
+        self.assertIn("+the fix", later)
+        self.assertNotIn("+edited 0\n", later)
+        self.assertIn("hunks shown, nearest to line 351", later)
+        self.assertLessEqual(len(later), 1500)
+
+    def test_one_long_hunk_keeps_the_text_that_replaced_the_thread_line(self):
+        later = self.long_fix("".join(f"old {i}\n" for i in range(400)),
+                              "".join(f"new {i}\n" for i in range(400)), 301)
+        self.assertIn("-old 300\n", later)
+        self.assertIn("+new 300\n", later)
+        self.assertNotIn("-old 0\n", later)
+        self.assertIn("[lines left out]", later)
+        self.assertLessEqual(len(later), 1500)
+
+    def test_focus_diff_handles_short_diffs_and_one_overlong_line(self):
+        head = "diff --git a/x b/x\n--- a/x\n+++ b/x\n"
+        short = head + "@@ -1 +1 @@\n-a\n+b\n"
+        self.assertEqual(mine.focus_diff(short, 1, 500), short)
+        wide = head + "@@ -1 +1 @@\n-" + "a" * 900 + "\n+b\n"
+        self.assertLessEqual(len(mine.focus_diff(wide, 1, 300)), 300)
+        self.assertEqual(mine.focus_diff(wide, None, 300), wide[:300])
+        self.assertEqual(mine.focus_diff(wide, 1, 20), wide[:20])
+
+    def test_focus_diff_clips_overlong_lines_at_the_thread(self):
+        pad = "x" * 2000
+        hunk = ("@@ -1,9 +1,9 @@\n" + "".join(f"-old {i} {pad}\n" for i in range(1, 10))
+                + "".join(f"+new {i} {pad}\n" for i in range(1, 10)))
+        shown = mine.focus_diff("--- a/x\n+++ b/x\n" + hunk, 8, 1500)
+        self.assertIn("-old 8 ", shown)
+        self.assertIn("+new 8 ", shown)
+        self.assertNotIn("-old 1 ", shown)
+        self.assertLessEqual(len(shown), 1500)
+
+    def test_a_thread_beside_a_long_replaced_block_shows_the_new_text(self):
+        before = [f"line {i}\n" for i in range(1, 301)]
+        after = before[:50] + [f"new {i}\n" for i in range(20)] + before[150:]
+        for line in (48, 50, 51, 151):
+            with self.subTest(line=line):
+                later = self.long_fix("".join(before), "".join(after), line)
+                self.assertIn("\n+new ", later)
+
+    def test_focus_diff_leaves_out_a_hunk_that_has_no_room(self):
+        hunks = "".join(f"@@ -{n},1 +{n},1 @@\n-old {n} {'x' * 200}\n+new {n}\n" for n in (10, 40))
+        shown = mine.focus_diff("--- a/x\n+++ b/x\n" + hunks, 40, 360)
+        self.assertIn("[1 of 2 hunks shown", shown)
+        self.assertNotIn("@@ -10", shown)
+        self.assertIn("+new 40\n", shown)
+
+    def test_focus_diff_gives_a_long_replacement_the_room_a_short_line_leaves(self):
+        head = "--- a/x\n+++ b/x\n@@ -1,3 +1,3 @@\n a\n"
+        for old, new in (("short", "n" * 1800 + " end"), ("o" * 1700, "n" * 1800)):
+            with self.subTest(old=old[:5]):
+                diff = head + f"-{old}\n+{new}\n b\n" + " tail\n" * 400
+                shown = mine.focus_diff(diff, 2, 3400)
+                self.assertIn("-" + old[:5], shown)
+                self.assertIn("+nnn", shown)
+                self.assertLessEqual(len(shown), 3400)
+        self.assertIn("+" + "n" * 1800 + " end\n", mine.focus_diff(
+            head + "-short\n+" + "n" * 1800 + " end\n b\n" + " tail\n" * 400, 2, 3400))
+
+    def test_a_tiny_diff_cap_still_holds(self):
+        for cap in ("0", "30"):
+            _, _, _, [packet] = self.build([full_pr(self.repo)], "--severities", "P1,P2", "--diff-cap", cap)
+            self.assertLessEqual(len(packet["threads"][0]["later_diff"]), int(cap))
+
+    def test_a_cut_marks_text_left_out_before_and_after_it(self):
+        body = "".join(f"-old {i}\n+new {i}\n" for i in range(1, 200))
+        shown = mine.focus_diff("--- a/x\n+++ b/x\n@@ -1,199 +1,199 @@\n" + body, 100, 500)
+        self.assertIn("@@ -1,199 +1,199 @@\n[lines left out]\n", shown)
+        self.assertTrue(shown.endswith("\n[lines left out]\n"))
+        self.assertLessEqual(len(shown), 500)
+
+    def test_fetch_records_the_side_of_each_thread(self):
+        self.assertIn(" diffSide", mine.PR_FRAGMENT)
+        raw = {"number": 1, "title": "t", "url": "u", "mergedAt": "m", "author": None,
+               "commits": {"totalCount": 0, "nodes": []},
+               "reviewThreads": {"totalCount": 2, "nodes": [
+                   {"isResolved": True, "path": "a", "line": 1, "originalLine": 1, "diffSide": side,
+                    "comments": {"totalCount": 0, "nodes": []}} for side in ("LEFT", "RIGHT")]}}
+        self.assertEqual([t["side"] for t in mine.normalize_pr(raw)["threads"]], ["LEFT", "RIGHT"])
+
+    def test_focus_diff_counts_only_git_lines(self):
+        body = "".join(f"-old {i} a\u2028b\u2028c\n+new {i}\n" for i in range(1, 60))
+        shown = mine.focus_diff("--- a/x\n+++ b/x\n@@ -1,59 +1,59 @@\n" + body, 50, 500)
+        self.assertIn("-old 50 ", shown)
+
+    def test_a_thread_on_a_deleted_line_does_not_pick_hunks_by_its_line(self):
+        pr = full_pr(self.repo)
+        for side, line in (("LEFT", None), (None, None), ("RIGHT", 3)):
+            for item in pr["threads"]:
+                item["side"] = side
+            with self.subTest(side=side), mock.patch.object(mine, "focus_diff", wraps=mine.focus_diff) as focus:
+                self.build([pr], "--severities", "P1,P2")
+                self.assertEqual({call.args[1] for call in focus.call_args_list}, {line})
+
+    def test_a_path_that_looks_like_pathspec_syntax_is_read_literally(self):
+        name = ":!notes.txt"
+        self.repo.write(name, "a\n")
+        fix = self.repo.commit("add")
+        (self.repo.dir / name).unlink()
+        revert = self.repo.commit("remove")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, revert], name), [fix, revert])
+
+    def test_a_carriage_return_inside_a_line_is_not_a_hunk(self):
+        before = "".join(f"line {i}\n" for i in range(200))
+        (self.repo.dir / "cr.txt").write_bytes(before.encode())
+        old = self.repo.commit("start")
+        (self.repo.dir / "cr.txt").write_bytes(before.replace("line 150\n", "fix\r@@ -1 text\n").replace(
+            "line 5\n", "z" * 900 + "\n").encode())
+        new = self.repo.commit("fix")
+        diff = mine.git(self.repo.dir, "diff", f"{old}..{new}", "--", "cr.txt")
+        self.assertIn("+fix\r@@ -1 text", mine.focus_diff(diff, 151, 600))
 
     def test_a_fix_diff_that_is_not_utf8_does_not_abort_the_build(self):
         pr = full_pr(self.repo)
