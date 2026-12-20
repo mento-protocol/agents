@@ -354,6 +354,23 @@ class BuildTest(MiningTestBase):
         fix, insert, revert = commit("abcd"), commit("anbcNd"), commit("anXbcYNd")
         self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, insert, revert], "sides.py"), [fix, revert])
 
+    def test_a_neighbour_that_shares_a_blank_line_does_not_hide_a_revert(self):
+        def commit(text):
+            self.repo.write("cases.py", text)
+            return self.repo.commit("edit")
+
+        start, one, two = ("def a():\n    return 1\n", "\ndef case_1():\n    check(1)\n",
+                           "\ndef case_2():\n    check(2)\n")
+        commit(start)
+        fix, neighbour, revert = commit(start + one), commit(start + two + one), commit(start + two)
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, neighbour, revert], "cases.py"), [fix, revert])
+        # The other way round: the neighbour goes first, then the fix.
+        base = commit(start + two + one)
+        fix = commit(start + two)
+        neighbour, revert = commit(start), commit(start + one)
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, neighbour, revert], "cases.py"), [fix, revert])
+        self.assertTrue(base)
+
     def test_a_revert_of_several_places_must_restore_all_of_them(self):
         lines = [f"line {i}\n" for i in range(30)]
 
@@ -420,7 +437,7 @@ class BuildTest(MiningTestBase):
         self.assertIn("+the fix", later)
         self.assertNotIn("+edited 0\n", later)
         self.assertIn("hunks shown, nearest to line 351", later)
-        self.assertLessEqual(len(later), 1501)
+        self.assertLessEqual(len(later), 1500)
 
     def test_one_long_hunk_keeps_the_text_that_replaced_the_thread_line(self):
         later = self.long_fix("".join(f"old {i}\n" for i in range(400)),
@@ -429,7 +446,7 @@ class BuildTest(MiningTestBase):
         self.assertIn("+new 300\n", later)
         self.assertNotIn("-old 0\n", later)
         self.assertIn("[lines left out]", later)
-        self.assertLessEqual(len(later), 1501)
+        self.assertLessEqual(len(later), 1500)
 
     def test_focus_diff_handles_short_diffs_and_one_overlong_line(self):
         head = "diff --git a/x b/x\n--- a/x\n+++ b/x\n"
@@ -464,6 +481,23 @@ class BuildTest(MiningTestBase):
         self.assertIn("[1 of 2 hunks shown", shown)
         self.assertNotIn("@@ -10", shown)
         self.assertIn("+new 40\n", shown)
+
+    def test_focus_diff_gives_a_long_replacement_the_room_a_short_line_leaves(self):
+        head = "--- a/x\n+++ b/x\n@@ -1,3 +1,3 @@\n a\n"
+        for old, new in (("short", "n" * 1800 + " end"), ("o" * 1700, "n" * 1800)):
+            with self.subTest(old=old[:5]):
+                diff = head + f"-{old}\n+{new}\n b\n" + " tail\n" * 400
+                shown = mine.focus_diff(diff, 2, 3400)
+                self.assertIn("-" + old[:5], shown)
+                self.assertIn("+nnn", shown)
+                self.assertLessEqual(len(shown), 3400)
+        self.assertIn("+" + "n" * 1800 + " end\n", mine.focus_diff(
+            head + "-short\n+" + "n" * 1800 + " end\n b\n" + " tail\n" * 400, 2, 3400))
+
+    def test_a_tiny_diff_cap_still_holds(self):
+        for cap in ("0", "30"):
+            _, _, _, [packet] = self.build([full_pr(self.repo)], "--severities", "P1,P2", "--diff-cap", cap)
+            self.assertLessEqual(len(packet["threads"][0]["later_diff"]), int(cap))
 
     def test_focus_diff_counts_only_git_lines(self):
         body = "".join(f"-old {i} a\u2028b\u2028c\n+new {i}\n" for i in range(1, 60))

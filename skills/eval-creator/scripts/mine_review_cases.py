@@ -147,21 +147,23 @@ def changed_ranges(repo_dir, old, new, path):
 
 
 def places(start, end, drift):
-    """Where lines start:end can stand after drift: possible new starts, none when drift changed the lines.
+    """Where lines start:end can stand after drift: possible new starts, for the caller to check.
 
     An empty range is the point where lines were deleted. When drift inserted or replaced text
-    around that point, every point in the new text is possible.
+    around that point, every point in the new text is possible. When drift overlaps other lines,
+    they can still be whole before or after it: git may report an insertion a few lines off
+    when the neighbouring blocks share a line.
     """
-    shift = 0
+    shift, possible = 0, set()
     for old_start, old_end, new_start, new_end in drift:
         if start == end and old_start <= start <= old_end:
-            return range(new_start, new_end + 1)
+            return set(range(new_start, new_end + 1))
         if old_start >= end:
             break
         if old_end > start:
-            return range(0)
+            possible.add(start + shift)
         shift = new_end - old_end
-    return range(start + shift, start + shift + 1)
+    return possible | {start + shift}
 
 
 def change_of(repo_dir, commit, path):
@@ -195,13 +197,13 @@ def undoes(repo_dir, earlier, later, path):
     # because every undone change so far shifted end by a fixed number of lines.
     reached, gained = {0}, 0
     for old_start, old_end, new_start, new_end in changed_ranges(repo_dir, f"{earlier}^", earlier, path):
-        restored, following = before[1][old_start:old_end], set()
+        restored, fixed, following = before[1][old_start:old_end], after[1][new_start:new_end], set()
         for place in places(new_start, new_end, drift):
             at = place + gained
-            if end[1][at:at + len(restored)] == restored and any(
+            if start[1][place:place + len(fixed)] == fixed and end[1][at:at + len(restored)] == restored and any(
                     point <= place and start[1][point:place] == end[1][point + gained:at] for point in reached):
-                following.add(place + new_end - new_start)
-        reached, gained = following, gained + len(restored) - (new_end - new_start)
+                following.add(place + len(fixed))
+        reached, gained = following, gained + len(restored) - len(fixed)
     return any(start[1][point:] == end[1][point + gained:] for point in reached)
 
 
@@ -258,10 +260,15 @@ def trim_hunk(hunk, line, cap):
             stop += 1
         if stop > end:  # the same relative position in the added lines
             anchors.append(end + (at - start) * (stop - end) // (end - start))
-    keep, share = set(), max((cap - len(head)) // len(anchors) - len(GAP), 0)
-    body = [text if len(text) <= share else text[:max(share - len(CUT), 0)] + CUT for text in body]
+    total = max(cap - len(head) - 2 * len(GAP), 0)
+    shortest = min(len(body[i]) for i in anchors)
+    width = max(total - shortest, total // 2) if len(anchors) > 1 else total
+    body = [text if len(text) <= width else text[:max(width - len(CUT), 0)] + CUT for text in body]
+    # The anchors come first; what is left of the cap shows the lines around them.
+    keep = set(anchors)
+    share = (total - sum(len(body[i]) for i in anchors)) // len(anchors)
     for anchor in anchors:
-        room, low, high = share, anchor - 1, anchor
+        room, low, high = share, anchor - 1, anchor + 1
         while True:
             grown = False
             for i in (high, low):
@@ -285,6 +292,7 @@ def focus_diff(diff, line, cap):
     A cut at the top of the file can drop the one hunk that fixed the finding, and the
     classifier then cannot tell whether it was fixed.
     """
+    cap = max(cap, 0)
     starts = [m.start() for m in re.finditer(r"^@@ ", diff, re.M)]
     if len(diff) <= cap or not starts or line is None:
         return diff[:cap]
@@ -504,8 +512,8 @@ def build_packet(pr, cfg):
             shown = focus_diff(net, line, cfg["diff_cap"] - len(title))
             later = f"{title}{shown}\n"
             if shown == net:
-                later = f"{later}Fix commits on this path:\n{commits}"[:cfg["diff_cap"]]
-            row["later_diff"] = later
+                later += f"Fix commits on this path:\n{commits}"
+            row["later_diff"] = later[:cfg["diff_cap"]]
             threads.append(row)
         else:
             row["excluded_reason"] = ("no author reply" if not replies else
