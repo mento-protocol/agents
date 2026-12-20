@@ -112,12 +112,15 @@ def commit_paths(repo_dir, sha):
 
 
 def patch_id(repo_dir, old, new, path):
-    """Git's stable patch id of one path's change from old to new, or None when nothing changed."""
+    """Git's patch id of one path's change from old to new, or None when nothing changed.
+
+    --verbatim keeps whitespace: two separate indentation changes are not a revert pair.
+    """
     diff = subprocess.run(["git", "-C", str(repo_dir), "diff", "--binary", old, new, "--", path],
                           capture_output=True)
     if diff.returncode != 0 or not diff.stdout.strip():
         return None
-    out = subprocess.run(["git", "-C", str(repo_dir), "patch-id", "--stable"], input=diff.stdout,
+    out = subprocess.run(["git", "-C", str(repo_dir), "patch-id", "--verbatim"], input=diff.stdout,
                          capture_output=True)
     return out.stdout.split()[0] if out.returncode == 0 and out.stdout.strip() else None
 

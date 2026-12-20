@@ -247,6 +247,19 @@ class BuildTest(MiningTestBase):
         self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, revert, unrelated], "queue.py"), [fix, revert])
         self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, unrelated], "queue.py"), [])
 
+    def test_two_separate_indentation_changes_are_not_a_revert(self):
+        self.repo.write("ws.py", "def f():\n  return 1\n")
+        start = self.repo.commit("two spaces")
+        self.repo.write("ws.py", "def f():\n    return 1\n")
+        four = self.repo.commit("four spaces")
+        self.repo.write("ws.py", "def f():\n\treturn 1\n")
+        tab = self.repo.commit("a tab")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [four, tab], "ws.py"), [])
+        self.repo.write("ws.py", "def f():\n    return 1\n")
+        back = self.repo.commit("back to four spaces")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [four, tab, back], "ws.py"), [tab, back])
+        self.assertTrue(start)
+
     def test_the_classifier_sees_the_net_change_first(self):
         _, _, _, [packet] = self.build([full_pr(self.repo)], "--severities", "P1,P2")
         later = packet["threads"][0]["later_diff"]
