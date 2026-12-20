@@ -11,6 +11,7 @@ import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures" / "mining"
@@ -333,6 +334,43 @@ class BuildTest(MiningTestBase):
                 self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, insert, revert], "gap.py"),
                                  [fix, revert])
 
+    def test_a_revert_between_two_reindented_neighbours_is_found(self):
+        self.repo.write("nest.py", "top\na\nrisky\nb\nend\n")
+        self.repo.commit("start")
+        self.repo.write("nest.py", "top\na\nb\nend\n")
+        fix = self.repo.commit("delete the risky line")
+        self.repo.write("nest.py", "top\n  a\n  b\nend\n")
+        reindent = self.repo.commit("reindent both neighbours")
+        self.repo.write("nest.py", "top\n  a\nrisky\n  b\nend\n")
+        revert = self.repo.commit("bring the risky line back")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, reindent, revert], "nest.py"), [fix, revert])
+
+    def test_a_revert_of_several_places_must_restore_all_of_them(self):
+        lines = [f"line {i}\n" for i in range(30)]
+
+        def commit(**edits):
+            text = list(lines)
+            for key, value in edits.items():
+                text[int(key[1:])] = value
+            self.repo.write("many.py", "".join(text))
+            return self.repo.commit(f"edit {edits}")
+
+        commit()
+        fix = commit(l3="one\ntwo\n", l12="", l25="three\n")
+        half = commit(l12="", l25="three\n")
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, half], "many.py"), [])
+        commit(l3="one\ntwo\n", l12="", l25="three\n")
+        undo = commit()
+        self.assertEqual(mine.reverted_commits(self.repo.dir, [fix, undo], "many.py"), [fix, undo])
+
+    def test_unrelated_edits_to_one_path_need_no_diff(self):
+        shas = []
+        for i in range(6):
+            self.repo.write("busy.py", f"version {i}\n")
+            shas.append(self.repo.commit(f"edit {i}"))
+        with mock.patch.object(mine, "changed_ranges", side_effect=AssertionError("no diff needed")):
+            self.assertEqual(mine.reverted_commits(self.repo.dir, shas[1:], "busy.py"), [])
+
     def test_removing_a_file_the_fix_added_is_a_revert(self):
         self.repo.write("guard.py", "guard\n")
         fix = self.repo.commit("add the guard")
@@ -373,7 +411,7 @@ class BuildTest(MiningTestBase):
         self.assertIn("+the fix", later)
         self.assertNotIn("+edited 0\n", later)
         self.assertIn("hunks shown, nearest to line 351", later)
-        self.assertLess(len(later), 1700)
+        self.assertLessEqual(len(later), 1501)
 
     def test_one_long_hunk_keeps_the_text_that_replaced_the_thread_line(self):
         later = self.long_fix("".join(f"old {i}\n" for i in range(400)),
@@ -382,15 +420,39 @@ class BuildTest(MiningTestBase):
         self.assertIn("+new 300\n", later)
         self.assertNotIn("-old 0\n", later)
         self.assertIn("[lines left out]", later)
-        self.assertLess(len(later), 1700)
+        self.assertLessEqual(len(later), 1501)
 
     def test_focus_diff_handles_short_diffs_and_one_overlong_line(self):
         head = "diff --git a/x b/x\n--- a/x\n+++ b/x\n"
         short = head + "@@ -1 +1 @@\n-a\n+b\n"
         self.assertEqual(mine.focus_diff(short, 1, 500), short)
         wide = head + "@@ -1 +1 @@\n-" + "a" * 900 + "\n+b\n"
-        self.assertLess(len(mine.focus_diff(wide, 1, 300)), 420)
+        self.assertLessEqual(len(mine.focus_diff(wide, 1, 300)), 300)
         self.assertEqual(mine.focus_diff(wide, None, 300), wide[:300])
+        self.assertEqual(mine.focus_diff(wide, 1, 20), wide[:20])
+
+    def test_focus_diff_clips_overlong_lines_at_the_thread(self):
+        pad = "x" * 2000
+        hunk = ("@@ -1,9 +1,9 @@\n" + "".join(f"-old {i} {pad}\n" for i in range(1, 10))
+                + "".join(f"+new {i} {pad}\n" for i in range(1, 10)))
+        shown = mine.focus_diff("--- a/x\n+++ b/x\n" + hunk, 8, 1500)
+        self.assertIn("-old 8 ", shown)
+        self.assertIn("+new 8 ", shown)
+        self.assertNotIn("-old 1 ", shown)
+        self.assertLessEqual(len(shown), 1500)
+
+    def test_focus_diff_counts_only_git_lines(self):
+        body = "".join(f"-old {i} a\u2028b\u2028c\n+new {i}\n" for i in range(1, 60))
+        shown = mine.focus_diff("--- a/x\n+++ b/x\n@@ -1,59 +1,59 @@\n" + body, 50, 500)
+        self.assertIn("-old 50 ", shown)
+
+    def test_a_thread_on_a_deleted_line_does_not_pick_hunks_by_its_line(self):
+        pr = full_pr(self.repo)
+        for item in pr["threads"]:
+            item["side"] = "LEFT"
+        with mock.patch.object(mine, "focus_diff", wraps=mine.focus_diff) as focus:
+            self.build([pr], "--severities", "P1,P2")
+        self.assertEqual({call.args[1] for call in focus.call_args_list}, {None})
 
     def test_a_fix_diff_that_is_not_utf8_does_not_abort_the_build(self):
         pr = full_pr(self.repo)

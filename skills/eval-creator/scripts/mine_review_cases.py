@@ -16,7 +16,6 @@ references/mining.md for the method and its limits.
 """
 import argparse
 import collections
-import functools
 import hashlib
 import json
 import os
@@ -41,7 +40,7 @@ SEARCH_QUERY = """query($q: String!, $after: String) {
 PR_FRAGMENT = """
  pr%(n)d: pullRequest(number: %(n)d) { number title url mergedAt author { login }
    commits(first: 100) { totalCount nodes { commit { oid parents(first: 2) { totalCount nodes { oid } } } } }
-   reviewThreads(first: 100) { totalCount nodes { isResolved path line originalLine
+   reviewThreads(first: 100) { totalCount nodes { isResolved path line originalLine diffSide
      comments(first: 50) { totalCount nodes { author { login __typename } createdAt body originalCommit { oid } } } } } }"""
 
 RUBRIC = """You sort code-review findings into eval labels. Input: one merged pull request, the
@@ -120,9 +119,6 @@ def git_bytes(repo_dir, *args):
     return result.stdout
 
 
-# Commits never change, so a read of one can be reused: several threads share a path, and each
-# later commit is compared with every earlier one.
-@functools.lru_cache(maxsize=256)
 def file_state(repo_dir, commit, path):
     """The path's (mode, lines) in a commit, or None when no file is there. Lines keep their newline."""
     entry = git_bytes(repo_dir, "ls-tree", "-z", "--full-tree", commit, "--", path)
@@ -150,24 +146,30 @@ def changed_ranges(repo_dir, old, new, path):
     return ranges
 
 
-def moved_by(start, end, drift, past_insertion):
-    """How many lines the range start:end moved through drift, or None when drift changed the range.
+def places(start, end, drift):
+    """Where lines start:end can stand after drift: possible new starts, none when drift changed the lines.
 
-    An insertion exactly at an empty range can count as before or after it; past_insertion picks.
+    An empty range is the point where lines were deleted. When drift inserted or replaced text
+    around that point, every point in the new text is possible.
     """
     shift = 0
     for old_start, old_end, new_start, new_end in drift:
-        if start == end == old_start == old_end:
-            before = past_insertion
-        elif old_end <= start:
-            before = True
-        elif old_start >= end:
-            before = False
-        else:
-            return None
-        if before:
-            shift += (new_end - new_start) - (old_end - old_start)
-    return shift
+        if start == end and old_start <= start <= old_end:
+            return range(new_start, new_end + 1)
+        if old_start >= end:
+            break
+        if old_end > start:
+            return range(0)
+        shift = new_end - old_end
+    return range(start + shift, start + shift + 1)
+
+
+def change_of(repo_dir, commit, path):
+    """How often each line was added (positive) or removed (negative); None stands for the file itself."""
+    before, after = (file_state(repo_dir, c, path) for c in (f"{commit}^", commit))
+    counts = collections.Counter([None, *after[1]] if after else [])
+    counts.subtract([None, *before[1]] if before else [])
+    return {line: n for line, n in counts.items() if n}
 
 
 def undoes(repo_dir, earlier, later, path):
@@ -188,32 +190,35 @@ def undoes(repo_dir, earlier, later, path):
         return False
     if before[1] == after[1]:
         return start[0] == after[0] and end[0] == before[0]
-    if len(end[1]) - len(start[1]) != len(before[1]) - len(after[1]):
-        return False  # cheap check first: an undo removes as many lines as the change added
-    changes = changed_ranges(repo_dir, f"{earlier}^", earlier, path)
     drift = changed_ranges(repo_dir, earlier, f"{later}^", path)
-    for past_insertion in (False, True):
-        lines = list(start[1])
-        for old_start, old_end, new_start, new_end in reversed(changes):
-            shift = moved_by(new_start, new_end, drift, past_insertion)
-            if shift is None:
-                return False
-            lines[new_start + shift:new_end + shift] = before[1][old_start:old_end]
-        if lines == end[1]:
-            return True
-    return False
+    # Walk both files together. Each reached point of start has one matching point in end,
+    # because every undone change so far shifted end by a fixed number of lines.
+    reached, gained = {0}, 0
+    for old_start, old_end, new_start, new_end in changed_ranges(repo_dir, f"{earlier}^", earlier, path):
+        restored, following = before[1][old_start:old_end], set()
+        for place in places(new_start, new_end, drift):
+            at = place + gained
+            if end[1][at:at + len(restored)] == restored and any(
+                    point <= place and start[1][point:place] == end[1][point + gained:at] for point in reached):
+                following.add(place + new_end - new_start)
+        reached, gained = following, gained + len(restored) - (new_end - new_start)
+    return any(start[1][point:] == end[1][point + gained:] for point in reached)
 
 
 def reverted_commits(repo_dir, shas, path):
     """Commits whose change to path a later commit in shas exactly undoes, with those reverts."""
     open_, reverted = [], []
     for sha in shas:
-        match = next((earlier for earlier in open_ if undoes(repo_dir, earlier, sha, path)), None)
+        change = change_of(repo_dir, sha, path)
+        inverse = {line: -n for line, n in change.items()}
+        # An undo has the inverse line counts, so most pairs need no diff. A commit that changed
+        # only the mode has no counts to compare.
+        match = next((e for e in open_ if (not e[1] or e[1] == inverse) and undoes(repo_dir, e[0], sha, path)), None)
         if match:
             open_.remove(match)
-            reverted += [match, sha]
+            reverted += [match[0], sha]
         else:
-            open_.append(sha)
+            open_.append((sha, change))
     return reverted
 
 
@@ -225,9 +230,12 @@ def hunk_distance(hunk, line):
     return max(first - line, line - last, 0)
 
 
+GAP, CUT = "[lines left out]\n", " [line cut]\n"
+
+
 def trim_hunk(hunk, line, cap):
     """The part of one hunk around an old-file line, and around the text that replaced that line."""
-    head, *body = hunk.splitlines(keepends=True)
+    head, *body = re.findall(r"[^\n]*\n|[^\n]+", hunk)  # splitlines also splits on characters git keeps
     number, at = int(re.match(r"@@ -(\d+)", head).group(1)), 0
     for i, text in enumerate(body):
         if text[0] in " -":
@@ -246,7 +254,8 @@ def trim_hunk(hunk, line, cap):
             stop += 1
         if stop > end:  # the same relative position in the added lines
             anchors.append(end + (at - start) * (stop - end) // (end - start))
-    keep, share = set(), (cap - len(head)) // len(anchors)
+    keep, share = set(), max((cap - len(head)) // len(anchors) - len(GAP), 0)
+    body = [text if len(text) <= share else text[:max(share - len(CUT), 0)] + CUT for text in body]
     for anchor in anchors:
         room, low, high = share, anchor - 1, anchor
         while True:
@@ -259,17 +268,15 @@ def trim_hunk(hunk, line, cap):
                     grown = True
             if not grown:
                 break
-    if not keep:  # one line alone is longer than the cap
-        return hunk[:cap]
     out, last = [head], -1
     for i in sorted(keep):
-        out += ["[lines left out]\n"] * (i != last + 1) + [body[i]]
+        out += [GAP] * (i != last + 1) + [body[i]]
         last = i
-    return "".join(out)
+    return "".join(out)[:cap]
 
 
 def focus_diff(diff, line, cap):
-    """Shorten one path's diff to about cap characters, keeping the hunks nearest to a line of the old file.
+    """Shorten one path's diff to at most cap characters, keeping the hunks nearest to a line of the old file.
 
     A cut at the top of the file can drop the one hunk that fixed the finding, and the
     classifier then cannot tell whether it was fixed.
@@ -278,14 +285,16 @@ def focus_diff(diff, line, cap):
     if len(diff) <= cap or not starts or line is None:
         return diff[:cap]
     hunks = [diff[a:b] for a, b in zip(starts, starts[1:] + [len(diff)])]
-    room, kept = cap - starts[0], {}
+    note = "[{} of {} hunks shown, nearest to line {}; a shown hunk can be shortened]\n"
+    room, kept = cap - starts[0] - len(note.format(len(hunks), len(hunks), line)), {}
+    if room <= 0:
+        return diff[:cap]
     for i in sorted(range(len(hunks)), key=lambda i: hunk_distance(hunks[i], line)):
         kept[i] = hunks[i] if len(hunks[i]) <= room else trim_hunk(hunks[i], line, room)
         room -= len(kept[i])
         if kept[i] != hunks[i] or room <= 0:
             break
-    note = f"[{len(kept)} of {len(hunks)} hunks shown, nearest to line {line}; a shown hunk can be shortened]\n"
-    return diff[:starts[0]] + note + "".join(kept[i] for i in sorted(kept))
+    return diff[:starts[0]] + note.format(len(kept), len(hunks), line) + "".join(kept[i] for i in sorted(kept))
 
 
 def changed_lines(repo_dir, base, head):
@@ -369,7 +378,7 @@ def normalize_pr(raw):
         truncated = truncated or comments["totalCount"] > len(comments["nodes"])
         out_threads.append({
             "path": thread["path"], "line": thread["originalLine"] or thread["line"],
-            "resolved": thread["isResolved"],
+            "side": thread.get("diffSide"), "resolved": thread["isResolved"],
             "comments": [{"login": (c["author"] or {}).get("login"), "kind": (c["author"] or {}).get("__typename"),
                           "at": c["createdAt"], "body": (c["body"] or "")[:BODY_CAP],
                           "commit": (c.get("originalCommit") or {}).get("oid")} for c in comments["nodes"]],
@@ -483,8 +492,10 @@ def build_packet(pr, cfg):
             commits = "".join(git(repo_dir, "show", "--format=commit %H", sha, "--", thread["path"]) or ""
                               for sha in fixes)
             title = "Net change from the reviewed commit to the merged head:\n"
-            # The net change starts at the reviewed commit, so the thread's line is a line of its old side.
-            shown = focus_diff(net, thread["line"], cfg["diff_cap"] - len(title))
+            # The net change starts at the reviewed commit, so the thread's line is a line of its old
+            # side. A thread on a deleted line counts lines of the base instead and gives no place.
+            line = None if thread.get("side") == "LEFT" else thread["line"]
+            shown = focus_diff(net, line, cfg["diff_cap"] - len(title))
             later = f"{title}{shown}\n"
             if shown == net:
                 later = f"{later}Fix commits on this path:\n{commits}"[:cfg["diff_cap"]]
