@@ -60,7 +60,7 @@ push_bound_refspec() {
 # ancestry the commit objects lack or contact an unbound remote. Git older than
 # 2.45 rejects --no-lazy-fetch, so the proof fails closed there.
 # Without --lease, change nothing.
-push_lease_args() {
+_push_lease_args() {
 	local want=$1 status
 	[[ -n $PUSH_LEASE ]] || return 0
 	GIT_GRAFT_FILE=/dev/null git -C "$ROOT" --no-replace-objects --no-lazy-fetch \
@@ -99,7 +99,7 @@ push() {
 		drift "push URL of $remote no longer serves $(state_value HEAD_REPO)"
 	transport_config_check
 	push_bound_refspec
-	push_lease_args "$(state_value HEAD_OID)"
+	_push_lease_args "$(state_value HEAD_OID)"
 	git -C "$ROOT" "${GIT_TRANSPORT_OVERRIDES[@]}" "${args[@]}" -- "$remote" "$refspec"
 	status=$?
 	if [[ $status != "0" ]]; then
