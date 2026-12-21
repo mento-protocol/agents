@@ -121,6 +121,12 @@ A PR is eligible only when every one of these holds on its exact head:
   `49699333` (`dependabot[bot]`) and a verified signature. A head with a
   repair commit, a base merge or any other commit from the agent or anyone
   else is not eligible: that code needs a human's review.
+- **Dependabot's pushes only.** A commit's author can be set by whoever makes
+  it, so also read the branch's push history:
+  `gh api -X GET --paginate repos/<owner>/<repo>/activity -f ref=refs/heads/<head branch>`.
+  Every entry's `actor.id` is `49699333`, and the newest entry's `after` is
+  the current head. Any other actor, a missing or mismatched newest entry, or
+  a failed read makes the PR not eligible; flag it for a human.
 - **No production infrastructure.** The hard boundary on approving
   production-infrastructure changes still holds; a PR it covers is not eligible.
 - **High confidence.** Research recorded high confidence in the update.
@@ -194,9 +200,11 @@ only.
 
 A later run can find an approval the approver already gave, for example after
 step 3 stopped or a run ended between approval and merge. Before merging on
-it, require that the approval's `commit_id` equals the current head, then run
-every grant check and eligibility rule above again, except "no earlier
-approval at this head". If any fails, including a grant since revoked or
+it, require that the approval's `commit_id` equals the current head and that
+a fresh ALL CLEAR result for that head is fully clear, with no unmet gate.
+Then run every grant check and eligibility rule above again, except "only the
+approval is missing" and "no earlier approval at this head", which the
+existing approval already answers. If any fails, including a grant since revoked or
 expired, do not merge on that approval: report it and flag the PR for a
 human.
 

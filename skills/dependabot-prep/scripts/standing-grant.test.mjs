@@ -58,6 +58,13 @@ test("an approval by the agent counts only while a grant covers it", () => {
   assert.match(SKILL, /An approval by this run's own identity counts/);
   const existing = section(GRANT, "Merging on an existing grant approval");
   assert.match(existing, /`commit_id` equals the current head/);
+  // A resumed run needs a fully clear result; the approval it gave already
+  // satisfied the gate, so "only the approval is missing" cannot hold.
+  assert.match(existing, /is fully clear, with no unmet gate\./);
+  assert.match(
+    existing,
+    /except "only the\napproval is missing" and "no earlier approval at this head"/,
+  );
   assert.match(existing, /since revoked or\nexpired/);
 });
 
@@ -129,6 +136,13 @@ test("majors, low confidence and the human tier stay excluded and flagged", () =
   assert.match(eligible, /container\n {2}image's major tag/);
   assert.match(eligible, /\*\*Dependabot's commits only\.\*\*/);
   assert.match(eligible, /author ID\n {2}`49699333`/);
+  assert.match(eligible, /\*\*Dependabot's pushes only\.\*\*/);
+  assert.match(
+    eligible,
+    /repos\/<owner>\/<repo>\/activity -f ref=refs\/heads\/<head branch>/,
+  );
+  assert.match(eligible, /Every entry's `actor\.id` is `49699333`/);
+  assert.match(eligible, /a failed read makes the PR not eligible/);
   assert.match(eligible, /not counting any by the\n {4}approver/);
   assert.match(eligible, /these checks have nothing to read\n {2}and pass/);
   assert.match(eligible, /\*\*High confidence\.\*\*/);
