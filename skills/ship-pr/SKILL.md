@@ -379,11 +379,11 @@ A direct push does not go through `resolve` and `push`, because `resolve` refuse
 For the PR route, **confirm identity** — `repo-trust-preflight.sh published --state <file>
 [--pr <N>]` must exit 0. It requires the PR's base repository and base branch and its head repository
 and branch to be the bound ones, and its `headRefOid` to equal `git rev-parse HEAD`. Pass `--pr` for
-a PR created in this run. Unconfirmed head is a blocker, not a footnote. Never `--force`; the only
-lease is `push --lease`. On a plain push's non-fast-forward (usually a collaborator or bot pushed):
-fetch, merge **once** keeping both sides and published review anchors, re-validate the files the
-reconciliation touched, run `resolve` again and retry the push once, then stop. Never discard the
-other side. Never retry a failed `push --lease`; follow its runbook (Dependabot: re-read, reconcile).
+a PR created in this run. Unconfirmed head is a blocker, not a footnote. Never `--force`; ordinary PR
+publication's only lease is `push --lease` (user-approved replays: [stacked](references/stacked-pull-requests.md)).
+On a plain push's non-fast-forward (a collaborator or bot pushed): fetch, merge **once** keeping both
+sides and review anchors, re-validate what it touched, `resolve` again, retry the push once, then stop.
+Never discard the other side. Never retry a failed `push --lease`; follow its runbook (Dependabot: re-read, reconcile).
 
 On the PR route, never create a draft PR: draft state suppresses
 automatic code review. Do not pass `--draft` to `gh pr create`. If the work cannot

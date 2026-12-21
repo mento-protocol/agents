@@ -52,7 +52,7 @@
 #                       the remote head branch as last observed. Refuses unless
 #                       the bound commit descends from OLD (a fast-forward) in
 #                       the real local commit graph (no replace refs, grafts or
-#                       lazy fetch), and makes git reject a branch update
+#                       lazy fetch; needs git 2.45+), and makes git reject a branch update
 #                       unless the remote branch is still OLD. Without it the
 #                       push carries no lease.
 #
@@ -67,13 +67,13 @@
 #      maintainer edits off on a fork PR (published), a first
 #      publication onto the base or default branch, ambiguous target,
 #      checkout-local transport commands in git config, a push --lease whose
-#      bound commit does not descend from the lease or whose checkout has a
-#      grafts file
+#      bound commit does not descend from the lease
 #   2  usage error
 #   3  drift: a remote URL, a retained ref, or a GitHub branch OID changed
 #      since the pin, or the fetched OID differs from what GitHub reports
 #   4  unknown: a git or GitHub read failed; a failed read is never a pass;
-#      the --lease commit is not in the checkout (nothing was pushed)
+#      the --lease commit is not in the checkout, or git is older than 2.45
+#      (nothing was pushed)
 #   5  push only: the checks passed and `git push` itself failed, for example
 #      on a non-fast-forward or a branch update the --lease rejected
 #

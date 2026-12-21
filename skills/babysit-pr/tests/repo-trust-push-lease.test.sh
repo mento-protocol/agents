@@ -91,7 +91,7 @@ run_preflight 1 push --state "$STATE" --lease "$C3"
 expect_out "TRUST_REFUSED $C2 does not descend from the lease $C3" "replace ref"
 [[ ! -f "$FX/push.log" ]] || fail "replace ref: ran git push"
 
-# A legacy grafts file is refused outright, before any push.
+# A legacy grafts file cannot fake it either, wherever git would find it.
 reset_fixture
 "$REAL_GIT" -C "$WORK" checkout -q -b side main
 printf 'side\n' >>"$WORK/file"
@@ -100,10 +100,28 @@ C3=$("$REAL_GIT" -C "$WORK" rev-parse HEAD)
 "$REAL_GIT" -C "$WORK" checkout -q feature
 mkdir -p "$WORK/.git/info"
 printf '%s %s\n' "$C2" "$C3" >"$WORK/.git/info/grafts"
+"$REAL_GIT" -C "$WORK" -c advice.graftFileDeprecated=false merge-base --is-ancestor "$C3" "$C2" ||
+	fail "grafts fixture: expected plain git to see the grafted ancestry"
 run_preflight 1 push --state "$STATE" --lease "$C3"
-expect_out "TRUST_REFUSED a grafts file" "grafts file"
+expect_out "TRUST_REFUSED $C2 does not descend from the lease $C3" "grafts file"
 expect_out "nothing was pushed" "grafts file"
 [[ ! -f "$FX/push.log" ]] || fail "grafts file: ran git push"
+
+# A caller's relative GIT_GRAFT_FILE resolves inside the checkout (git -C runs
+# there), so invoke from outside it: the override must still be ignored.
+rm -f "$WORK/.git/info/grafts"
+printf '%s %s\n' "$C2" "$C3" >"$WORK/rel-grafts"
+GIT_GRAFT_FILE=rel-grafts "$REAL_GIT" -C "$WORK" -c advice.graftFileDeprecated=false \
+	merge-base --is-ancestor "$C3" "$C2" ||
+	fail "relative grafts fixture: expected git -C to honor the relative graft file"
+set +e
+(cd "$TMP_DIR" && GIT_GRAFT_FILE=rel-grafts PATH="$TRUST_BIN:$PATH" /bin/bash "$PREFLIGHT" \
+	push --state "$STATE" --lease "$C3") >"$OUT" 2>&1
+status=$?
+set -e
+[[ $status == 1 ]] || fail "relative grafts: expected exit 1, got $status"
+expect_out "TRUST_REFUSED $C2 does not descend from the lease $C3" "relative grafts"
+[[ ! -f "$FX/push.log" ]] || fail "relative grafts: ran git push"
 
 # --- A lease commit the checkout does not have cannot be proven. -------------
 # In a partial clone, git would lazily fetch a missing object from the promisor
@@ -129,7 +147,7 @@ rm -rf "$TMP_DIR/lazy-probe"
 run_preflight 4 push --state "$STATE" --lease "$C4"
 expect_out "TRUST_UNKNOWN lease commit $C4 is not in the checkout" "partial clone"
 [[ ! -f "$FX/push.log" ]] || fail "partial clone: ran git push"
-! GIT_NO_LAZY_FETCH=1 "$REAL_GIT" -C "$WORK" cat-file -e "$C4^{commit}" 2>/dev/null ||
+! "$REAL_GIT" -C "$WORK" --no-lazy-fetch cat-file -e "$C4^{commit}" 2>/dev/null ||
 	fail "partial clone: the lease commit was fetched from the promisor remote"
 
 reset_fixture
