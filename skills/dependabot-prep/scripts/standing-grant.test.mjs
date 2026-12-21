@@ -118,6 +118,7 @@ test("the approval counts only for the head and only where it suffices", () => {
     "required_approving_review_count",
     "require_last_push_approval",
     "require_code_owner_review",
+    "required_reviewers",
   ]) {
     assert.match(eligible, new RegExp("`" + setting + "`"), setting);
   }

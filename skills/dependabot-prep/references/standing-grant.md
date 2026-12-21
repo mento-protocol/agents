@@ -125,6 +125,13 @@ A PR is eligible only when every one of these holds on its exact head:
   - Where `require_code_owner_review` is true, the base's `CODEOWNERS` names
     no owner for any changed path, or names the approver itself for every
     path it covers. A team owner or an unreadable file fails this check.
+  - No `required_reviewers` entry in the rule matches a changed path. Such an
+    entry needs a named team's approval, and nothing here proves the
+    approver belongs to that team.
+
+  GitHub dismisses a stale approval when the PR's diff changes, not on every
+  new head. A later push that leaves the diff unchanged keeps the approval,
+  as it would a human's: the change it approves is the one checked here.
 
   Classic branch protection cannot be read this way. When review tiers'
   readback shows it applies, the PR is not eligible.
