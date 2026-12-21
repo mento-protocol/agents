@@ -13,9 +13,9 @@ check_summary() {
 	jq -e --arg author "$author" --argjson expected "$expected" \
 		"$CODEX_REVIEW_SUMMARY_JQ"' {user:{login:$author},body:.body}
       | ('"$change"') | codex_review_summary == $expected' "$fixture" >/dev/null || {
-		echo "Codex summary shape: FAIL $label" >&2
-		exit 1
-	}
+			echo "Codex summary shape: FAIL $label" >&2
+			exit 1
+		}
 	checks=$((checks + 1))
 }
 

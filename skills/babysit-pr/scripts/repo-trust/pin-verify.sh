@@ -82,7 +82,7 @@ verify_pr_binding() {
 	[[ $base_ref == "$(state_value BASE_REF)" ]] ||
 		drift "PR #$pr now targets $base_ref, not the pinned base $(state_value BASE_REF)"
 	[[ $head_ref == "$(state_value HEAD_REF)" && $cross == "false" &&
-	"$(lower "$owner/$name")" == "$(lower "$(state_value HEAD_REPO)")" ]] ||
+		"$(lower "$owner/$name")" == "$(lower "$(state_value HEAD_REPO)")" ]] ||
 		drift "PR #$pr head is now $owner/$name:$head_ref (cross-repository: $cross), not the pinned $(state_value HEAD_REPO):$(state_value HEAD_REF)"
 }
 
