@@ -53,13 +53,25 @@ push_bound_refspec() {
 # With --lease OLD, add an exact-ref lease to the caller's push arguments, after
 # proving that the bound commit $1 descends from OLD. A matching lease alone
 # would let git replace the branch with unrelated history; the ancestry check
-# keeps the push a fast-forward. Without --lease, change nothing.
+# keeps the push a fast-forward. The proof reads the real local commit graph
+# only: no replacement refs (--no-replace-objects), no grafts file, and no lazy
+# fetch from a promisor remote (GIT_NO_LAZY_FETCH), since any of them could make
+# git report an ancestry the commit objects lack or contact an unbound remote.
+# Without --lease, change nothing.
 push_lease_args() {
-	local want=$1 status
+	local want=$1 status grafts
 	[[ -n $PUSH_LEASE ]] || return 0
-	git -C "$ROOT" cat-file -e "$PUSH_LEASE^{commit}" 2>/dev/null ||
+	grafts=${GIT_GRAFT_FILE:-}
+	if [[ -z $grafts ]]; then
+		grafts=$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) ||
+			unknown "cannot read the git directory to check for grafts; nothing was pushed"
+		grafts=$grafts/info/grafts
+	fi
+	[[ ! -e $grafts ]] ||
+		refuse "a grafts file ($grafts) can rewrite ancestry, so the lease cannot be proven; nothing was pushed"
+	GIT_NO_LAZY_FETCH=1 git -C "$ROOT" --no-replace-objects cat-file -e "$PUSH_LEASE^{commit}" 2>/dev/null ||
 		unknown "lease commit $PUSH_LEASE is not in the checkout; fetch the head branch, then resolve again; nothing was pushed"
-	git -C "$ROOT" merge-base --is-ancestor "$PUSH_LEASE" "$want" 2>/dev/null
+	GIT_NO_LAZY_FETCH=1 git -C "$ROOT" --no-replace-objects merge-base --is-ancestor "$PUSH_LEASE" "$want" 2>/dev/null
 	status=$?
 	case "$status" in
 	0) ;;

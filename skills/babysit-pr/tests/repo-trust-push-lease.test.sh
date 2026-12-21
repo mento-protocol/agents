@@ -75,7 +75,63 @@ expect_out "TRUST_REFUSED $C2 does not descend from the lease $C3" "non-descenda
 expect_out "nothing was pushed" "non-descendant"
 [[ ! -f "$FX/push.log" ]] || fail "non-descendant: ran git push"
 
+# --- Rewritten local history cannot fake the ancestry. ------------------------
+# A replacement ref that grafts C3 under C2 makes plain git report C2 as a
+# descendant of C3; the proof must read the real commit objects.
+reset_fixture
+"$REAL_GIT" -C "$WORK" checkout -q -b side main
+printf 'side\n' >>"$WORK/file"
+"$REAL_GIT" -C "$WORK" commit -qam side
+C3=$("$REAL_GIT" -C "$WORK" rev-parse HEAD)
+"$REAL_GIT" -C "$WORK" checkout -q feature
+"$REAL_GIT" -C "$WORK" replace --graft "$C2" "$C3"
+"$REAL_GIT" -C "$WORK" merge-base --is-ancestor "$C3" "$C2" ||
+	fail "replace fixture: expected plain git to see the grafted ancestry"
+run_preflight 1 push --state "$STATE" --lease "$C3"
+expect_out "TRUST_REFUSED $C2 does not descend from the lease $C3" "replace ref"
+[[ ! -f "$FX/push.log" ]] || fail "replace ref: ran git push"
+
+# A legacy grafts file is refused outright, before any push.
+reset_fixture
+"$REAL_GIT" -C "$WORK" checkout -q -b side main
+printf 'side\n' >>"$WORK/file"
+"$REAL_GIT" -C "$WORK" commit -qam side
+C3=$("$REAL_GIT" -C "$WORK" rev-parse HEAD)
+"$REAL_GIT" -C "$WORK" checkout -q feature
+mkdir -p "$WORK/.git/info"
+printf '%s %s\n' "$C2" "$C3" >"$WORK/.git/info/grafts"
+run_preflight 1 push --state "$STATE" --lease "$C3"
+expect_out "TRUST_REFUSED a grafts file" "grafts file"
+expect_out "nothing was pushed" "grafts file"
+[[ ! -f "$FX/push.log" ]] || fail "grafts file: ran git push"
+
 # --- A lease commit the checkout does not have cannot be proven. -------------
+# In a partial clone, git would lazily fetch a missing object from the promisor
+# remote. The proof stays local: exit 4, and the object is still not fetched.
+reset_fixture
+LAZY="$TMP_DIR/lazy.git"
+rm -rf "$LAZY" "$TMP_DIR/lazy-src"
+"$REAL_GIT" clone -q "$WORK" "$TMP_DIR/lazy-src"
+printf 'lazy\n' >>"$TMP_DIR/lazy-src/file"
+"$REAL_GIT" -C "$TMP_DIR/lazy-src" -c user.name=t -c user.email=t@example.com commit -qam lazy
+C4=$("$REAL_GIT" -C "$TMP_DIR/lazy-src" rev-parse HEAD)
+"$REAL_GIT" clone -q --bare "$TMP_DIR/lazy-src" "$LAZY"
+"$REAL_GIT" -C "$LAZY" config uploadpack.allowAnySHA1InWant true
+"$REAL_GIT" -C "$WORK" config core.repositoryformatversion 1
+"$REAL_GIT" -C "$WORK" config extensions.partialClone lazy
+"$REAL_GIT" -C "$WORK" config remote.lazy.url "file://$LAZY"
+"$REAL_GIT" -C "$WORK" config remote.lazy.promisor true
+# Probe a copy: a git wrapper that forces offline reads would hide the fetch.
+cp -R "$WORK" "$TMP_DIR/lazy-probe"
+"$REAL_GIT" -C "$TMP_DIR/lazy-probe" cat-file -e "$C4^{commit}" 2>/dev/null ||
+	printf '# note: this git does not lazy-fetch, so the partial-clone case is weak here\n'
+rm -rf "$TMP_DIR/lazy-probe"
+run_preflight 4 push --state "$STATE" --lease "$C4"
+expect_out "TRUST_UNKNOWN lease commit $C4 is not in the checkout" "partial clone"
+[[ ! -f "$FX/push.log" ]] || fail "partial clone: ran git push"
+! GIT_NO_LAZY_FETCH=1 "$REAL_GIT" -C "$WORK" cat-file -e "$C4^{commit}" 2>/dev/null ||
+	fail "partial clone: the lease commit was fetched from the promisor remote"
+
 reset_fixture
 run_preflight 4 push --state "$STATE" --lease 0123456789abcdef0123456789abcdef01234567
 expect_out "TRUST_UNKNOWN lease commit 0123456789abcdef0123456789abcdef01234567 is not in the checkout" "unknown lease commit"
@@ -114,11 +170,12 @@ run_preflight 3 push --state "$STATE" --lease "$C1"
 expect_out "TRUST_DRIFT HEAD is" "moved HEAD with lease"
 [[ ! -f "$FX/push.log" ]] || fail "moved HEAD with lease: ran git push"
 
-# A lease the remote rejects (the branch moved) is a failed git push.
+# A failing git push (the mock fails whatever the remote holds) surfaces as
+# exit 5. This covers error propagation only; git itself enforces the lease.
 reset_fixture
 : >"$FX/push.fail"
 run_preflight 5 push --state "$STATE" --lease "$C1"
-expect_out "TRUST_PUSH_FAILED git push exited 1" "rejected lease"
+expect_out "TRUST_PUSH_FAILED git push exited 1" "push error propagation"
 
 # --- Without --lease the push is unchanged: no lease option at all. ----------
 reset_fixture

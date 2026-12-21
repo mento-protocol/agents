@@ -50,9 +50,11 @@
 #   --set-upstream      push only: set the upstream of the current branch
 #   --lease OLD         push only: OLD is the full 40-character lowercase SHA of
 #                       the remote head branch as last observed. Refuses unless
-#                       the bound commit descends from OLD (a fast-forward), and
-#                       makes git reject the push unless the remote branch is
-#                       still OLD. Without it the push carries no lease.
+#                       the bound commit descends from OLD (a fast-forward) in
+#                       the real local commit graph (no replace refs, grafts or
+#                       lazy fetch), and makes git reject a branch update
+#                       unless the remote branch is still OLD. Without it the
+#                       push carries no lease.
 #
 # Output: `KEY=value` lines, then one verdict line: `TRUST_OK`,
 # `TRUST_REFUSED <reason>`, `TRUST_DRIFT <reason>`, or `TRUST_UNKNOWN <reason>`.
@@ -65,14 +67,15 @@
 #      maintainer edits off on a fork PR (published), a first
 #      publication onto the base or default branch, ambiguous target,
 #      checkout-local transport commands in git config, a push --lease whose
-#      bound commit does not descend from the lease
+#      bound commit does not descend from the lease or whose checkout has a
+#      grafts file
 #   2  usage error
 #   3  drift: a remote URL, a retained ref, or a GitHub branch OID changed
 #      since the pin, or the fetched OID differs from what GitHub reports
 #   4  unknown: a git or GitHub read failed; a failed read is never a pass;
-#      the --lease commit is not in the checkout
+#      the --lease commit is not in the checkout (nothing was pushed)
 #   5  push only: the checks passed and `git push` itself failed, for example
-#      on a non-fast-forward or a remote branch that moved off the --lease
+#      on a non-fast-forward or a branch update the --lease rejected
 #
 # Bash 3.2 compatible, like babysit-prs.sh.
 

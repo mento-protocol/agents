@@ -356,11 +356,11 @@ It also re-checks, in the same process, that the bound remote's effective push U
 `pushInsteadOf` and `insteadOf`) is still the canonical URL of the head repository, and that no
 checkout-local transport command or `http.*` / `remote.<name>.proxy` override is configured. Then,
 only while HEAD is the commit `resolve` bound (`HEAD_OID`), it runs `git push <PUSH_REMOTE>
-<HEAD_OID>:refs/heads/<head branch>`, with the user's hooks. Exit 3, 1 or 4: nothing was pushed.
-Exit 5 means `git push` itself failed, for example on a non-fast-forward or a broken lease.
-`--lease <old-head-sha>` (the full PR head SHA as last observed) gives an exact observed-head lease,
-as Dependabot PRs need: `push` refuses unless `HEAD_OID` descends from it (a fast-forward), then
-adds `--force-with-lease=refs/heads/<head branch>:<old-head-sha>`, so a moved branch is rejected.
+<HEAD_OID>:refs/heads/<head branch>`, with the user's hooks. Exit 1, 3 or 4 means nothing was pushed
+unless the output says `pushed ... but cannot set the upstream`. Exit 5: `git push` itself failed.
+`--lease <old-head-sha>` (full PR head SHA as last observed; Dependabot PRs need it) refuses unless
+`HEAD_OID` descends from it in the real local commit graph, then adds
+`--force-with-lease=refs/heads/<head branch>:<old-head-sha>`: git rejects a moved branch's update.
 
 `resolve` refuses a cross-repository first publication (a fork checkout with no PR) before any push.
 Opt in with `--fork-of <BASE_REPO>` only when the user or a trusted rule says to publish from the
@@ -378,12 +378,12 @@ A direct push does not go through `resolve` and `push`, because `resolve` refuse
 
 For the PR route, **confirm identity** — `repo-trust-preflight.sh published --state <file>
 [--pr <N>]` must exit 0. It requires the PR's base repository and base branch and its head repository
-and branch to be the bound ones, and its
-`headRefOid` to equal `git rev-parse HEAD`. Pass `--pr` for a PR created in this run. Unconfirmed
-head is a blocker, not a footnote. Never `--force` /
-`--force-with-lease`. On non-fast-forward (usually a collaborator or bot pushed): fetch,
-merge **once** keeping both sides and published review anchors, re-validate the files the reconciliation
-touched, run `resolve` again and retry the push once, then stop. Never discard the other side.
+and branch to be the bound ones, and its `headRefOid` to equal `git rev-parse HEAD`. Pass `--pr` for
+a PR created in this run. Unconfirmed head is a blocker, not a footnote. Never `--force`; the only
+lease is `push --lease`. On a plain push's non-fast-forward (usually a collaborator or bot pushed):
+fetch, merge **once** keeping both sides and published review anchors, re-validate the files the
+reconciliation touched, run `resolve` again and retry the push once, then stop. Never discard the
+other side. Never retry a failed `push --lease`; follow its runbook (Dependabot: re-read, reconcile).
 
 On the PR route, never create a draft PR: draft state suppresses
 automatic code review. Do not pass `--draft` to `gh pr create`. If the work cannot
