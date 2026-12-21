@@ -72,7 +72,7 @@
 #   3  drift: a remote URL, a retained ref, or a GitHub branch OID changed
 #      since the pin, or the fetched OID differs from what GitHub reports
 #   4  unknown: a git or GitHub read failed; a failed read is never a pass;
-#      the --lease commit is not in the checkout, or git is older than 2.45
+#      the --lease commit is not a commit in the checkout, or git is older than 2.45
 #      (these lease failures push nothing; `push --set-upstream` can also
 #      exit 4 after a successful push when it cannot set the upstream)
 #   5  push only: the checks passed and `git push` itself failed, for example

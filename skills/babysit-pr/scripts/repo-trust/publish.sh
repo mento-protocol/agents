@@ -65,7 +65,7 @@ _push_lease_args() {
 	[[ -n $PUSH_LEASE ]] || return 0
 	GIT_GRAFT_FILE=/dev/null git -C "$ROOT" --no-replace-objects --no-lazy-fetch \
 		cat-file -e "$PUSH_LEASE^{commit}" 2>/dev/null ||
-		unknown "lease commit $PUSH_LEASE is not in the checkout, or this git (needs 2.45+) cannot read it offline; fetch the head branch, then resolve again; nothing was pushed"
+		unknown "lease commit $PUSH_LEASE is not a commit in the checkout (missing, not a commit, or unreadable offline by this git, which needs 2.45+); fetch the head branch, then resolve again; nothing was pushed"
 	GIT_GRAFT_FILE=/dev/null git -C "$ROOT" --no-replace-objects --no-lazy-fetch \
 		merge-base --is-ancestor "$PUSH_LEASE" "$want" 2>/dev/null
 	status=$?

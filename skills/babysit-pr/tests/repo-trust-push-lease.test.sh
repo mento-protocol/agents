@@ -150,21 +150,21 @@ rm -rf "$TMP_DIR/lazy-probe"
 [[ $LAZY_CONTROL == 1 ]] ||
 	printf 'ok # SKIP partial clone: %s does not lazy-fetch, so --no-lazy-fetch is not exercised here\n' "$REAL_GIT"
 run_preflight 4 push --state "$STATE" --lease "$C4"
-expect_out "TRUST_UNKNOWN lease commit $C4 is not in the checkout" "partial clone"
+expect_out "TRUST_UNKNOWN lease commit $C4 is not a commit in the checkout" "partial clone"
 [[ ! -f "$FX/push.log" ]] || fail "partial clone: ran git push"
 ! "$REAL_GIT" -C "$WORK" --no-lazy-fetch cat-file -e "$C4^{commit}" 2>/dev/null ||
 	fail "partial clone: the lease commit was fetched from the promisor remote"
 
 reset_fixture
 run_preflight 4 push --state "$STATE" --lease 0123456789abcdef0123456789abcdef01234567
-expect_out "TRUST_UNKNOWN lease commit 0123456789abcdef0123456789abcdef01234567 is not in the checkout" "unknown lease commit"
+expect_out "TRUST_UNKNOWN lease commit 0123456789abcdef0123456789abcdef01234567 is not a commit in the checkout" "unknown lease commit"
 [[ ! -f "$FX/push.log" ]] || fail "unknown lease commit: ran git push"
 
 # A lease that names a tree, not a commit, is not a commit either.
 reset_fixture
 TREE=$("$REAL_GIT" -C "$WORK" rev-parse "$C1^{tree}")
 run_preflight 4 push --state "$STATE" --lease "$TREE"
-expect_out "TRUST_UNKNOWN lease commit $TREE is not in the checkout" "tree as lease"
+expect_out "TRUST_UNKNOWN lease commit $TREE is not a commit in the checkout" "tree as lease"
 [[ ! -f "$FX/push.log" ]] || fail "tree as lease: ran git push"
 
 # --- The lease is a full lowercase SHA, and for push only. -------------------
