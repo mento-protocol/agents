@@ -130,7 +130,10 @@ chmod +x "$FAKE_CLAUDE"
 
 pushd "$REPO" >/dev/null
 mkdir -p "$TEST_ROOT/claude" .claude
-printf '.claude/\n' >>.git/info/exclude
+# Ask git for the path: a git init template may omit info/, and .git is a file in a linked worktree.
+EXCLUDE_FILE=$(git rev-parse --git-path info/exclude)
+mkdir -p "$(dirname "$EXCLUDE_FILE")"
+printf '.claude/\n' >>"$EXCLUDE_FILE"
 SCAN_ARGV="$TEST_ROOT/scan-argv"
 RUN_ENV=(env -i PATH="$TEST_ROOT/bin:$PATH" HOME="$HOME" CLAUDE_CONFIG_DIR="$TEST_ROOT/claude"
 	FAKE_ARGV="$SCAN_ARGV" CLAUDE_SECURITY_CLAUDE_BIN="$FAKE_CLAUDE")
