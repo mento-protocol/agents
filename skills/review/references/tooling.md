@@ -146,9 +146,13 @@ env -u CODEX_API_KEY codex exec review --base <base> -m <sol-model> -c 'model_re
 - To give the pass instructions of your own with `--base` (for example which
   files the change imports verbatim), pass them as a configuration value,
   because Codex refuses a prompt argument next to `--base`:
-  `-c "developer_instructions='<instructions>'"`. The single quotes make the
-  value a TOML literal string, so the instructions must not contain one.
-  The run stays in review mode and follows them as extra instructions. Do not
+  `-c 'developer_instructions="<instructions>"'`. The outer single quotes keep
+  the shell from expanding `$` or backticks in the text; the inner double
+  quotes make it a TOML string. So the instructions must contain no single
+  quote, double quote or backslash. The value replaces any
+  `developer_instructions` in the Codex configuration for this run: include
+  that text too if you rely on it. The run stays in review mode and follows
+  the instructions alongside its own. Do not
   switch to plain `codex exec` with the diff range in the prompt instead: that
   is not the measured review mode.
 - Run it from a working tree that is exactly the pinned target: a clean
@@ -169,11 +173,12 @@ xargs -0 shasum -a 256`). A change in any recorded value invalidates the
   diff). Start this skill's own pass only after it exits, with its findings in
   hand, as the measurement ran it; pinning the target and reading the diff
   meanwhile is fine. Success is a nonempty completed report: Codex exits 0 even
-  on provider failure. A run whose stderr log shows only connection retries
-  (`Reconnecting`, for example after `HTTP CONNECT failed with status 407`
-  from an authenticating proxy) keeps the proxy credential it started with,
-  so waiting does not help: stop it and treat it as no completed report. A
-  new shell with a fresh credential can run the pass again. A completed
+  on provider failure. A run whose stderr log repeats
+  `HTTP CONNECT failed with status 407` (an authenticating proxy refused its
+  credential) keeps the credential it started with, so waiting does not help:
+  stop it and treat it as no completed report. A new shell with a fresh
+  credential can run the pass again. Other retries (`Reconnecting` alone) can
+  recover; for those the timeout above applies. A completed
   report that lists no findings is valid (the first half found nothing); empty output or a timeout is incomplete coverage
   ("Combining two sources" below), and the report then carries the line under
   "When Codex is unavailable".
