@@ -52,12 +52,15 @@ or print tokens or copy production secrets into checkouts. The bundled
 - A scheduled job must explicitly name the repository and write/audit task.
   Installing a skill does not authorize scheduled writes.
 - Standing authorization remains effective across workers, resumptions and
-  scheduled runs in its stated scope. Do not require an opt-in flag, a separate
+  scheduled runs in its stated scope. A merge needs no opt-in flag, separate
   exception record or renewed per-PR merge permission. An applicable user grant
   satisfies an ordinary merge-confirmation convention, never a required GitHub
-  approving review, protection, substantive check or maintainer hold. The one
-  exception is an automatic-tier PR merged through the repository's review
-  bypass per [review tiers](references/review-tiers.md). Read
+  approving review, protection, substantive check or maintainer hold. There are
+  two exceptions. An automatic-tier PR may merge through the repository's review
+  bypass per [review tiers](references/review-tiers.md). And when the operator
+  recorded an opt-in [standing approval grant](references/standing-grant.md),
+  the agent may give the approving review itself on an eligible PR; with no
+  grant recorded, it never approves. Read
   [merge and rollout](references/merge-and-rollout.md) before the first merge.
 
 Read instructions and any Dependabot policy/playbook from the exact live target
@@ -95,7 +98,9 @@ rollout: this revision no longer acquires that lock.
 
 ## Hard boundaries
 
-- Never approve or dismiss reviews, close, mark drafts ready, change auto-merge,
+- Never approve or dismiss reviews (the one exception: an approval under a
+  recorded [standing approval grant](references/standing-grant.md)), close,
+  mark drafts ready, change auto-merge,
   unresolve threads, change repository settings/protections, delete branches,
   create replacement PRs or approve production-infrastructure changes. A merge's
   standard repository deployment is part of the rollout to verify; this does not
@@ -215,6 +220,7 @@ While remote CI/review waits, work on independent PRs within host capacity.
    Disclose unavailable authoritative evidence instead of inventing links.
    Classify each PR's human review tier per
    [review tiers](references/review-tiers.md) and record it with its reasons.
+   Under a standing approval grant, also record whether the PR is eligible.
 2. Make best-supported reversible decisions and continue. Majors, conflicts,
    old-head red CI, peer warnings and routine coupling are work to attempt, not
    automatic human takeovers. Test the choice. Stop only affected work for actual
@@ -296,7 +302,10 @@ While remote CI/review waits, work on independent PRs within host capacity.
    repair; head/base changes invalidate affected evidence. Continue to readiness,
    a real blocker or deadline.
 8. Merge at ALL CLEAR using
-   [merge and rollout](references/merge-and-rollout.md), then verify the rollout
+   [merge and rollout](references/merge-and-rollout.md); when the only unmet
+   gate is the human approval and a
+   [standing approval grant](references/standing-grant.md) covers the PR,
+   approve per that file first. Then verify the rollout
    and deployment health. A successful merge alone is not completed maintenance.
 
 Installed `address-feedback`/`babysit-pr` may handle a defined subtask, but do not
