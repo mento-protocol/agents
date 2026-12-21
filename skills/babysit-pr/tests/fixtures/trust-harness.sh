@@ -10,7 +10,8 @@
 # - `git fetch` (after any leading `-c key=value` overrides, which are logged to
 #   `$FX/git-config-overrides.log`) updates the requested remote-tracking refs to the OIDs in
 #   `$FX/served/<branch>` (slashes as `__`), and logs the call to
-#   `$FX/fetch.log`. `git push` is logged to `$FX/push.log` and succeeds
+#   `$FX/fetch.log`. `git push` (accepting only `--set-upstream` and
+#   `--force-with-lease=...` as options) is logged to `$FX/push.log` and succeeds
 #   unless `$FX/push.fail` exists. Every other git subcommand runs the real git.
 # - `gh` answers from JSON fixtures and applies `--jq` with the real `jq`, so
 #   the preflight's own jq expressions are under test:
@@ -59,7 +60,7 @@ if [[ "\${args[0]:-}" == "push" ]]; then
   operands=0
   for arg in "\${args[@]:1}"; do
     if [[ "\$operands" == "0" && "\$arg" == "--" ]]; then operands=1; continue; fi
-    if [[ "\$operands" == "0" && "\$arg" == -* && "\$arg" != "--set-upstream" ]]; then
+    if [[ "\$operands" == "0" && "\$arg" == -* && "\$arg" != "--set-upstream" && "\$arg" != --force-with-lease=* ]]; then
       echo "error: unknown switch \$arg" >&2
       exit 129
     fi
