@@ -103,6 +103,13 @@ The command forms, their flags and what each one writes:
   maintenance gates are always mandatory, even if omitted by older config. A gate
   in `advisoryBefore` (by default `wait`, `summary-comment` and `inline-reply`)
   only prints the verdict and runs the command anyway.
+  Guard starts the command in guard's own working directory. For the pinned
+  runner that is `claims_cwd`, outside every clone, so a bare `git push` fails
+  with "not a git repository" and a bare `gh` cannot tell which repository is
+  meant. Name both in the argv after `--`: `git -C <checkout> push …` and
+  `gh … --repo <owner>/<repo>` (or `gh api repos/<owner>/<repo>/…`). Do this
+  for every guarded command, even one that would work from the current
+  directory.
   Repeat `--pr <n> --token <t>` for a family; one `--run-id` covers every pair,
   and guard verifies and renews all of them, so a family survives a wait longer
   than `renewMinutes`. The child keeps stdout; guard's own JSON report goes to

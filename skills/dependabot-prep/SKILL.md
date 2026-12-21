@@ -251,8 +251,10 @@ While remote CI/review waits, work on independent PRs within host capacity.
    route the pinned diff to an authorized independent reviewer; never launch a
    nested coding CLI to bypass runtime restrictions. Before pushing re-read open/draft/hold, identity,
    ref/head, auto-merge and live base. When claims are in effect,
-   run the push itself through `claims guard --gate push`, which re-reads the
-   claim ref, requires its LOCK oid to equal this run's token and its `ownerRunId`
+   run the push itself through `claims guard --gate push -- git -C <checkout>
+push …` (guard runs outside every checkout, so the argv names the tree).
+   Guard re-reads the claim ref, requires its LOCK oid to equal this run's
+   token and its `ownerRunId`
    to equal this run's owner, refuses to start the push on a mismatch, and stops
    the push if the claim is lost while hooks run. After a successful push,
    record the new head with `claims renew --set lastPushedHead=<sha>`. Require
