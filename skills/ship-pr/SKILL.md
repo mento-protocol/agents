@@ -342,8 +342,10 @@ pre-publish check that the repository's or user's instructions name, on the head
 you are about to publish. A non-zero stop exit publishes nothing and quotes the
 check's stdout. A check that reports it could not run goes on its own `Not run:` line.
 
-Run `resolve` again immediately before the push, with the PR number when one exists. Then push
-through the preflight, never with a bare `git push` and never to an assumed `origin`:
+Run `resolve` again immediately before the push, with the PR number when one exists. Then, for
+ordinary PR publication, push through the preflight, never with a bare `git push` and never to an
+assumed `origin` (a user-approved stacked replay follows
+[stacked pull requests](references/stacked-pull-requests.md) instead):
 
 ```text
 existing PR:  repo-trust-preflight.sh push --state <resolve-file>

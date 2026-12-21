@@ -139,11 +139,16 @@ C4=$("$REAL_GIT" -C "$TMP_DIR/lazy-src" rev-parse HEAD)
 "$REAL_GIT" -C "$WORK" config extensions.partialClone lazy
 "$REAL_GIT" -C "$WORK" config remote.lazy.url "file://$LAZY"
 "$REAL_GIT" -C "$WORK" config remote.lazy.promisor true
-# Probe a copy: a git wrapper that forces offline reads would hide the fetch.
+# Positive control on a copy: plain git fetches the missing commit from the
+# promisor remote. Only then does the check below prove --no-lazy-fetch. A git
+# wrapper that forces offline reads (the fake git delegates to it) hides the
+# fetch, so that coverage is reported as skipped, not passed.
 cp -R "$WORK" "$TMP_DIR/lazy-probe"
-"$REAL_GIT" -C "$TMP_DIR/lazy-probe" cat-file -e "$C4^{commit}" 2>/dev/null ||
-	printf '# note: this git does not lazy-fetch, so the partial-clone case is weak here\n'
+LAZY_CONTROL=0
+"$REAL_GIT" -C "$TMP_DIR/lazy-probe" cat-file -e "$C4^{commit}" 2>/dev/null && LAZY_CONTROL=1
 rm -rf "$TMP_DIR/lazy-probe"
+[[ $LAZY_CONTROL == 1 ]] ||
+	printf 'ok # SKIP partial clone: %s does not lazy-fetch, so --no-lazy-fetch is not exercised here\n' "$REAL_GIT"
 run_preflight 4 push --state "$STATE" --lease "$C4"
 expect_out "TRUST_UNKNOWN lease commit $C4 is not in the checkout" "partial clone"
 [[ ! -f "$FX/push.log" ]] || fail "partial clone: ran git push"
