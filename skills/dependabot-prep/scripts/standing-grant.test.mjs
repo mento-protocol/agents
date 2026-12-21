@@ -103,8 +103,25 @@ test("majors, low confidence and the human tier stay excluded and flagged", () =
     /Medium, low or unrecorded confidence is not eligible\./,
   );
   assert.match(eligible, /\*\*Only the approval is missing\.\*\*/);
-  assert.match(eligible, /require_last_push_approval/);
-  assert.match(eligible, /Flag every PR the grant excludes/);
+  assert.match(eligible, /\*\*No bypass\.\*\*/);
+  assert.match(
+    eligible,
+    /Flag a PR the grant excludes only when a human approval/,
+  );
+  assert.match(eligible, /A held or draft PR gets no comment/);
+});
+
+test("the approval counts only for the head and only where it suffices", () => {
+  const eligible = section(GRANT, "Which PRs are eligible");
+  for (const setting of [
+    "dismiss_stale_reviews_on_push",
+    "required_approving_review_count",
+    "require_last_push_approval",
+    "require_code_owner_review",
+  ]) {
+    assert.match(eligible, new RegExp("`" + setting + "`"), setting);
+  }
+  assert.match(eligible, /Classic branch protection cannot be read this way\./);
 });
 
 test("the approval is bound to the head and the merge never uses --admin", () => {
@@ -115,9 +132,18 @@ test("the approval is bound to the head and the merge never uses --admin", () =>
   assert.match(steps, /never `--admin` on the grant's/);
 });
 
-test("the review tiers stay as they were", () => {
-  assert.doesNotMatch(TIERS, /standing/i);
-  assert.doesNotMatch(TIERS, /grant/i);
+test("the tier definitions stay as they were", () => {
+  for (const tier of [
+    "Human tier: a maintainer approves",
+    "Automatic tier: merge without a human approval",
+  ]) {
+    assert.doesNotMatch(section(TIERS, tier), /grant/i, tier);
+  }
+  // The bypass runbook names the one exception to its wait.
+  assert.match(
+    section(TIERS, "Merging an automatic-tier PR"),
+    /\[standing approval grant\]\(standing-grant\.md\)/,
+  );
 });
 
 test("the skill stays short and public", () => {

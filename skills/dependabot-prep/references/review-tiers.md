@@ -114,4 +114,7 @@ Then merge with
 `gh pr merge <n> --repo <owner/repo> --squash --admin --match-head-commit <sha>`
 under the same claim, guard, write-intent and readback rules as any merge.
 Without the bypass, an automatic-tier PR waits for a human approval like any
-other; report it once and do not ask again for the same head.
+other; report it once and do not ask again for the same head. The one
+exception is an operator's opt-in
+[standing approval grant](standing-grant.md), which can supply that approval
+for part of this tier.
