@@ -52,7 +52,7 @@ or print tokens or copy production secrets into checkouts. The bundled
 - A scheduled job must explicitly name the repository and write/audit task.
   Installing a skill does not authorize scheduled writes.
 - Standing authorization remains effective across workers, resumptions and
-  scheduled runs in its stated scope. A merge needs no opt-in flag, separate
+  scheduled runs in its stated scope. Do not require an opt-in flag, a separate
   exception record or renewed per-PR merge permission. An applicable user grant
   satisfies an ordinary merge-confirmation convention, never a required GitHub
   approving review, protection, substantive check or maintainer hold. There are
@@ -305,7 +305,9 @@ While remote CI/review waits, work on independent PRs within host capacity.
    [merge and rollout](references/merge-and-rollout.md); when the only unmet
    gate is the human approval and a
    [standing approval grant](references/standing-grant.md) covers the PR,
-   approve per that file first. Then verify the rollout
+   approve per that file first. An approval by this run's own identity counts
+   toward ALL CLEAR only while a recorded grant still covers that PR and head
+   per that file; otherwise do not merge on it. Then verify the rollout
    and deployment health. A successful merge alone is not completed maintenance.
 
 Installed `address-feedback`/`babysit-pr` may handle a defined subtask, but do not

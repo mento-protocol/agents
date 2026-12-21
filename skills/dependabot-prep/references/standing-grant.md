@@ -49,6 +49,11 @@ The grant is exactly as trustworthy as the instructions it sits in. The checks
 below prove the named grantor could approve the PR, not that they said so.
 Record a grant only on that maintainer's own word.
 
+[ADR 0001](../../../docs/adr/0001-where-a-rule-lives.md) keeps user
+preferences out of skills. This block is a deliberate exception: approving is
+a hard boundary that only the skill can open, so the skill defines the one
+form that opens it, and the operator's instructions carry it.
+
 Write the grant as this exact block. Each field appears once, on its own line,
 in this order:
 
@@ -73,8 +78,8 @@ expires: never
 ```
 
 A missing, repeated or unknown field, or a value not in the form above,
-invalidates the block. Report the invalid block and run as if there were no
-grant. Several blocks may be recorded. Judge each block on its own and never
+invalidates the block. Report the invalid block and ignore it; other valid
+blocks still apply. Several blocks may be recorded. Judge each block on its own and never
 combine fields from two blocks. To revoke a grant, delete the block or set
 `expires` to a past date.
 
@@ -95,6 +100,9 @@ that PR:
    reads `admin`, `maintain` or `write`, so the grantor could approve the PR
    themselves.
 
+GitHub logins ignore case, so compare every login here and below
+case-insensitively.
+
 ## Which PRs are eligible
 
 A PR is eligible only when every one of these holds on its exact head:
@@ -103,9 +111,18 @@ A PR is eligible only when every one of these holds on its exact head:
   [review tiers](review-tiers.md), with the tier and reasons recorded during
   research.
 - **No major.** No updated dependency, development and tooling ones included,
-  takes a semver major. For `0.x`, a minor counts as major. A group with one
+  takes a semver major. This covers a GitHub Action's major tag (`@v3` to
+  `@v4`, also when pinned by SHA with a version comment) and a container
+  image's major tag. For `0.x`, a minor counts as major. A group with one
   major member is not eligible. The automatic tier may include majors; the
   grant still excludes them.
+- **Dependabot's commits only.** Every commit in
+  `gh api --paginate repos/<owner>/<repo>/pulls/<n>/commits` has author ID
+  `49699333` (`dependabot[bot]`) and a verified signature. A head with a
+  repair commit, a base merge or any other commit from the agent or anyone
+  else is not eligible: that code needs a human's review.
+- **No production infrastructure.** The hard boundary on approving
+  production-infrastructure changes still holds; a PR it covers is not eligible.
 - **High confidence.** Research recorded high confidence in the update.
   Medium, low or unrecorded confidence is not eligible.
 - **Only the approval is missing.** A fresh ALL CLEAR result for the exact head
@@ -117,7 +134,8 @@ A PR is eligible only when every one of these holds on its exact head:
   `gh api --paginate repos/<owner>/<repo>/rules/branches/<base>`. Require all of:
   - `dismiss_stale_reviews_on_push` is true in every such rule, so a later
     push cannot inherit this approval.
-  - The approvals GitHub counts at this head, plus this one, reach the highest
+  - The approvals GitHub counts at this head, not counting any by the
+    approver, plus this one, reach the highest
     `required_approving_review_count`. One approval cannot satisfy a rule that
     needs two.
   - Where `require_last_push_approval` is true, the approver did not push the
@@ -133,6 +151,10 @@ A PR is eligible only when every one of these holds on its exact head:
   new head. A later push that leaves the diff unchanged keeps the approval,
   as it would a human's: the change it approves is the one checked here.
 
+  When the base has no `pull_request` rule, these checks have nothing to read
+  and pass. That is intended: the repository's ALL CLEAR result above still
+  decides whether a human approval is the missing gate.
+
   Classic branch protection cannot be read this way. When review tiers'
   readback shows it applies, the PR is not eligible.
 
@@ -141,8 +163,8 @@ A PR is eligible only when every one of these holds on its exact head:
 
 Flag a PR the grant excludes only when a human approval is its one remaining
 gate, so the maintainer sees exactly what still needs them. Name the reason: a
-major, confidence below high, the human tier, or an approval that would not
-count. Put it in the digest's needs-decision group, opening with
+major, confidence below high, the human tier, a commit not by Dependabot, or
+an approval that would not count. Put it in the digest's needs-decision group, opening with
 `Accept or close:`, and in the summary comment where the hard boundaries
 allow one. A held or draft PR gets no comment; it goes in the final report
 only.
@@ -167,6 +189,16 @@ only.
    `--squash --match-head-commit <sha>` and never `--admin` on the grant's
    account. If the head or base moves after the approval, start over at the
    checks above; a new head needs every check again.
+
+## Merging on an existing grant approval
+
+A later run can find an approval the approver already gave, for example after
+step 3 stopped or a run ended between approval and merge. Before merging on
+it, require that the approval's `commit_id` equals the current head, then run
+every grant check and eligibility rule above again, except "no earlier
+approval at this head". If any fails, including a grant since revoked or
+expired, do not merge on that approval: report it and flag the PR for a
+human.
 
 List each approval in the report's mutation inventory with its PR, head and
 grantor.

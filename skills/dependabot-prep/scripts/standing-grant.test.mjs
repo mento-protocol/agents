@@ -47,6 +47,33 @@ test("the approval ban stays, with the grant as its one exception", () => {
   assert.match(SKILL, /with no\n {2}grant recorded, it never approves\./);
 });
 
+test("the standing-authorization rule keeps its original scope", () => {
+  assert.match(
+    SKILL,
+    /Do not require an opt-in flag, a separate\n {2}exception record or renewed per-PR merge permission\./,
+  );
+});
+
+test("an approval by the agent counts only while a grant covers it", () => {
+  assert.match(SKILL, /An approval by this run's own identity counts/);
+  const existing = section(GRANT, "Merging on an existing grant approval");
+  assert.match(existing, /`commit_id` equals the current head/);
+  assert.match(existing, /since revoked or\nexpired/);
+});
+
+test("the ADR 0001 exception is stated", () => {
+  assert.match(
+    GRANT,
+    /\[ADR 0001\]\(\.\.\/\.\.\/\.\.\/docs\/adr\/0001-where-a-rule-lives\.md\)/,
+  );
+  assert.ok(
+    readFileSync(
+      join(root, "../../docs/adr/0001-where-a-rule-lives.md"),
+      "utf8",
+    ),
+  );
+});
+
 test("without a grant nothing changes", () => {
   assert.match(GRANT, /\*\*Without a grant, nothing changes\.\*\*/);
   assert.match(GRANT, /By default this skill never approves a review\./);
@@ -90,6 +117,7 @@ test("every check names the field it checks and runs live", () => {
   assert.match(checks, /nobody can grant their own\n {3}agent an approval/);
   assert.match(checks, /collaborators\/<grantor>\/permission/);
   assert.match(checks, /means no grant for\nthat PR/);
+  assert.match(checks, /case-insensitively\.$/m);
 });
 
 test("majors, low confidence and the human tier stay excluded and flagged", () => {
@@ -97,6 +125,12 @@ test("majors, low confidence and the human tier stay excluded and flagged", () =
   assert.match(eligible, /\*\*Automatic tier\.\*\*/);
   assert.match(eligible, /\*\*No major\.\*\*/);
   assert.match(eligible, /For `0\.x`, a minor counts as major\./);
+  assert.match(eligible, /GitHub Action's major tag/);
+  assert.match(eligible, /container\n {2}image's major tag/);
+  assert.match(eligible, /\*\*Dependabot's commits only\.\*\*/);
+  assert.match(eligible, /author ID\n {2}`49699333`/);
+  assert.match(eligible, /not counting any by the\n {4}approver/);
+  assert.match(eligible, /these checks have nothing to read\n {2}and pass/);
   assert.match(eligible, /\*\*High confidence\.\*\*/);
   assert.match(
     eligible,
