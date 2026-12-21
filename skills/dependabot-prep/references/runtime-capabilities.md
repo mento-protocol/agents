@@ -113,8 +113,10 @@ The command forms, their flags and what each one writes:
   with `--repo <owner>/<repo>`, `gh api` with an explicit
   `repos/<owner>/<repo>/…` path, and `gh api graphql` with the verified node
   id or the owner and name passed as variables, never the `{owner}`/`{repo}`
-  placeholders. Do this for every guarded command, even one that would work
-  from the current directory.
+  placeholders. On a host other than `github.com`, name the canonical host
+  too: `--repo <host>/<owner>/<repo>`, and `--hostname <host>` for `gh api`.
+  Do this for every guarded command, even one that would work from the
+  current directory.
   Repeat `--pr <n> --token <t>` for a family; one `--run-id` covers every pair,
   and guard verifies and renews all of them, so a family survives a wait longer
   than `renewMinutes`. The child keeps stdout; guard's own JSON report goes to
