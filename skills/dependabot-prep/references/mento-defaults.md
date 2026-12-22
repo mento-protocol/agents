@@ -58,6 +58,12 @@ before the first claim: exit 0 with an empty `warnings` array proves the
 document and the package version. A `package-version` warning on the default
 document means the runner resolved a different version. Stop and report it.
 
+`claims guard` runs its command in this same directory, never in a
+checkout. So every guarded command names its tree and its repository itself:
+`git -C <absolute path of the tree> push …` and, for `gh pr` and `gh run`,
+`--repo <owner>/<repo>`. `gh api` takes neither flag: its forms are in
+[runtime capabilities](runtime-capabilities.md#state-and-concurrency).
+
 The runner needs network access to the npm registry and to GitHub. A sandbox
 that blocks the registry fails before any claim command runs, for example with
 corepack's `getaddrinfo ENOTFOUND registry.npmjs.org`, which is not a claim
