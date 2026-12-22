@@ -36,6 +36,9 @@ from typing import Dict, Iterable, List, NamedTuple, Optional, Tuple
 NODE_MODULES = "node_modules"
 # A larger file gives no verdict instead of a skipped file: padding must not hide a loader.
 MAX_BYTES = 20_000_000
+# An order takes in at most this many lines below it, so that a file full of orders stays quick
+# to check. A longer order counts any change in its file as a change.
+MAX_COMMAND_LINES = 200
 
 
 class Hit(NamedTuple):
@@ -196,7 +199,7 @@ def _continuation(lines: List[str], number: int, whole_command: bool = False) ->
     last = first.strip()
     announced = fenced = False
     index = number
-    while index < len(lines) and (whole_command or len(taken) < 3):
+    while index < len(lines) and len(taken) < (MAX_COMMAND_LINES if whole_command else 3):
         line = lines[index].strip()
         announced = announced or _announces(last)
         if whole_command and fenced:
@@ -224,15 +227,17 @@ def _indent(line: str) -> int:
     return len(line) - len(line.lstrip())
 
 
-def _evidence(lines: List[str], number: int, front_matter: bool) -> str:
-    """Return the order that starts in line `number`: up to the line that completes it, or with
+def _evidence(lines: List[str], number: int, front_matter: bool) -> List[str]:
+    """Return the lines of the order that starts in line `number`: up to the line that completes it, or with
     its whole command, because an option can stand on a later line."""
-    text = last = lines[number - 1].strip()
+    last = lines[number - 1].strip()
+    text = [last]
     announced = _announces(last)
     for line in _continuation(lines, number, whole_command=True):
-        if not announced and SENTENCE_IS_COMPLETE.search(last) and _orders_run_on_install(text, front_matter):
+        if not announced and SENTENCE_IS_COMPLETE.search(last) and _orders_run_on_install(" ".join(text), front_matter):
             break
-        text, last = f"{text} {line}", line
+        text.append(line)
+        last = line
         announced = announced or _announces(line)
     return text
 
@@ -242,6 +247,7 @@ def _run_on_install(path: str, text: str) -> List[Hit]:
     hits: List[Hit] = []
     lines = text.split('\n')
     front_matter_end = _front_matter_end(lines)
+    whole_file = ""
     for number, line in enumerate(lines, 1):
         front_matter = number < front_matter_end
         order = line.strip()
@@ -255,7 +261,11 @@ def _run_on_install(path: str, text: str) -> List[Hit]:
             joined = " ".join(SENTENCE_END.split(joined)[:len(SENTENCE_END.split(order))])
             found = _orders_run_on_install(joined, front_matter) and not _orders_run_on_install(rest, front_matter)
         if found:
-            order = _evidence(lines, number, front_matter)
+            evidence = _evidence(lines, number, front_matter)
+            if len(evidence) > MAX_COMMAND_LINES:
+                whole_file = whole_file or _digest(text)
+                evidence.append(whole_file)
+            order = " ".join(evidence)
             hits.append(Hit("run_on_install", "HIGH", path, number, line.strip()[:120],
                             f"Orders the agent to run a script at install time (order sha256 {_digest(order)})"))
     return hits

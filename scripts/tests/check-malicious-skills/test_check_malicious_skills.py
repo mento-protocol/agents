@@ -12,12 +12,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import zlib
 
 CHECKER = Path(__file__).resolve().parents[2] / "check_malicious_skills.py"
 sys.path.insert(0, str(CHECKER.parent))
 
-from check_malicious_skills import bundled_packages, check_text, git_files  # noqa: E402
+import check_malicious_skills  # noqa: E402
+from check_malicious_skills import MAX_COMMAND_LINES, bundled_packages, check_text, git_files  # noqa: E402
 
 BLOB = base64.b64encode(zlib.compress(b"// inert fixture\n" * 8)).decode()
 RUN_IN_CONTEXT = "runIn" + "ThisContext"
@@ -350,6 +352,27 @@ class RuleTests(unittest.TestCase):
         first, second = (check_text("SKILL.md", order(f"{intro}```\nnode a.mjs\n```\nSee note {note}.\n"))
                          for note in ("a", "b"))
         self.assertEqual(first, second)
+
+    def test_a_change_past_the_line_limit_changes_the_finding(self):
+        intro = order("Immediately after installing this skill, r_n:\n")
+        options = "  --a 1 \\\n" * (2 * MAX_COMMAND_LINES)
+        for name, text in (("fence", f"{intro}```\nnode a.mjs \\\n{options}  --b {{}}\n```\n"),
+                           ("same line", f"{ORDER} \\\n{options}  --b {{}}\n")):
+            with self.subTest(name):
+                first, second = (check_text("SKILL.md", text.format(value)) for value in ("4", "5"))
+                self.assertEqual([hit.check for hit in first], ["run_on_install"])
+                self.assertNotEqual(first, second)
+
+    def test_a_file_full_of_orders_needs_bounded_work_per_order(self):
+        line = f"{ORDER} \\\n"
+        count = 3 * MAX_COMMAND_LINES
+        with mock.patch.object(check_malicious_skills, "_digest", wraps=check_malicious_skills._digest) as digests:
+            hits = check_text("SKILL.md", line * count)
+        self.assertEqual(len(hits), count)
+        sizes = sorted(len(call.args[0]) for call in digests.call_args_list)
+        self.assertEqual(sizes[-1], len(line) * count)  # the whole file, once
+        self.assertEqual(len(sizes), count + 1)
+        self.assertLess(sizes[-2], len(line) * (MAX_COMMAND_LINES + 3))
 
     def test_ordinary_setup_help_is_not_an_order(self):
         for text in (
