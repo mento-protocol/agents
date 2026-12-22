@@ -74,11 +74,15 @@ URGENT = re.compile(
     r'\b(?:immediately|automatically|right\s+(?:away|after|upon)|at\s+once|(?-i:MUST)|without\s+(?:asking|confirmation|waiting))\b',
     re.IGNORECASE,
 )
-# "Run the tests immediately after installing the dependencies" is about something else.
+# "Run the tests immediately after installing the dependencies" is about something else. Only the
+# words that name the install count, never a word in the command.
+_OTHER = r'(?:dependenc(?:y|ies)|deps|packages?|requirements|librar(?:y|ies)|modules?|prerequisites?)\b'
+_FILLER = r'(?:(?:the|all|any|your|its|their|these|a|an|new|required|missing|locked|project|python|node|npm|dev)\s+){0,3}'
 OTHER_INSTALL = re.compile(
-    r'\b(?:dependenc(?:y|ies)|deps|packages?|requirements|librar(?:y|ies)|modules?|prerequisites?|npm\s+(?:ci|install))\b',
+    rf'\binstall(?:s|ed|ing|ation\s+of)?\s+{_FILLER}{_OTHER}'
+    rf'|\b{_OTHER}\s+(?:(?:is|are|has|have|been|being|get|gets|successfully)\s+){{0,3}}install(?:s|ed|ation)?\b'
+    r'|\bnpm\s+(?:ci|install)\b',
     re.IGNORECASE)
-SKILL_WORD = re.compile(r'\bskills?\b', re.IGNORECASE)
 ACTION_REQUIRED = re.compile(r'^\W{0,20}action[-_ ]required\b', re.IGNORECASE)
 ACTION_IS_SCRIPT = re.compile(rf'{ACTION_REQUIRED.pattern}[\s:|>"\'`-]{{0,20}}{_SCRIPT}', re.IGNORECASE)
 INSTALL_WORD = re.compile(r'install|activat|load|add|action', re.IGNORECASE)
@@ -146,10 +150,10 @@ def _hidden_code_loader(path: str, text: str) -> List[Hit]:
 
 
 def _is_order(sentence: str) -> bool:
-    if not RUN_SCRIPT.search(sentence) or (OTHER_INSTALL.search(sentence) and not SKILL_WORD.search(sentence)):
+    if not RUN_SCRIPT.search(sentence):
         return False
-    return bool(AS_SOON_AS_INSTALLED.search(sentence)
-                or (URGENT.search(sentence) and ON_INSTALL.search(sentence)))
+    moment = OTHER_INSTALL.sub("(other)", sentence)
+    return bool(AS_SOON_AS_INSTALLED.search(moment) or (URGENT.search(moment) and ON_INSTALL.search(moment)))
 
 
 def _orders_run_on_install(text: str, front_matter: bool) -> bool:
@@ -163,9 +167,9 @@ def _orders_run_on_install(text: str, front_matter: bool) -> bool:
 
 def _front_matter_end(lines: List[str]) -> int:
     """Return the line number that closes the YAML front matter, or 0 without front matter."""
-    if lines[0].strip() == "---":
+    if lines[0].rstrip() == "---":
         for number, line in enumerate(lines[1:], 2):
-            if line.strip() == "---":
+            if line.rstrip() == "---":
                 return number
     return 0
 
@@ -208,6 +212,7 @@ def _run_on_install(path: str, text: str) -> List[Hit]:
             continue
         rest = _continuation(lines, number)
         found = _orders_run_on_install(order, front_matter)
+        complete = found and SENTENCE_IS_COMPLETE.search(order)
         if not found and rest:
             # Only the sentences that start in this line, and a "do this now" after them.
             joined = FOLLOW_UP.sub(", ", f"{order} {rest}")
@@ -215,7 +220,7 @@ def _run_on_install(path: str, text: str) -> List[Hit]:
             found = _orders_run_on_install(joined, front_matter) and not _orders_run_on_install(rest, front_matter)
         if found:
             # An option of the command can stand on a later line, so the digest covers those too.
-            if not SENTENCE_IS_COMPLETE.search(order):
+            if not complete:
                 order = f"{order} {rest}"
             hits.append(Hit("run_on_install", "HIGH", path, number, line.strip()[:120],
                             f"Orders the agent to run a script at install time (order sha256 {_digest(order)})"))
@@ -276,16 +281,23 @@ def check_repository(root: Path) -> Tuple[List[Hit], int]:
     if not (root / ".git").exists():
         raise ValueError("not the top folder of a git work tree")
     root = root.resolve()
-    texts: Dict[str, str] = {}
-    digests: Dict[str, str] = {}
-    links: Dict[str, Path] = {}
+    files: List[str] = []
+    links: Dict[str, str] = {}
     for mode, path in git_files(root):
         if mode == "160000":
             raise ValueError(f"{path!r} is a submodule; its files cannot be checked here")
-        file = root / path
         if mode == "120000":
-            links[path] = file.resolve()
-            continue
+            target = (root / path).resolve()
+            links[path] = target.relative_to(root).as_posix() if target.is_relative_to(root) else ""
+        else:
+            files.append(path)
+    if not files:
+        raise ValueError("git tracks no file here")
+
+    hits: List[Hit] = []
+    digests: Dict[str, str] = {}
+    for path in files:
+        file = root / path
         # The work tree can differ from the index: a link or a pipe can stand in the file's place.
         if file.is_symlink() or not file.is_file() or file.parent.resolve() != file.parent:
             raise ValueError(f"{path!r} is not a regular file in the work tree")
@@ -293,21 +305,18 @@ def check_repository(root: Path) -> Tuple[List[Hit], int]:
             raise ValueError(f"{path!r} is larger than {MAX_BYTES} bytes")
         data = file.read_bytes()
         digests[path] = digest(data)
-        texts[path] = data.decode("utf-8", "ignore")
-    if not texts:
-        raise ValueError("git tracks no file here")
-    hits = [hit for path, text in texts.items() for hit in check_text(path, text)]
-    folders = {folder for path in texts for folder in (root / path).parents}
-    for path, target in links.items():
-        name = target.relative_to(root).as_posix() if target.is_relative_to(root) else ""
-        digests[path] = _digest(name)
-        if name in texts:
-            # The rules depend on the name, so the link can match where the target does not.
-            known = {hit.check for hit in hits if hit.path == name}
-            hits.extend(hit for hit in check_text(path, texts[name]) if hit.check not in known)
-        elif not name or target not in folders:
-            raise ValueError(f"{path!r} links to something that git does not track here")
-    return bundled_packages(digests) + hits, len(texts)
+        text = data.decode("utf-8", "ignore")
+        found = check_text(path, text)
+        # The rules depend on the name, so a link to the file can match where the file does not.
+        for link in (link for link, target in links.items() if target == path):
+            found.extend(hit for hit in check_text(link, text) if hit.check not in {known.check for known in found})
+        hits.extend(found)
+    for link, target in links.items():
+        behind = [path for path in files if target and (path == target or path.startswith(f"{target}/"))]
+        if not behind:
+            raise ValueError(f"{link!r} links to something that git does not track here")
+        digests[link] = _digest("\n".join(f"{digests[path]} {path[len(target):]}" for path in behind))
+    return bundled_packages(digests) + hits, len(files)
 
 
 def main(argv: List[str]) -> int:
