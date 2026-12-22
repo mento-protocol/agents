@@ -7,7 +7,7 @@ usage() {
 	cat >&2 <<'EOF'
 usage: repo-trust-preflight.sh identity|resolve|pin|verify|push|published [--repo-root DIR]
        [--state FILE] [--pr N] [--base-repo OWNER/REPO] [--base BRANCH]
-       [--fork-of OWNER/REPO] [--set-upstream]
+       [--fork-of OWNER/REPO] [--set-upstream] [--lease OLD_SHA]
 EOF
 }
 

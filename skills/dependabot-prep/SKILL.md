@@ -260,7 +260,13 @@ While remote CI/review waits, work on independent PRs within host capacity.
    record the new head with `claims renew --set lastPushedHead=<sha>`. Require
    unchanged old head/base and prove the new commit descends from the observed
    old head. Push the exact commit with normal hooks, exact-ref/old-SHA lease
-   and explicit refspec; read back live head. Drift means re-read policy and
+   and explicit refspec; read back live head. Where the ship-pr trust preflight
+   (`repo-trust-preflight.sh`) gates pushes, this is its leased push:
+   `resolve --pr <N> --state <file>`, then
+   `push --state <file> --lease <observed-old-head-sha>`, which proves the
+   fast-forward and sends the exact-ref lease in one step. Any non-zero exit
+   is a rejected or uncertain write: re-read the head and reconcile, never
+   retry. Then `published --state <file>`. Drift means re-read policy and
    reconcile/revalidate affected work, not overwrite others or reuse stale
    evidence.
    After an acknowledged push, the PR API may briefly return the old head. Verify

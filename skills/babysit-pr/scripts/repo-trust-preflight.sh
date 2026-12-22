@@ -25,7 +25,10 @@
 #   push     Re-check the bound push remote and the checkout's transport
 #            config, then push the commit resolve bound, while HEAD still is it,
 #            with the bound refspec in the same process.
-#            --set-upstream for a first publication. Reads a resolve state file.
+#            --set-upstream for a first publication. --lease OLD for a push onto
+#            a branch someone else may move: only when HEAD_OID descends from
+#            OLD, with --force-with-lease=refs/heads/<head branch>:OLD. Reads a
+#            resolve state file.
 #   published
 #            After a push: require the PR's head repository, head branch, and
 #            `headRefOid` to equal the bound head repository, the bound branch,
@@ -45,6 +48,13 @@
 #                       belong to the authenticated gh user, and a second remote
 #                       must serve O/R. Never inferred from the remotes.
 #   --set-upstream      push only: set the upstream of the current branch
+#   --lease OLD         push only: OLD is the full 40-character lowercase SHA of
+#                       the remote head branch as last observed. Refuses unless
+#                       the bound commit descends from OLD (a fast-forward) in
+#                       the real local commit graph (no replace refs, grafts or
+#                       lazy fetch; needs git 2.45+), and makes git reject a branch update
+#                       unless the remote branch is still OLD. Without it the
+#                       push carries no lease.
 #
 # Output: `KEY=value` lines, then one verdict line: `TRUST_OK`,
 # `TRUST_REFUSED <reason>`, `TRUST_DRIFT <reason>`, or `TRUST_UNKNOWN <reason>`.
@@ -56,12 +66,17 @@
 #      adapter, a cross-repository first publication without a valid --fork-of,
 #      maintainer edits off on a fork PR (published), a first
 #      publication onto the base or default branch, ambiguous target,
-#      checkout-local transport commands in git config
+#      checkout-local transport commands in git config, a push --lease whose
+#      bound commit does not descend from the lease
 #   2  usage error
 #   3  drift: a remote URL, a retained ref, or a GitHub branch OID changed
 #      since the pin, or the fetched OID differs from what GitHub reports
-#   4  unknown: a git or GitHub read failed; a failed read is never a pass
-#   5  push only: the checks passed and `git push` itself failed
+#   4  unknown: a git or GitHub read failed; a failed read is never a pass;
+#      the --lease commit is not a commit in the checkout, or git is older than 2.45
+#      (these lease failures push nothing; `push --set-upstream` can also
+#      exit 4 after a successful push when it cannot set the upstream)
+#   5  push only: the checks passed and `git push` itself failed, for example
+#      on a non-fast-forward or a branch update the --lease rejected
 #
 # Bash 3.2 compatible, like babysit-prs.sh.
 
@@ -103,6 +118,7 @@ BASE_REPO_ARG=""
 BASE_ARG=""
 FORK_OF_ARG=""
 SET_UPSTREAM=0
+PUSH_LEASE=""
 # Seconds `published` waits before its second read of a PR head that is not
 # local HEAD. REPO_TRUST_REREAD_SECONDS overrides it with 0 to 60, for the
 # tests; any other value keeps the default.
@@ -164,11 +180,20 @@ while [[ $# -gt 0 ]]; do
 		SET_UPSTREAM=1
 		shift
 		;;
+	--lease)
+		[[ $# -ge 2 ]] || usage_error "--lease needs a value"
+		[[ $2 =~ ^[0-9a-f]{40}$ ]] ||
+			usage_error "--lease needs a full 40-character lowercase commit SHA"
+		# shellcheck disable=SC2034 # read by repo-trust/publish.sh
+		PUSH_LEASE=$2
+		shift 2
+		;;
 	*) usage_error "unknown argument: $1" ;;
 	esac
 done
 
 [[ -z $FORK_OF_ARG || $MODE == "resolve" ]] || usage_error "--fork-of applies to resolve only"
+[[ -z $PUSH_LEASE || $MODE == "push" ]] || usage_error "--lease applies to push only"
 
 case "$MODE" in
 verify) verify ;;

@@ -50,11 +50,39 @@ push_bound_refspec() {
 		drift "state file push refspec $refspec does not push HEAD_OID; resolve again"
 }
 
+# With --lease OLD, add an exact-ref lease to the caller's push arguments, after
+# proving that the bound commit $1 descends from OLD. A matching lease alone
+# would let git replace the branch with unrelated history; the ancestry check
+# keeps the push a fast-forward. The proof reads the real local commit graph
+# only: no replacement refs (--no-replace-objects), no grafts (an empty
+# GIT_GRAFT_FILE, which also overrides a caller's own), and no lazy fetch from a
+# promisor remote (--no-lazy-fetch), since any of them could make git report an
+# ancestry the commit objects lack or contact an unbound remote. Git older than
+# 2.45 rejects --no-lazy-fetch, so the proof fails closed there.
+# Without --lease, change nothing.
+_push_lease_args() {
+	local want=$1 status
+	[[ -n $PUSH_LEASE ]] || return 0
+	GIT_GRAFT_FILE=/dev/null git -C "$ROOT" --no-replace-objects --no-lazy-fetch \
+		cat-file -e "$PUSH_LEASE^{commit}" 2>/dev/null ||
+		unknown "lease commit $PUSH_LEASE is not a commit in the checkout (missing, not a commit, or unreadable offline by this git, which needs 2.45+); fetch the head branch, then resolve again; nothing was pushed"
+	GIT_GRAFT_FILE=/dev/null git -C "$ROOT" --no-replace-objects --no-lazy-fetch \
+		merge-base --is-ancestor "$PUSH_LEASE" "$want" 2>/dev/null
+	status=$?
+	case "$status" in
+	0) ;;
+	1) refuse "$want does not descend from the lease $PUSH_LEASE; push only a fast-forward; nothing was pushed" ;;
+	*) unknown "cannot check that $want descends from the lease $PUSH_LEASE (git exited $status); nothing was pushed" ;;
+	esac
+	args+=("--force-with-lease=refs/heads/$(state_value HEAD_REF):$PUSH_LEASE")
+}
+
 # Push the commit `resolve` bound (HEAD_OID, while HEAD still equals it) to the
 # remote and branch it bound, after re-checking in this process that the
 # remote's effective push URL (pushInsteadOf and insteadOf expanded by git) is
 # still the bound canonical URL of the head repository and that no
-# checkout-local transport command is configured.
+# checkout-local transport command is configured. With --lease, push only a
+# fast-forward of the lease, and only while the remote branch is still it.
 push() {
 	local remote now slug status branch="" refspec="" args=(push)
 	load_state
@@ -71,6 +99,7 @@ push() {
 		drift "push URL of $remote no longer serves $(state_value HEAD_REPO)"
 	transport_config_check
 	push_bound_refspec
+	_push_lease_args "$(state_value HEAD_OID)"
 	git -C "$ROOT" "${GIT_TRANSPORT_OVERRIDES[@]}" "${args[@]}" -- "$remote" "$refspec"
 	status=$?
 	if [[ $status != "0" ]]; then
