@@ -253,7 +253,7 @@ run_preflight 0 push --state "$STATE" --set-upstream
 grep -qx "push origin $C2:refs/heads/feature" "$FX/push.log" ||
 	fail "first-publication push: expected the bound commit pushed to origin feature"
 [[ "$("$REAL_GIT" -C "$WORK" config branch.feature.remote)" == "origin" &&
-"$("$REAL_GIT" -C "$WORK" config branch.feature.merge)" == "refs/heads/feature" ]] ||
+	"$("$REAL_GIT" -C "$WORK" config branch.feature.merge)" == "refs/heads/feature" ]] ||
 	fail "first-publication push: expected the upstream set to origin/feature"
 
 # A PR push from a detached HEAD still works; --set-upstream needs a branch.

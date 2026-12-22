@@ -52,9 +52,9 @@ codex_limit_notice_for_latest_head() {
       | any(.[]; codex_limit_notice
           and ((.created_at | fromdateiso8601) > $last_push)
           and ((.id // 0) > $cutoff))' 2>/dev/null) || {
-		printf 'unknown'
-		return
-	}
+			printf 'unknown'
+			return
+		}
 	[[ $NOTICE == "true" || $NOTICE == "false" ]] || {
 		printf 'unknown'
 		return
@@ -109,9 +109,9 @@ codex_limit_notice_unbound_for_latest_head() {
 		jq --slurp --argjson cutoff "$CUTOFF" -r "$CODEX_LIMIT_NOTICE_JQ"'
       (add // [])
       | any(.[]; codex_limit_notice and ((.id // 0) > $cutoff))' 2>/dev/null) || {
-		printf 'unknown'
-		return
-	}
+			printf 'unknown'
+			return
+		}
 	[[ $NOTICE == "true" || $NOTICE == "false" ]] || {
 		printf 'unknown'
 		return
