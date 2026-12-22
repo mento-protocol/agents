@@ -14,9 +14,16 @@ TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/babysit-pr-pr-url-test.XXXXXX")
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 mkdir -p "$TMP_DIR/bin" "$TMP_DIR/work"
-# The working directory is its own repository, so a git repository around the temporary
-# folder is never taken for it.
+# The working directory is its own repository. A git repository around the temporary
+# folder (checked before the ceiling is set) is kept out of reach of the folder for the
+# URL-only case below, which has none of its own.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
 git init -q "$TMP_DIR/work"
+mkdir -p "$TMP_DIR/no-checkout"
+SURROUNDED=0
+git -C "$TMP_DIR" rev-parse --show-toplevel >/dev/null 2>&1 && SURROUNDED=1
+GIT_CEILING_DIRECTORIES=$(cd "$TMP_DIR" && pwd -P)
+export GIT_CEILING_DIRECTORIES
 
 cat >"$TMP_DIR/bin/gh" <<'EOF'
 #!/usr/bin/env bash
@@ -104,9 +111,19 @@ fi
 # With no --repo, the URL alone names the repository: outside any checkout,
 # repository detection must not run first and fail.
 bare_out="$TMP_DIR/bare.out"
-status=$(run_babysit_in "$TMP_DIR/work" "$bare_out" https://github.com/acme/widgets/pull/1)
-[[ $status == "0" ]] || fail "no checkout: expected exit 0, got $status" "$bare_out"
-grep -q '^\[#1\] ALL_CLEAR ' "$bare_out" || fail "no checkout: expected ALL_CLEAR for #1" "$bare_out"
+if [[ $SURROUNDED == 1 ]]; then
+	# The watcher looks for a surrounding checkout by walking up from the working
+	# directory without asking git, so the ceiling does not hide one from it, and it
+	# then drops the stub's folder from the PATH. Run this case where no repository
+	# surrounds the temporary folder.
+	echo "pr-url-argument.test.sh: skipping the no-checkout case: the temporary folder is inside a git repository" >&2
+else
+	git -C "$TMP_DIR/no-checkout" rev-parse --is-inside-work-tree >/dev/null 2>&1 &&
+		fail "no checkout: the working directory is inside a git repository" /dev/null
+	status=$(run_babysit_in "$TMP_DIR/no-checkout" "$bare_out" https://github.com/acme/widgets/pull/1)
+	[[ $status == "0" ]] || fail "no checkout: expected exit 0, got $status" "$bare_out"
+	grep -q '^\[#1\] ALL_CLEAR ' "$bare_out" || fail "no checkout: expected ALL_CLEAR for #1" "$bare_out"
+fi
 
 # Inside a checkout of another repository, the URL still wins over the
 # detected slug instead of being rejected as a mixed-repository run.

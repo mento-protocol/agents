@@ -17,6 +17,7 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 mkdir -p "$TMP_DIR/bin" "$TMP_DIR/work"
 # The working directory is its own repository, so a git repository around the temporary
 # folder is never taken for it.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
 git init -q "$TMP_DIR/work"
 
 # One quiet PR: mergeable, no comments, no reviewer bot. `gh pr checks` logs

@@ -35,9 +35,6 @@ TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/babysit-pr-deadline-cleared-slow-read-test.
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 mkdir -p "$TMP_DIR/bin" "$TMP_DIR/work/.claude" "$TMP_DIR/skill/scripts"
-# The working directory is its own repository, so a git repository around the temporary
-# folder is never taken for it.
-git init -q "$TMP_DIR/work"
 
 # A developer's own insteadOf rules must not change the origin URL.
 export GIT_CONFIG_GLOBAL="$TMP_DIR/gitconfig"
