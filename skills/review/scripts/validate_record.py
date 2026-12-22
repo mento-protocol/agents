@@ -334,6 +334,7 @@ def rule_coverage_gaps(rec):
 def rule_verdict(rec):
     """Review SKILL.md section 4: the verdict agrees with the findings and the coverage."""
     v, complete, open_p1 = rec["verdict"], rec["coverage"]["complete"], _open_confirmed_p1(rec)
+    hint = "" if complete or open_p1 else "; with incomplete coverage use 'incomplete'"
     errors = []
     if open_p1 and v != "does-not-pass":
         errors.append(("/verdict", "a confirmed P1 without fixed_in requires 'does-not-pass', "
@@ -342,9 +343,10 @@ def rule_verdict(rec):
         errors.append(("/verdict", "'does-not-pass' requires a confirmed P1 without fixed_in; "
                                    "an unconfirmed or fixed finding does not block alone"))
     if v == "passes-clean" and (rec["findings"] or not complete):
-        errors.append(("/verdict", "'passes-clean' requires no findings and complete coverage"))
+        errors.append(("/verdict", "'passes-clean' requires no findings and complete coverage" + hint))
     if v == "passes-with-findings" and (not rec["findings"] or not complete):
-        errors.append(("/verdict", "'passes-with-findings' requires at least one finding and complete coverage"))
+        errors.append(("/verdict", "'passes-with-findings' requires at least one finding and complete coverage"
+                                   + hint))
     if v == "incomplete" and complete:
         errors.append(("/verdict", "'incomplete' requires coverage.complete false"))
     return errors
