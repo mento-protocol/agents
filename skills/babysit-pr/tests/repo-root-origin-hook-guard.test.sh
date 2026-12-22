@@ -26,6 +26,9 @@ TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/babysit-pr-repo-root-guard-test.XXXXXX")
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 mkdir -p "$TMP_DIR/bin" "$TMP_DIR/work/.claude" "$TMP_DIR/operator" "$TMP_DIR/skill"
+# The working directory is its own repository, so a git repository around the temporary
+# folder is never taken for it.
+git init -q "$TMP_DIR/work"
 
 PNPM_CALLS="$TMP_DIR/pnpm-calls"
 OPERATOR_GATE_CALLS="$TMP_DIR/operator-gate-calls"

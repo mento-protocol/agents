@@ -15,6 +15,9 @@ TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/babysit-pr-deadline-mid-pass-test.XXXXXX")
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 mkdir -p "$TMP_DIR/bin" "$TMP_DIR/work"
+# The working directory is its own repository, so a git repository around the temporary
+# folder is never taken for it.
+git init -q "$TMP_DIR/work"
 
 # Quiet PRs 1-3: mergeable, no checks, no comments, no reviewer bot. TEST_MODE
 # adds one fault:

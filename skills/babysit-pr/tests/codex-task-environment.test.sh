@@ -10,6 +10,9 @@ TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/babysit-pr-codex-test.XXXXXX")
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 mkdir -p "$TMP_DIR/bin" "$TMP_DIR/work"
+# The working directory is its own repository, so a git repository around the temporary
+# folder is never taken for it.
+git init -q "$TMP_DIR/work"
 
 cat >"$TMP_DIR/bin/gh" <<'EOF'
 #!/usr/bin/env bash
