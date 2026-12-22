@@ -63,6 +63,23 @@ jobs:
       - name: Trunk Code Quality
         uses: trunk-io/trunk-action@e1234e67a86010d61ddac8d8ebf4b783e2ffd2fa # v2.0.0
 
+  malicious-skills:
+    name: Malicious skill check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Both steps need only python3 and git, which the runner image ships.
+      - name: Test the check on inert fixtures
+        run: python3 scripts/tests/check-malicious-skills/test_check_malicious_skills.py
+
+      - name: Check every tracked file
+        run: python3 scripts/check_malicious_skills.py
+
   skills:
     name: Validate and test skills (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
