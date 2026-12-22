@@ -54,6 +54,27 @@ pull request. Before a local run, install each skill's `requirements.txt`
 into the `python3` that `PATH` finds first, for example in a virtual
 environment.
 
+## Malicious skill check
+
+`scripts/check_malicious_skills.py` reads every file that git tracks and fails
+on an installed package that is committed in a `node_modules` folder, on a file
+that unpacks an encoded string and runs code from a string, and on text
+that orders the agent to run a script at install time. The
+`Malicious skill check` CI job runs it on every pull request. It exits 0 with no
+finding, 1 with findings and 2 with no verdict. There is no exemption list: when
+a rule is wrong, change the rule and add a case to its tests. The job runs the
+pull request's own copy of the check, so review a change to that file, its tests
+or the job with that in mind.
+
+```bash
+python3 scripts/check_malicious_skills.py
+python3 scripts/tests/check-malicious-skills/test_check_malicious_skills.py
+```
+
+This repository is the source of both files. Other repositories hold
+byte-identical copies, so the files name no private repository and need only the
+Python standard library. After a change here, copy both files to them.
+
 ## Public readership
 
 This repository is public. Do not commit:
