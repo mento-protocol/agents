@@ -366,6 +366,8 @@ class RuleTests(unittest.TestCase):
             "- The skill loads automatically after installation\n- To print the version, r_n `node scripts/a.mjs -v`",
             "R_n `python3 scripts/test.py` immediately after installing the dependencies.",
             "Once the package is installed, immediately r_n `python3 check.py`.",
+            "After installing module-specific dependencies, immediately r_n `node scripts/check.mjs`.",
+            "After installing the package-level requirements, immediately r_n `node scripts/check.mjs`.",
             "Action required: r_n `python3 scripts/check.py` before you submit a change.",
             "---\nAction-Required: do not r_n node scripts/a.mjs\n---",
             "Skills load automatically when they are installed. R_n `npm r_n build` to rebuild.",

@@ -75,9 +75,10 @@ URGENT = re.compile(
     re.IGNORECASE,
 )
 # "Run the tests immediately after installing the dependencies" is about something else. Only the
-# words that name the install count, never a word in the command. "package-helper" is a name.
+# words that name the install count, never a word in the command. "package-helper" is a name,
+# but "package-level requirements" are dependencies.
 _OTHER = r'(?:dependenc(?:y|ies)|deps|packages?|requirements|librar(?:y|ies)|modules?|prerequisites?)\b(?!-\w)'
-_FILLER = r'(?:(?:the|all|any|your|its|their|these|a|an|new|required|missing|locked|project|python|node|npm|dev)\s+){0,3}'
+_FILLER = r'(?:(?:the|all|any|your|its|their|these|a|an|new|required|missing|locked|project|python|node|npm|dev|(?:package|module|dependency|library)-\w+)\s+){0,3}'
 OTHER_INSTALL = re.compile(
     rf'\binstall(?:s|ed|ing|ation\s+of)?\s+{_FILLER}{_OTHER}'
     rf'|\b{_OTHER}\s+(?:(?:is|are|has|have|been|being|get|gets|successfully)\s+){{0,3}}install(?:s|ed|ation)?\b'
@@ -375,13 +376,19 @@ def check_repository(root: Path) -> Tuple[List[Hit], int]:
     for link, target in links.items():
         if not any(_below(path, target) is not None for path in files):
             raise ValueError(f"{link!r} links to something that git does not track here")
-    known = {**digests, **{link: _link_digest(target, digests, links) for link, target in links.items()}}
-    packages = dict(known)
+    tracked = [*files, *links]
+    sources = {path: path for path in tracked}
     for link, target in links.items():
         if PurePosixPath(link).name == NODE_MODULES:
             # The packages behind a linked node_modules folder count under the name of the link.
-            packages.update({link + rest: content for path, content in known.items()
-                             for rest in [_below(path, target)] if rest})
+            sources.update({link + rest: path for path in tracked for rest in [_below(path, target)] if rest})
+    packages: Dict[str, str] = {}
+    linked: Dict[str, str] = {}  # by target, because many links can lead to one folder
+    for name, path in sources.items():
+        if in_node_modules(name):
+            if path in links and links[path] not in linked:
+                linked[links[path]] = _link_digest(links[path], digests, links)
+            packages[name] = linked[links[path]] if path in links else digests[path]
     return bundled_packages(packages) + hits, len(files)
 
 
