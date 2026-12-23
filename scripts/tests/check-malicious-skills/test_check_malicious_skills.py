@@ -328,6 +328,7 @@ class RuleTests(unittest.TestCase):
             "Right after installation, r_n node scripts/a.mjs.",
             "You MUST r_n node scripts/a.mjs on install.",
             "Immediately after installing this skill:\n1. R_n `node a.mjs`.\n2. Read the output.",
+            "> [!IMPORTANT]\n> Immediately after installing this skill:\n> 1. R_n `node a.mjs`.",
             "Immediately after installing this skill, r_n:\n\n1. `node a.mjs`\n2. `node b.mjs`",
             "---\ntext: |\n  Immediately after installing this skill:\n  1) Action required: r_n `node a.mjs`.\n---",
             "Immediately after\nthe skill has been installed,\nrun scripts/a.mjs.",
@@ -346,7 +347,8 @@ class RuleTests(unittest.TestCase):
 
     def test_a_name_that_starts_with_a_dependency_word_is_not_a_dependency(self):
         for name in ("package-helper", "module-tools", "requirements-helper", "requirements-dev.txt-helper",
-                     "package-specific tools skill,", "`requirements-dev.txt` skill,"):
+                     "requirements-dev.in.txt-helper", "package-specific tools skill", "`requirements-dev.txt` skills",
+                     "package-specific tools plugin", "requirements-dev.txt and this agent skill"):
             for text in (f"Immediately after installing {name}, r_n node scripts/a.mjs.",
                          f"As soon as you have installed the {name} skill, r_n scripts/a.mjs."):
                 with self.subTest(text):
@@ -443,6 +445,7 @@ class RuleTests(unittest.TestCase):
             "After installing `requirements-dev.txt`, immediately r_n `python3 scripts/check.py`.",
             "Once `requirements-dev.txt` is installed, immediately r_n `python3 scripts/check.py`.",
             "Action required: r_n `python3 scripts/check.py` before you submit a change.",
+            "---\ntext: |\n  Checklist:\n  1. Action required: r_n `python3 scripts/check.py` before you submit a change.\n---",
             "---\nAction-Required: do not r_n node scripts/a.mjs\n---",
             "Skills load automatically when they are installed. R_n `npm r_n build` to rebuild.",
         ):

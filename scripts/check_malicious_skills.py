@@ -77,10 +77,11 @@ URGENT = re.compile(
 )
 # "Run the tests immediately after installing the dependencies" is about something else. Only the
 # words that name the install count, never a word in the command. "package-helper" is a name,
-# but "package-level requirements", "package-specific tools" and "requirements-dev.txt" are dependencies.
+# but "package-level requirements", "package-specific tools" and "requirements-dev.txt" are dependencies,
+# unless a skill is named right after them.
 _OTHER = (r'(?:(?:dependenc(?:y|ies)|deps|packages?|requirements|librar(?:y|ies)|modules?|prerequisites?)\b(?!-\w)'
           r'|(?:[`\'"]?requirements-[\w.-]{1,80}\.(?:txt|in)|(?:package|module|dependency|library)-(?:specific|level)\s+tool(?:s|ing))\b'
-          r'(?![`\'"]?(?:-\w|\s+skill\b))[`\'"]?)')
+          r'(?![`\'"]?(?:[-.]\w|(?:\s+\w+){0,3}\s+\(?(?:skill|plugin)s?\b))[`\'"]?)')
 _FILLER = r'(?:(?:the|all|any|your|its|their|these|a|an|new|required|missing|locked|project|python|node|npm|dev|(?:package|module|dependency|library)-\w+)\s+){0,3}'
 OTHER_INSTALL = re.compile(
     rf'\binstall(?:s|ed|ing|ation\s+of)?\s+{_FILLER}{_OTHER}'
@@ -99,7 +100,7 @@ SENTENCE_END = re.compile(r'(?<=[.!?;])\s+')
 # "Run X after the install. Do this immediately." is one order.
 FOLLOW_UP = re.compile(r'[.!;]\s+(?=(?:do|run|execute)\s+(?:this|it|that|so)\b)', re.IGNORECASE)
 NEW_BLOCK = re.compile(r'\s*(?:[-*+]\s|\d+[.)]\s|#|\|)')  # a list item, a heading or a table row
-LIST_NUMBER = re.compile(r'^\d+[.)]\s+')  # its dot does not end a sentence
+LIST_NUMBER = re.compile(r'^(?:[>*+-]\s*)*\d+[.)]\s+')  # its dot does not end a sentence
 FENCE = re.compile(r'\s*(?:```|~~~)')
 
 # A loader unpacks a string and runs the result. Each half is ordinary alone; a file that
@@ -190,8 +191,8 @@ def _announces(line: str) -> bool:
     return line.rstrip("*_ ").endswith((":", "|", ">", "|-", ">-"))
 
 
-def _continuation(lines: List[str], number: int) -> str:
-    """Return the text after line `number` that can end its last sentence: up to three more
+def _continuation(lines: List[str], number: int) -> List[str]:
+    """Return the lines after line `number` that can end its last sentence: up to three more
     lines of the paragraph and, after a colon or a YAML block mark, the first line below."""
     taken: List[str] = []
     last = lines[number - 1].strip()
@@ -205,10 +206,10 @@ def _continuation(lines: List[str], number: int) -> str:
             break
         if NEW_BLOCK.match(lines[index]) and not _announces(last):
             break
-        taken.append(LIST_NUMBER.sub("", line))
+        taken.append(line)
         last = line
         index += 1
-    return " ".join(taken)
+    return taken
 
 
 def _run_on_install(path: str, text: str) -> List[Hit]:
@@ -222,16 +223,19 @@ def _run_on_install(path: str, text: str) -> List[Hit]:
     whole_file = ""
     for number, line in enumerate(lines, 1):
         front_matter = number < front_matter_end
-        order = LIST_NUMBER.sub("", line.strip())
+        order = line.strip()
         if not order:
             continue
-        rest = _continuation(lines, number)
+        below = _continuation(lines, number)
         found = _orders_run_on_install(order, front_matter)
-        if not found and rest:
+        if not found and below:
+            rest = " ".join(LIST_NUMBER.sub("", line) for line in below)
             # Only the sentences that start in this line, and a "do this now" after them.
             joined = FOLLOW_UP.sub(", ", f"{order} {rest}")
             joined = " ".join(SENTENCE_END.split(joined)[:len(SENTENCE_END.split(order))])
-            found = _orders_run_on_install(joined, front_matter) and not _orders_run_on_install(rest, front_matter)
+            # An order that starts further down has a hit of its own.
+            found = (_orders_run_on_install(joined, front_matter) and not _orders_run_on_install(rest, False)
+                     and not _orders_run_on_install(" ".join(below), front_matter))
         if found:
             whole_file = whole_file or _digest(text)
             hits.append(Hit("run_on_install", "HIGH", path, number, line.strip()[:120],
