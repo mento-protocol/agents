@@ -25,13 +25,14 @@ https://github.com/mento-protocol/agents: change it there, then copy it.
 
 from __future__ import annotations
 
+from bisect import bisect_left
 import hashlib
 import os
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
-from typing import Dict, Iterable, List, NamedTuple, Optional, Tuple
+from typing import Dict, Iterable, List, NamedTuple, Tuple
 
 NODE_MODULES = "node_modules"
 # A larger file gives no verdict instead of a skipped file: padding must not hide a loader.
@@ -286,31 +287,34 @@ def git_files(folder: Path) -> List[Tuple[str, str]]:
     return [(mode, path) for path, mode in files.items()]
 
 
-def _below(path: str, folder: str) -> Optional[str]:
-    """Return what follows folder in path, "" for the folder itself and None for a path elsewhere."""
+def _below(paths: List[str], folder: str) -> List[Tuple[str, str]]:
+    """Return (path, what follows folder in it) for folder itself and all below it. paths is sorted:
+    a search instead of a pass over every path, because a repository can hold many links."""
     if folder == ".":
-        return f"/{path}"
-    return path[len(folder):] if path == folder or path.startswith(f"{folder}/") else None
+        return [(path, f"/{path}") for path in paths]
+    here = bisect_left(paths, folder)
+    found = paths[here:here + 1] if paths[here:here + 1] == [folder] else []
+    # "0" is the character after "/".
+    found += paths[bisect_left(paths, f"{folder}/"):bisect_left(paths, f"{folder}0")]
+    return [(path, path[len(folder):]) for path in found]
 
 
-def _link_digest(target: str, digests: Dict[str, str], links: Dict[str, str]) -> str:
+def _link_digest(target: str, tracked: List[str], digests: Dict[str, str], links: Dict[str, str]) -> str:
     """Digest every file that a link leads to, also through the links inside its target."""
     rows: List[str] = []
     names = {target: ""}  # each folder once, under the name that leads to it: links can form a circle
     queue = [target]
     for folder in queue:
-        for path, content in digests.items():
-            rest = _below(path, folder)
-            if rest is not None:
-                rows.append(f"{content} {names[folder]}{rest}")
-        for link, inner in links.items():
-            rest = _below(link, folder)
-            if rest is not None:
-                name = names[folder] + rest
-                if inner not in names:
-                    names[inner] = name
-                    queue.append(inner)
-                rows.append(f"link {name} {names[inner]}")
+        for path, rest in _below(tracked, folder):
+            name = names[folder] + rest
+            if path in digests:
+                rows.append(f"{digests[path]} {name}")
+                continue
+            inner = links[path]
+            if inner not in names:
+                names[inner] = name
+                queue.append(inner)
+            rows.append(f"link {name} {names[inner]}")
     return _digest("\n".join(rows))
 
 
@@ -332,6 +336,9 @@ def check_repository(root: Path) -> Tuple[List[Hit], int]:
     if not files:
         raise ValueError("git tracks no file here")
 
+    names: Dict[str, List[str]] = {}  # the links to each target
+    for link, target in links.items():
+        names.setdefault(target, []).append(link)
     hits: List[Hit] = []
     digests: Dict[str, str] = {}
     for path in files:
@@ -346,24 +353,25 @@ def check_repository(root: Path) -> Tuple[List[Hit], int]:
         text = data.decode("utf-8", "ignore")
         found = check_text(path, text)
         # The rules depend on the name, so a link to the file can match where the file does not.
-        for link in (link for link, target in links.items() if target == path):
+        for link in names.get(path, []):
             found.extend(hit for hit in check_text(link, text) if hit.check not in {known.check for known in found})
         hits.extend(found)
-    for link, target in links.items():
-        if not any(_below(path, target) is not None for path in files):
-            raise ValueError(f"{link!r} links to something that git does not track here")
-    tracked = [*files, *links]
+    files.sort()
+    for target, linking in names.items():
+        if not _below(files, target):
+            raise ValueError(f"{linking[0]!r} links to something that git does not track here")
+    tracked = sorted([*files, *links])
     sources = {path: path for path in tracked}
     for link, target in links.items():
         if PurePosixPath(link).name == NODE_MODULES:
             # The packages behind a linked node_modules folder count under the name of the link.
-            sources.update({link + rest: path for path in tracked for rest in [_below(path, target)] if rest})
+            sources.update({link + rest: path for path, rest in _below(tracked, target) if rest})
     packages: Dict[str, str] = {}
     linked: Dict[str, str] = {}  # by target, because many links can lead to one folder
     for name, path in sources.items():
         if in_node_modules(name):
             if path in links and links[path] not in linked:
-                linked[links[path]] = _link_digest(links[path], digests, links)
+                linked[links[path]] = _link_digest(links[path], tracked, digests, links)
             packages[name] = linked[links[path]] if path in links else digests[path]
     return bundled_packages(packages) + hits, len(files)
 

@@ -204,6 +204,34 @@ class RepositoryTests(unittest.TestCase):
         for name in ("p/index.js", "@s/q/package.json", "r"):
             self.assertIn(f"HIGH 'skills/demo/node_modules/{name}' line 1: bundled_node_modules", result.stdout)
 
+    def test_many_links_in_a_linked_package_need_no_pass_over_all_files_each(self):
+        self.add({f"lib/{number}/a.js": "x()\n" for number in range(200)})
+        self.add({f"src/{number}.txt": "x\n" for number in range(400)})
+        self.add({"vendor/p/index.js": "x()\n"})
+        for number in range(200):
+            (self.root / f"skills/demo/vendor/p/{number}").symlink_to(f"../../lib/{number}")
+        self.link("node_modules/p", "../vendor/p")
+        calls = []
+        link_digest = check_malicious_skills._link_digest
+
+        def counted(*args):
+            sys.setprofile(lambda frame, event, arg: calls.append(event))
+            try:
+                return link_digest(*args)
+            finally:
+                sys.setprofile(None)
+
+        with mock.patch.object(check_malicious_skills, "_link_digest", counted):
+            hits, _ = check_malicious_skills.check_repository(self.root)
+        self.assertEqual([hit.check for hit in hits], ["bundled_node_modules"])
+        self.assertLess(len(calls), 200 * 100)  # one pass per link needs 200 * 800 calls or more
+
+    def test_a_link_leads_to_its_folder_and_not_to_one_with_a_longer_name(self):
+        paths = sorted(["a", "a-b/c", "a.d", "a/b", "a/c/d", "a0", "ab/c"])
+        self.assertEqual(check_malicious_skills._below(paths, "a"), [("a", ""), ("a/b", "/b"), ("a/c/d", "/c/d")])
+        self.assertEqual(check_malicious_skills._below(paths, "missing"), [])
+        self.assertEqual(len(check_malicious_skills._below(paths, ".")), len(paths))
+
     def test_a_link_to_the_top_folder_gets_a_verdict(self):
         self.add({"SKILL.md": CLEAN_SKILL})
         self.link("top", "../..")
