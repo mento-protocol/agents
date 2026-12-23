@@ -36,9 +36,6 @@ from typing import Dict, Iterable, List, NamedTuple, Optional, Tuple
 NODE_MODULES = "node_modules"
 # A larger file gives no verdict instead of a skipped file: padding must not hide a loader.
 MAX_BYTES = 20_000_000
-# An order takes in at most this many lines below it, so that a file full of orders stays quick
-# to check. A longer order counts any change in its file as a change.
-MAX_COMMAND_LINES = 200
 
 
 class Hit(NamedTuple):
@@ -96,7 +93,6 @@ ACTION_REQUIRED = re.compile(r'^\W{0,20}action[-_ ]required\b', re.IGNORECASE)
 ACTION_IS_SCRIPT = re.compile(rf'{ACTION_REQUIRED.pattern}[\s:|>"\'`-]{{0,20}}{_SCRIPT}', re.IGNORECASE)
 INSTALL_WORD = re.compile(r'install|activat|load|add|action', re.IGNORECASE)
 SENTENCE_END = re.compile(r'(?<=[.!?;])\s+')
-SENTENCE_IS_COMPLETE = re.compile(r'[.!?][\'"`*_)]*$')
 # "Run X after the install. Do this immediately." is one order.
 FOLLOW_UP = re.compile(r'[.!;]\s+(?=(?:do|run|execute)\s+(?:this|it|that|so)\b)', re.IGNORECASE)
 NEW_BLOCK = re.compile(r'\s*(?:[-*+]\s|\d+[.)]\s|#|\|)')  # a list item, a heading or a table row
@@ -190,60 +186,32 @@ def _announces(line: str) -> bool:
     return line.rstrip("*_ ").endswith((":", "|", ">", "|-", ">-"))
 
 
-def _continuation(lines: List[str], number: int, whole_command: bool = False) -> List[str]:
-    """Return the lines after line `number` that can end its last sentence: up to three more
-    lines of the paragraph and, after a colon or a YAML block mark, the first line below.
-    whole_command adds the rest of a command that is longer than that."""
+def _continuation(lines: List[str], number: int) -> str:
+    """Return the text after line `number` that can end its last sentence: up to three more
+    lines of the paragraph and, after a colon or a YAML block mark, the first line below."""
     taken: List[str] = []
-    first = lines[number - 1]
-    last = first.strip()
-    announced = fenced = False
+    last = lines[number - 1].strip()
     index = number
-    while index < len(lines) and len(taken) < (MAX_COMMAND_LINES if whole_command else 3):
+    while index < len(lines) and len(taken) < 3:
         line = lines[index].strip()
-        announced = announced or _announces(last)
-        if whole_command and fenced:
-            if FENCE.match(line):
-                break
-        elif not line or FENCE.match(line):
+        if not line or FENCE.match(line):
             if _announces(last) and index < number + 6:
-                fenced = bool(line)
                 index += 1
                 continue
             break
-        elif whole_command and last.endswith("\\"):
-            pass
-        elif NEW_BLOCK.match(lines[index]) and not _announces(last):
-            break
-        elif len(taken) >= 3 and not line.startswith("-") and not (announced and _indent(lines[index]) > _indent(first)):
+        if NEW_BLOCK.match(lines[index]) and not _announces(last):
             break
         taken.append(line)
         last = line
         index += 1
-    return taken
-
-
-def _indent(line: str) -> int:
-    return len(line) - len(line.lstrip())
-
-
-def _evidence(lines: List[str], number: int, front_matter: bool) -> List[str]:
-    """Return the lines of the order that starts in line `number`: up to the line that completes it, or with
-    its whole command, because an option can stand on a later line."""
-    last = lines[number - 1].strip()
-    text = [last]
-    announced = _announces(last)
-    for line in _continuation(lines, number, whole_command=True):
-        if not announced and SENTENCE_IS_COMPLETE.search(last) and _orders_run_on_install(" ".join(text), front_matter):
-            break
-        text.append(line)
-        last = line
-        announced = announced or _announces(line)
-    return text
+    return " ".join(taken)
 
 
 def _run_on_install(path: str, text: str) -> List[Hit]:
-    """One hit per line in which an order to run a script at install time starts."""
+    """One hit per line in which an order to run a script at install time starts.
+
+    Each hit names the whole file: where an order ends is a guess, and a change that the guess
+    leaves out would go unnoticed. So any edit to the file changes the finding."""
     hits: List[Hit] = []
     lines = text.split('\n')
     front_matter_end = _front_matter_end(lines)
@@ -253,7 +221,7 @@ def _run_on_install(path: str, text: str) -> List[Hit]:
         order = line.strip()
         if not order:
             continue
-        rest = " ".join(_continuation(lines, number))
+        rest = _continuation(lines, number)
         found = _orders_run_on_install(order, front_matter)
         if not found and rest:
             # Only the sentences that start in this line, and a "do this now" after them.
@@ -261,13 +229,9 @@ def _run_on_install(path: str, text: str) -> List[Hit]:
             joined = " ".join(SENTENCE_END.split(joined)[:len(SENTENCE_END.split(order))])
             found = _orders_run_on_install(joined, front_matter) and not _orders_run_on_install(rest, front_matter)
         if found:
-            evidence = _evidence(lines, number, front_matter)
-            if len(evidence) > MAX_COMMAND_LINES:
-                whole_file = whole_file or _digest(text)
-                evidence.append(whole_file)
-            order = " ".join(evidence)
+            whole_file = whole_file or _digest(text)
             hits.append(Hit("run_on_install", "HIGH", path, number, line.strip()[:120],
-                            f"Orders the agent to run a script at install time (order sha256 {_digest(order)})"))
+                            f"Orders the agent to run a script at install time (file sha256 {whole_file})"))
     return hits
 
 

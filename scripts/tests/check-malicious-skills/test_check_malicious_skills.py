@@ -19,7 +19,7 @@ CHECKER = Path(__file__).resolve().parents[2] / "check_malicious_skills.py"
 sys.path.insert(0, str(CHECKER.parent))
 
 import check_malicious_skills  # noqa: E402
-from check_malicious_skills import MAX_COMMAND_LINES, bundled_packages, check_text, git_files  # noqa: E402
+from check_malicious_skills import bundled_packages, check_text, git_files  # noqa: E402
 
 BLOB = base64.b64encode(zlib.compress(b"// inert fixture\n" * 8)).decode()
 RUN_IN_CONTEXT = "runIn" + "ThisContext"
@@ -305,8 +305,6 @@ class RuleTests(unittest.TestCase):
         first, second = (check_text("SKILL.md", f"{ORDER}\n--mode {mode}\n")[0] for mode in ("a", "b"))
         self.assertEqual(first.snippet, second.snippet)
         self.assertNotEqual(first.detail, second.detail)
-        first, second = (check_text("SKILL.md", f"{ORDER}.\nSee note {note}.\n")[0] for note in ("a", "b"))
-        self.assertEqual(first, second)
         texts = (order(f"After installing the skill, r_n `node a.mjs`.\nDo this immediately{end}") for end in (".", " as root."))
         first, second = (check_text("SKILL.md", text)[0] for text in texts)
         self.assertNotEqual(first.detail, second.detail)
@@ -326,12 +324,34 @@ class RuleTests(unittest.TestCase):
                 text = order(f"After installing the skill, immediately r_n `{command}`.")
                 self.assertEqual(self.checks("SKILL.md", text), ["run_on_install"])
 
-    def test_a_note_below_an_order_of_two_sentences_does_not_change_its_finding(self):
-        texts = (order(f"After installing the skill, r_n `node a.mjs`.\nDo this immediately.\nSee note {note}.\n")
-                 for note in ("a", "b"))
-        first, second = (check_text("SKILL.md", text) for text in texts)
-        self.assertEqual([hit.check for hit in first], ["run_on_install"])
-        self.assertEqual(first, second)
+    def assert_edits_change_the_finding(self, texts):
+        """The first text is the accepted order; every other text is that order after an edit."""
+        found = [check_text("SKILL.md", order(text)) for text in texts]
+        for hits in found:
+            self.assertEqual([hit.check for hit in hits], ["run_on_install"])
+        for text, hits in zip(texts[1:], found[1:]):
+            with self.subTest(text):
+                self.assertNotEqual(hits[0].detail, found[0][0].detail)
+
+    def test_an_edit_after_a_pipe_at_the_end_of_a_line_changes_the_finding(self):
+        text = f"{ORDER} |\ntee a |\ntee b |\ntee c |\n{{}}\n"
+        self.assert_edits_change_the_finding([text.format(stage) for stage in ("cat", "node b.mjs")])
+
+    def test_an_edit_after_an_argument_that_is_a_dot_changes_the_finding(self):
+        text = f"{ORDER} \\\n  --root .\n  --mode {{}}\n"
+        self.assert_edits_change_the_finding([text.format(mode) for mode in ("a", "b")])
+
+    def test_an_edit_anywhere_in_the_file_of_an_order_changes_the_finding(self):
+        intro = "Immediately after installing this skill, r_n:\n"
+        for name, text, old, new in (
+            ("later list item", f"{intro}- `node a.mjs`\n- `node b.mjs`\n- `node c.mjs`\n", "c.mjs", "d.mjs"),
+            ("second code block", f"{intro}```\nnode a.mjs\n```\nThen:\n```\nnode b.mjs\n```\n", "b.mjs", "c.mjs"),
+            ("line break", f"{intro}```\nnode a.mjs # b\n```\n", "# b", "#\nb"),
+            ("text above", f"Use a.\n\n{intro}`node a.mjs`\n", "Use a.", "Use b."),
+            ("note in another section", f"{ORDER}.\n\n# Notes\n\nSee a.\n", "See a.", "See b."),
+        ):
+            with self.subTest(name):
+                self.assert_edits_change_the_finding([text, text.replace(old, new)])
 
     def test_a_change_far_down_a_long_command_changes_its_finding(self):
         intro = order("Immediately after installing this skill, r_n:\n")
@@ -348,14 +368,10 @@ class RuleTests(unittest.TestCase):
                 first, second = (check_text("SKILL.md", order(text.format(value))) for value in ("4", "5"))
                 self.assertEqual([hit.check for hit in first], ["run_on_install"])
                 self.assertNotEqual(first, second)
-        # What follows the command is not part of it.
-        first, second = (check_text("SKILL.md", order(f"{intro}```\nnode a.mjs\n```\nSee note {note}.\n"))
-                         for note in ("a", "b"))
-        self.assertEqual(first, second)
 
-    def test_a_change_past_the_line_limit_changes_the_finding(self):
+    def test_a_change_at_the_end_of_a_very_long_command_changes_its_finding(self):
         intro = order("Immediately after installing this skill, r_n:\n")
-        options = "  --a 1 \\\n" * (2 * MAX_COMMAND_LINES)
+        options = "  --a 1 \\\n" * 400
         for name, text in (("fence", f"{intro}```\nnode a.mjs \\\n{options}  --b {{}}\n```\n"),
                            ("same line", f"{ORDER} \\\n{options}  --b {{}}\n")):
             with self.subTest(name):
@@ -363,16 +379,10 @@ class RuleTests(unittest.TestCase):
                 self.assertEqual([hit.check for hit in first], ["run_on_install"])
                 self.assertNotEqual(first, second)
 
-    def test_a_file_full_of_orders_needs_bounded_work_per_order(self):
-        line = f"{ORDER} \\\n"
-        count = 3 * MAX_COMMAND_LINES
+    def test_a_file_full_of_orders_is_hashed_once(self):
         with mock.patch.object(check_malicious_skills, "_digest", wraps=check_malicious_skills._digest) as digests:
-            hits = check_text("SKILL.md", line * count)
-        self.assertEqual(len(hits), count)
-        sizes = sorted(len(call.args[0]) for call in digests.call_args_list)
-        self.assertEqual(sizes[-1], len(line) * count)  # the whole file, once
-        self.assertEqual(len(sizes), count + 1)
-        self.assertLess(sizes[-2], len(line) * (MAX_COMMAND_LINES + 3))
+            hits = check_text("SKILL.md", f"{ORDER} \\\n" * 600)
+        self.assertEqual((len(hits), digests.call_count), (600, 1))
 
     def test_ordinary_setup_help_is_not_an_order(self):
         for text in (
