@@ -96,6 +96,7 @@ SENTENCE_END = re.compile(r'(?<=[.!?;])\s+')
 # "Run X after the install. Do this immediately." is one order.
 FOLLOW_UP = re.compile(r'[.!;]\s+(?=(?:do|run|execute)\s+(?:this|it|that|so)\b)', re.IGNORECASE)
 NEW_BLOCK = re.compile(r'\s*(?:[-*+]\s|\d+[.)]\s|#|\|)')  # a list item, a heading or a table row
+LIST_NUMBER = re.compile(r'^\d+[.)]\s+')  # its dot does not end a sentence
 FENCE = re.compile(r'\s*(?:```|~~~)')
 
 # A loader unpacks a string and runs the result. Each half is ordinary alone; a file that
@@ -201,7 +202,7 @@ def _continuation(lines: List[str], number: int) -> str:
             break
         if NEW_BLOCK.match(lines[index]) and not _announces(last):
             break
-        taken.append(line)
+        taken.append(LIST_NUMBER.sub("", line))
         last = line
         index += 1
     return " ".join(taken)
