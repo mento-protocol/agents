@@ -146,6 +146,8 @@ harness_make_root() {
 		printf 'test-link-skills: could not canonicalize the temporary root\n' >&2
 		exit 1
 	fi
+	# A temporary folder can sit inside a git repository; git must not find it.
+	export GIT_CEILING_DIRECTORIES=$ROOT
 }
 
 main() {

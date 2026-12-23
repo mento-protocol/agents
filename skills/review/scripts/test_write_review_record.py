@@ -556,6 +556,9 @@ class WriteReviewRecordTest(unittest.TestCase):
 
     def test_no_bytecode_cache_is_written_beside_the_validator(self) -> None:
         # A copy of the helper and its two files, run without PYTHONDONTWRITEBYTECODE.
+        # The helper drops GIT_* variables, so a git repository around the temporary folder
+        # is kept out by making the folder its own (empty, so the record falls back).
+        self.git(self.root, "init", "-q")
         tools = self.root / "tools"
         tools.mkdir()
         for name in (SCRIPT.name, *COPIES):
