@@ -527,6 +527,33 @@ class WriteReviewRecordTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout, "")
 
+    def test_a_passing_verdict_with_incomplete_coverage_names_the_fitting_verdict(self) -> None:
+        hint = "with incomplete coverage use 'incomplete'"
+        clean = copy.deepcopy(RECORD)
+        clean["coverage"] = {"complete": False, "gaps": ["one file was not read"]}
+        found = invalid_record()
+        found["coverage"] = clean["coverage"]
+        found["findings"][0]["severity"] = "P2"
+
+        def run(record: dict, verdict: str):
+            self.record.write_text(json.dumps({**record, "verdict": verdict}))
+            return self.run_helper("--record", str(self.record), "--print-only")
+
+        for record, verdict in ((clean, "passes-clean"), (found, "passes-with-findings")):
+            with self.subTest(verdict):
+                refused = run(record, verdict)
+                self.assertEqual(refused.returncode, 1)
+                self.assertIn(hint, refused.stderr)
+                accepted = run(record, "incomplete")
+                self.assertEqual(accepted.returncode, 0, accepted.stderr)
+        found["findings"][0]["severity"] = "P1"
+        for verdict in ("passes-clean", "passes-with-findings"):
+            with self.subTest("open confirmed P1", verdict=verdict):
+                refused = run(found, verdict)
+                self.assertEqual(refused.returncode, 1)
+                self.assertIn("requires 'does-not-pass'", refused.stderr)
+                self.assertNotIn(hint, refused.stderr)
+
     def test_no_bytecode_cache_is_written_beside_the_validator(self) -> None:
         # A copy of the helper and its two files, run without PYTHONDONTWRITEBYTECODE.
         tools = self.root / "tools"
