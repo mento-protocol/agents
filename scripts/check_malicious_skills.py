@@ -76,8 +76,9 @@ URGENT = re.compile(
 )
 # "Run the tests immediately after installing the dependencies" is about something else. Only the
 # words that name the install count, never a word in the command. "package-helper" is a name,
-# but "package-level requirements" are dependencies.
-_OTHER = r'(?:dependenc(?:y|ies)|deps|packages?|requirements|librar(?:y|ies)|modules?|prerequisites?)\b(?!-\w)'
+# but "package-level requirements", "package-specific tools" and "requirements-dev.txt" are dependencies.
+_OTHER = (r'(?:(?:dependenc(?:y|ies)|deps|packages?|requirements|librar(?:y|ies)|modules?|prerequisites?)\b(?!-\w)'
+          r'|requirements-[\w.-]{1,80}\.(?:txt|in)\b|(?:package|module|dependency|library)-(?:specific|level)\s+tool(?:s|ing)\b)')
 _FILLER = r'(?:(?:the|all|any|your|its|their|these|a|an|new|required|missing|locked|project|python|node|npm|dev|(?:package|module|dependency|library)-\w+)\s+){0,3}'
 OTHER_INSTALL = re.compile(
     rf'\binstall(?:s|ed|ing|ation\s+of)?\s+{_FILLER}{_OTHER}'

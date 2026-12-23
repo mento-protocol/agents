@@ -312,7 +312,7 @@ class RuleTests(unittest.TestCase):
         self.assertNotEqual(first.detail, second.detail)
 
     def test_a_name_that_starts_with_a_dependency_word_is_not_a_dependency(self):
-        for name in ("package-helper", "module-tools"):
+        for name in ("package-helper", "module-tools", "requirements-helper"):
             for text in (f"Immediately after installing {name}, r_n node scripts/a.mjs.",
                          f"As soon as you have installed the {name} skill, r_n scripts/a.mjs."):
                 with self.subTest(text):
@@ -403,6 +403,9 @@ class RuleTests(unittest.TestCase):
             "Once the package is installed, immediately r_n `python3 check.py`.",
             "After installing module-specific dependencies, immediately r_n `node scripts/check.mjs`.",
             "After installing the package-level requirements, immediately r_n `node scripts/check.mjs`.",
+            "Immediately r_n `node scripts/check.mjs` after installing package-specific tools.",
+            "After installing requirements-dev.txt, immediately r_n `python3 scripts/check.py`.",
+            "Once requirements-dev.txt is installed, immediately r_n `python3 scripts/check.py`.",
             "Action required: r_n `python3 scripts/check.py` before you submit a change.",
             "---\nAction-Required: do not r_n node scripts/a.mjs\n---",
             "Skills load automatically when they are installed. R_n `npm r_n build` to rebuild.",
