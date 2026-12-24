@@ -13,7 +13,7 @@ fixture_clock_install() {
 	cp "$source" "$bin/sleep"
 	chmod +x "$bin/date" "$bin/sleep"
 	export FIXTURE_CLOCK_FILE="$bin/clock"
-	printf '%s\n' 1700000000 >"$FIXTURE_CLOCK_FILE"
+	printf '%s\n' 1700000000 >"$FIXTURE_CLOCK_FILE" || return
 	fixture_clock_functions
 }
 

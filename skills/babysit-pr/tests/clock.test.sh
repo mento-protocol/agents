@@ -33,4 +33,9 @@ bash -c 'sleep 08'
 if sleep -1; then exit 1; fi
 if sleep 0.5; then exit 1; fi
 [[ $(date +%s) == 1700000013 ]]
+
+# An install that cannot write the clock reports it, so a caller that chains on
+# the install does not start a run without a clock.
+mkdir -p "$tmp/no-clock/clock"
+if fixture_clock_install "$tmp/no-clock" 2>/dev/null; then exit 1; fi
 echo 'fixture clock: PASS'
