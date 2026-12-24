@@ -220,9 +220,8 @@ main() {
 	require_runner python3 "${#PY_FILES[@]}"
 	choose_jobs
 	# Absolute: every file starts in the root, and TMPDIR can be relative.
-	if [[ -n ${TMPDIR:-} ]]; then
-		TMPDIR=$(cd "$TMPDIR" && pwd -P) || exit 2
-		export TMPDIR
+	if [[ -n ${TMPDIR:-} && $TMPDIR != /* ]]; then
+		export TMPDIR=$PWD/$TMPDIR
 	fi
 	RESULTS=$(mktemp -d "${TMPDIR:-/tmp}/test-skills.XXXXXX") || exit 2
 	trap 'rm -rf "$RESULTS"' EXIT

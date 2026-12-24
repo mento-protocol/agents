@@ -301,7 +301,8 @@ test("TEST_SKILLS_JOBS=1 runs one file at a time", (t) => {
 
 test("a relative TMPDIR works from another directory", (t) => {
   const root = makeRepo(t, {
-    "skills/a/tests/ok.test.sh": 'f=$(mktemp) && rm "$f"\n',
+    "skills/a/tests/ok.test.sh":
+      '[ "$TMPDIR" -ef tmp ] && echo "$TMPDIR" | grep -q "^/"\n',
   });
   mkdirSync(join(root, "tmp"));
   const { status, out } = run(basename(root), dirname(root), {
