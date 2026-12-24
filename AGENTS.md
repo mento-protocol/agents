@@ -80,8 +80,9 @@ Python standard library. After a change here, copy both files to them.
 A pull request into `main` runs the suites of the skills it can affect: each
 skill it changes, and each skill that uses one of those. A push to `main` runs
 every suite. So does a pull request that changes a file outside the skill
-folders, one into another branch, and a run that cannot tell what changed. The
-first line of the runner's output names the skills.
+folders, one into another branch, a run that cannot tell what changed, and one
+in a checkout that leaves out a tracked file. The first line of the runner's
+output names the skills.
 
 `scripts/lib/test-skills/select-skills.mjs` holds the rule. A skill uses another
 one when one of its files that is not Markdown names that skill in a path or in

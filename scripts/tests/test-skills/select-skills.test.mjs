@@ -105,11 +105,30 @@ test("committed, uncommitted, untracked, deleted and renamed files all count", (
   assert.equal(select(root, base), "only: alone");
   commit(root);
   assert.equal(select(root, base), "only: alone");
-  // The rename leaves both skills changed.
+  // A file that moves to another skill changes both.
+  const beforeMove = git(root, "rev-parse", "HEAD").trim();
   git(root, "mv", "skills/alone/new.txt", "skills/far/new.txt");
   commit(root);
-  git(root, "rm", "-q", "skills/near/scripts/run.sh");
-  assert.equal(select(root, base), "only: far near");
+  assert.equal(select(root, beforeMove), "only: alone far");
+  rmSync(join(root, "skills/near/scripts/run.sh"));
+  assert.equal(select(root), "only: far near");
+});
+
+test("a path that ends with the name of a skill is a use", (t) => {
+  const root = makeRepo(t);
+  write(root, "skills/alone/run.sh", 'cp -R "$repo/skills/used" "$tmp"\n');
+  commit(root);
+  appendFileSync(join(root, "skills/used/SKILL.md"), "y\n");
+  assert.equal(select(root), "only: alone far near used");
+});
+
+test("a tracked file that the checkout left out selects every skill", (t) => {
+  const root = makeRepo(t);
+  git(root, "sparse-checkout", "set", "--no-cone", "/*", "!/skills/near/");
+  appendFileSync(join(root, "skills/used/SKILL.md"), "y\n");
+  assert.match(select(root), /^all: ".*" is not on disk$/);
+  // The runner then reports the test file it cannot run.
+  assert.equal(run(root, "HEAD").status, 2);
 });
 
 test("a change on the base after the branch point does not count", (t) => {

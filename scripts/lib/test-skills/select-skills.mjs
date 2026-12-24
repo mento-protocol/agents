@@ -10,13 +10,14 @@
  *
  * A changed skill is selected, and so is every skill that uses a selected one.
  * Skill A uses skill B when a file of A that is not Markdown names B, as a path
- * segment (`../B/`, `skills/B/`) or as a quoted word. Markdown is prose, which
+ * segment (`../B/`, `skills/B`) or as a quoted word. Markdown is prose, which
  * a test reads only in its own skill. The rule reads the files on every run, so
  * there is no list to keep in step, and a name that means something else only
  * adds tests.
  *
  * Any changed path that is not inside a skill selects everything: the runner,
- * the workflow, a document or a deleted skill can affect any test.
+ * the workflow, a document or a deleted skill can affect any test. So does a
+ * tracked file that a sparse checkout left out, because it can hold a use.
  *
  * Exit 0 with the line; any other exit means no answer, and the caller then
  * tests every skill.
@@ -63,7 +64,9 @@ function namesIn(path, owner, skills) {
   return skills.filter(
     (name) =>
       name !== owner &&
-      new RegExp(`(?<![\\w-])${name}/|(["'\`])${name}\\1`).test(text),
+      new RegExp(
+        `(?<![\\w-])${name}/|/${name}(?![\\w-])|(["'\`])${name}\\1`,
+      ).test(text),
   );
 }
 
@@ -87,6 +90,12 @@ function select() {
   const outside = changed.find((path) => !skillOf(path));
   if (outside !== undefined)
     return `all: ${JSON.stringify(outside)} is not inside a skill`;
+  // A file the change deletes is among the changed ones.
+  const absent = files.find(
+    (path) => !changed.includes(path) && !existsSync(join(root, path)),
+  );
+  if (absent !== undefined)
+    return `all: ${JSON.stringify(absent)} is not on disk`;
   const users = findUsers();
   // A Set visits the members added while it is walked, so this follows users
   // of users.
