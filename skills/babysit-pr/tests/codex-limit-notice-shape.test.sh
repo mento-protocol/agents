@@ -9,6 +9,11 @@ SKILL_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 # shellcheck source-path=SCRIPTDIR source=fixtures/codex-limit-harness.sh
 . "$SKILL_DIR/tests/fixtures/codex-limit-harness.sh"
 
+# Each case is about how one body classifies, and the feed does not change after
+# the first poll. The watch therefore takes one poll, plus the final poll of a
+# watch that cleared.
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=2
+
 # Anything outside the exact shape stays actionable, on both classifiers.
 for variant in extra_sentence command_sentence pass_sentence altered wrong_author; do
 	for appear in 0 1; do

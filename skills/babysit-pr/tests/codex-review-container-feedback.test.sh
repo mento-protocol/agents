@@ -295,6 +295,8 @@ esac
 EOF
 chmod +x "$TMP_DIR/bin/gh"
 
+# Each mode serves the same feeds on every read, so the watch takes one poll,
+# plus the final poll of a watch that cleared.
 run_monitor() {
 	local mode=$1
 	local output_file=$2
@@ -307,7 +309,7 @@ run_monitor() {
 		PATH="$TMP_DIR/bin:$PATH" \
 			FAKE_REVIEW_MODE="$mode" \
 			BABYSIT_DEADLINE_SECONDS=2 \
-			BABYSIT_POLL_INTERVAL=1 \
+			BABYSIT_POLL_INTERVAL=2 \
 			"$SKILL_DIR/babysit-prs.sh" --repo acme/widgets 1
 	) >"$output_file" 2>&1
 	status=$?

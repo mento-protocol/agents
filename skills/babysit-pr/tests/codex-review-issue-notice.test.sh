@@ -19,6 +19,10 @@ PASS_DELIGHTFUL="$SKILL_DIR/tests/fixtures/codex-pass-receipt-delightful.md"
 # A real receipt, closing with "Hooray!", with a made-up reviewed commit.
 PASS_HOORAY="$SKILL_DIR/tests/fixtures/codex-pass-receipt-hooray.md"
 FAILURE="$SKILL_DIR/tests/fixtures/codex-failure-notice.md"
+# Every case here is about how one body classifies, and the feed does not change
+# after the first poll. The watch therefore takes one poll, plus the final poll
+# of a watch that cleared.
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=2
 # The pass with one actionable sentence after its closing phrase.
 PASS_FINDING="$TMP_DIR/codex-pass-notice-finding.md"
 body=$(<"$PASS")
