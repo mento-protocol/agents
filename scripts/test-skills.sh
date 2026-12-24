@@ -12,8 +12,9 @@
 #   test_*.py, *_test.py               python3 with unittest, one process per file
 #
 # A file of any kind that holds the line "# check: serial" runs alone, before
-# the parallel files: its tests measure time, and other files would slow them
-# past their bounds on a small runner. The other bash and Python files share
+# the parallel files of its kind (bash and Python count as one): its tests
+# measure time, and other files would slow them past their bounds on a small
+# runner. The other bash and Python files share
 # one pool of TEST_SKILLS_JOBS processes (default: the CPU count, at most 4;
 # 1 runs one file at a time). Each file's whole output is printed under its own
 # header, in list order, when the pool is done.
@@ -190,8 +191,12 @@ run_files() {
 	done
 	((${#parallel[@]} > 0)) || return 0
 	echo "== bash and python3: ${#parallel[@]} file(s), $JOBS at a time"
+	# xargs stops the queue when a process it started is killed, so a shell that
+	# outlives run-one.sh stands between them.
+	# shellcheck disable=SC2016  # the inner shell expands these
 	printf '%s\0' "${parallel[@]}" |
-		xargs -0 -n 1 -P "$JOBS" bash "$HERE/lib/test-skills/run-one.sh" "$ROOT" "$RESULTS"
+		xargs -0 -n 1 -P "$JOBS" bash -c 'bash "$@" || true' run-one \
+			"$HERE/lib/test-skills/run-one.sh" "$ROOT" "$RESULTS"
 	for entry in "${parallel[@]}"; do
 		report "$entry" ""
 	done
@@ -214,7 +219,8 @@ main() {
 	require_runner bash "${#BASH_FILES[@]}"
 	require_runner python3 "${#PY_FILES[@]}"
 	choose_jobs
-	RESULTS=$(mktemp -d "${TMPDIR:-/tmp}/test-skills.XXXXXX") || exit 2
+	# Absolute: run-one.sh starts in the root, and TMPDIR can be relative.
+	RESULTS=$(mktemp -d "${TMPDIR:-/tmp}/test-skills.XXXXXX") && RESULTS=$(cd "$RESULTS" && pwd -P) || exit 2
 	trap 'rm -rf "$RESULTS"' EXIT
 	run_node
 	run_files

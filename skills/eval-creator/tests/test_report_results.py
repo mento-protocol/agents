@@ -1,3 +1,4 @@
+# check: serial
 """The Results section: stat grid or comparison table, quality and cost groups, rounding, definitions and methods."""
 import copy
 import json

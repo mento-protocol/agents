@@ -47,9 +47,9 @@ every skill's own suite. The runner takes the files from git under
 `*-test.sh` and `test-*.sh` run with `bash`; `test_*.py` and `*_test.py` run
 with `unittest`, each loaded by its exact path. The bash and Python files share
 a pool of `TEST_SKILLS_JOBS` processes (default: the CPU count, at most 4). A
-file of any kind with the line `# check: serial` runs alone and first; give it
-that line when it asserts how long something takes. Every runner starts in the
-repository root. A Python file that runs no case and skips none fails. A kind with no files
+file of any kind with the line `# check: serial` runs alone, before the parallel
+files of its kind; give it that line when a test has only a few seconds of
+margin on a time limit. Every runner starts in the repository root. A Python file that runs no case and skips none fails. A kind with no files
 passes. A tracked test file that is not on disk makes the run incomplete
 (exit 2). The `skills` CI job runs both steps on Ubuntu and macOS on every
 pull request. Before a local run, install each skill's `requirements.txt`
