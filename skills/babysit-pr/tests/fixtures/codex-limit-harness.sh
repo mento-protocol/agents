@@ -118,6 +118,16 @@ notice_comment() {
   }'
 }
 
+# Sets BUILT to the output of command $2, which runs once per monitor run and
+# leaves its output in file $1. A run reads the comment feed up to seven times a
+# poll, and each of its comments is the same JSON every time.
+built_once() {
+  if [[ ! -s "$1" ]]; then
+    "$2" > "$1.new" && mv "$1.new" "$1" || exit 1
+  fi
+  BUILT=$(<"$1")
+}
+
 # After the merge in the FAKE_MERGE_AFTER run the feed is unreadable, which is
 # how the poller reaches CODEX_STATE=UNKNOWN at merge time. FAKE_FEED_RECOVERS=1
 # keeps that outage to the merge tick alone - the second `gh pr view` - so the
@@ -250,10 +260,16 @@ emit_issue_comments() {
       return
     fi
   fi
-  {
-    [[ "$FAKE_NOTICE" != none ]] && notice_visible && notice_comment
-    [[ "${FAKE_SUMMARY:-0}" != "0" ]] && summary_comment
-  } | jq -sc .
+  local notice="" summary=""
+  if [[ "$FAKE_NOTICE" != none ]] && notice_visible; then
+    built_once "$COMMENT_CACHE.notice" notice_comment
+    notice=$BUILT
+  fi
+  if [[ "${FAKE_SUMMARY:-0}" != "0" ]]; then
+    built_once "$COMMENT_CACHE.summary" summary_comment
+    summary=$BUILT
+  fi
+  printf '[%s%s%s]\n' "$notice" "${notice:+${summary:+,}}" "$summary"
 }
 
 emit_reactions() {
@@ -429,6 +445,7 @@ run_monitor() {
 			FAKE_COMMIT_AFTER_NOTICE="${FAKE_COMMIT_AFTER_NOTICE:-0}" \
 			FAKE_NEW_HEAD_COMMIT_READ_FAILS="${FAKE_NEW_HEAD_COMMIT_READ_FAILS:-0}" \
 			FAKE_EMPTY_SURFACE="${FAKE_EMPTY_SURFACE:-none}" \
+			COMMENT_CACHE="$out.comment" \
 			ISSUE_CALL_FILE="$out.calls" \
 			NOTICE_READ_FILE="$out.notice-reads" \
 			COMMIT_READ_FILE="$out.commit-reads" \
@@ -437,7 +454,7 @@ run_monitor() {
 			PR_VIEW_CALL_FILE="$out.views" \
 			MERGED_MARKER="$out.merged" \
 			BABYSIT_DEADLINE_SECONDS="${FAKE_DEADLINE:-2}" \
-			BABYSIT_POLL_INTERVAL=1 \
+			BABYSIT_POLL_INTERVAL="${FAKE_POLL_INTERVAL:-1}" \
 			"$SKILL_DIR/babysit-prs.sh" --repo acme/widgets "$@" 1
 	) >"$out" 2>&1
 	status=$?
