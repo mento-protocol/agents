@@ -289,7 +289,9 @@ test("a bash and a Python file run at the same time", (t) => {
 test("TEST_SKILLS_JOBS=1 runs one file at a time", (t) => {
   const root = makeRepo(t, {
     "skills/a/tests/one.test.sh": timedShell("one"),
-    "skills/a/tests/two.test.sh": timedShell("two"),
+    "skills/a/tests/test_two.py":
+      "import subprocess, unittest\nclass T(unittest.TestCase):\n    def test_two(self):\n" +
+      "        subprocess.run(['sh', '-c', 'echo two start >>order.log; echo two end >>order.log'], check=True)\n",
   });
   const { status, out } = run(root, undefined, { TEST_SKILLS_JOBS: "1" });
   assert.equal(status, 0, out);
@@ -298,7 +300,9 @@ test("TEST_SKILLS_JOBS=1 runs one file at a time", (t) => {
 });
 
 test("a relative TMPDIR works from another directory", (t) => {
-  const root = makeRepo(t, { "skills/a/tests/ok.test.sh": "exit 0\n" });
+  const root = makeRepo(t, {
+    "skills/a/tests/ok.test.sh": 'f=$(mktemp) && rm "$f"\n',
+  });
   mkdirSync(join(root, "tmp"));
   const { status, out } = run(basename(root), dirname(root), {
     TMPDIR: join(basename(root), "tmp"),

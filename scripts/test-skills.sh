@@ -219,8 +219,12 @@ main() {
 	require_runner bash "${#BASH_FILES[@]}"
 	require_runner python3 "${#PY_FILES[@]}"
 	choose_jobs
-	# Absolute: run-one.sh starts in the root, and TMPDIR can be relative.
-	RESULTS=$(mktemp -d "${TMPDIR:-/tmp}/test-skills.XXXXXX") && RESULTS=$(cd "$RESULTS" && pwd -P) || exit 2
+	# Absolute: every file starts in the root, and TMPDIR can be relative.
+	if [[ -n ${TMPDIR:-} ]]; then
+		TMPDIR=$(cd "$TMPDIR" && pwd -P) || exit 2
+		export TMPDIR
+	fi
+	RESULTS=$(mktemp -d "${TMPDIR:-/tmp}/test-skills.XXXXXX") || exit 2
 	trap 'rm -rf "$RESULTS"' EXIT
 	run_node
 	run_files
