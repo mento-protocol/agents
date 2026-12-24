@@ -122,12 +122,21 @@ test("a path that ends with the name of a skill is a use", (t) => {
   assert.equal(select(root), "only: alone far near used");
 });
 
-test("a tracked file that the checkout left out selects every skill", (t) => {
+for (const left of ["/skills/near/", "/docs/"])
+  test(`a sparse checkout without ${left} selects every skill`, (t) => {
+    const root = makeRepo(t);
+    const base = git(root, "rev-parse", "HEAD").trim();
+    // Also when the change itself touches what the checkout leaves out.
+    appendFileSync(join(root, "skills/near/SKILL.md"), "y\n");
+    commit(root);
+    git(root, "sparse-checkout", "set", "--no-cone", "/*", `!${left}`);
+    assert.match(select(root, base), /^all: ".*" is not checked out$/);
+  });
+
+test("a scoped run in a sparse checkout reports the test file it cannot run", (t) => {
   const root = makeRepo(t);
   git(root, "sparse-checkout", "set", "--no-cone", "/*", "!/skills/near/");
-  appendFileSync(join(root, "skills/used/SKILL.md"), "y\n");
-  assert.match(select(root), /^all: ".*" is not on disk$/);
-  // The runner then reports the test file it cannot run.
+  appendFileSync(join(root, "skills/alone/SKILL.md"), "y\n");
   assert.equal(run(root, "HEAD").status, 2);
 });
 

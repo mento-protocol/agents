@@ -90,12 +90,10 @@ function select() {
   const outside = changed.find((path) => !skillOf(path));
   if (outside !== undefined)
     return `all: ${JSON.stringify(outside)} is not inside a skill`;
-  // A file the change deletes is among the changed ones.
-  const absent = files.find(
-    (path) => !changed.includes(path) && !existsSync(join(root, path)),
-  );
+  // `git ls-files -t` marks a file that a sparse checkout left out with "S".
+  const absent = paths("ls-files", "-z", "-t").find((l) => l.startsWith("S "));
   if (absent !== undefined)
-    return `all: ${JSON.stringify(absent)} is not on disk`;
+    return `all: ${JSON.stringify(absent.slice(2))} is not checked out`;
   const users = findUsers();
   // A Set visits the members added while it is walked, so this follows users
   // of users.
