@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# check: serial
 # After an announced all-clear, one transient read failure in the
 # final poll must not withdraw that clear. retry_pause used to refuse every
 # retry within 5 s of the deadline, so the final poll, which runs at the

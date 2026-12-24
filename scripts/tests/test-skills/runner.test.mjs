@@ -72,8 +72,12 @@ function makeRepo(t, files) {
   return root;
 }
 
-function run(root, cwd) {
-  const result = spawnSync("bash", [RUNNER, root], { cwd, encoding: "utf8" });
+function run(root, cwd, env = {}) {
+  const result = spawnSync("bash", [RUNNER, root], {
+    cwd,
+    encoding: "utf8",
+    env: { ...process.env, ...env },
+  });
   return { status: result.status, out: result.stdout + result.stderr };
 }
 
@@ -259,4 +263,90 @@ test("a test file outside skills/ does not run", (t) => {
   );
   assert.equal(status, 0, out);
   assert.doesNotMatch(out, /scripts\/bad\.test\.sh/);
+});
+
+// A shell file that logs its start and end to order.log and takes a moment.
+const timedShell = (name, extra = "") =>
+  `${extra}echo "${name} start" >>order.log\nsleep 1\necho "${name} end" >>order.log\n`;
+
+test("bash and Python files share a pool, and TEST_SKILLS_JOBS=1 turns it off", (t) => {
+  const files = {
+    "skills/a/tests/one.test.sh": timedShell("one"),
+    "skills/a/tests/test_two.py":
+      "import subprocess, unittest\nclass T(unittest.TestCase):\n    def test_two(self):\n" +
+      "        subprocess.run(['sh', '-c', 'echo two start >>order.log; sleep 1; echo two end >>order.log'], check=True)\n",
+  };
+  const order = (jobs) => {
+    const root = makeRepo(t, files);
+    const { status, out } = run(root, undefined, { TEST_SKILLS_JOBS: jobs });
+    assert.equal(status, 0, out);
+    assert.match(out, /test-skills: 2 run\(s\) passed/);
+    return readFileSync(join(root, "order.log"), "utf8").trim().split("\n");
+  };
+  assert.deepEqual(order("2").slice(0, 2).sort(), ["one start", "two start"]);
+  assert.deepEqual(order("1"), [
+    "one start",
+    "one end",
+    "two start",
+    "two end",
+  ]);
+});
+
+test("a bash or Python file marked '# check: serial' runs alone, first", (t) => {
+  const root = makeRepo(t, {
+    "skills/a/tests/one.test.sh": timedShell("one"),
+    "skills/a/tests/two.test.sh": timedShell("two"),
+    "skills/z/tests/serial.test.sh": timedShell("serial", "# check: serial\n"),
+    "skills/z/tests/test_serial.py": `# check: serial\n${PY_OK}`,
+  });
+  const { status, out } = run(root, undefined, { TEST_SKILLS_JOBS: "3" });
+  assert.equal(status, 0, out);
+  const order = readFileSync(join(root, "order.log"), "utf8").split("\n");
+  assert.deepEqual(order.slice(0, 2), ["serial start", "serial end"], out);
+  assert.match(out, /== bash skills\/z\/tests\/serial\.test\.sh \(alone\)/);
+  assert.match(out, /== python3 skills\/z\/tests\/test_serial\.py \(alone\)/);
+  assert.match(out, /test-skills: 4 run\(s\) passed/);
+});
+
+test("the output of parallel files is not mixed", (t) => {
+  const chatty = (name) =>
+    `for i in 1 2 3 4 5; do echo "${name} $i"; sleep 0.1; done\n`;
+  const root = makeRepo(t, {
+    "skills/a/tests/aa.test.sh": chatty("aa"),
+    "skills/a/tests/bb.test.sh": chatty("bb"),
+  });
+  const { status, out } = run(root, undefined, { TEST_SKILLS_JOBS: "2" });
+  assert.equal(status, 0, out);
+  for (const name of ["aa", "bb"]) {
+    const block = [1, 2, 3, 4, 5].map((i) => `${name} ${i}\n`).join("");
+    assert.ok(
+      out.includes(`== bash skills/a/tests/${name}.test.sh\n${block}`),
+      out,
+    );
+  }
+});
+
+test("a parallel file whose runner is killed fails the run", (t) => {
+  const { status, out } = run(
+    makeRepo(t, {
+      "skills/a/tests/ok.test.sh": "exit 0\n",
+      "skills/a/tests/killed.test.sh": "kill -9 $PPID\n",
+    }),
+    undefined,
+    { TEST_SKILLS_JOBS: "2" },
+  );
+  assert.equal(status, 1, out);
+  assert.match(
+    out,
+    /FAIL bash skills\/a\/tests\/killed\.test\.sh \(exit none: it did not finish\)/,
+  );
+});
+
+test("a TEST_SKILLS_JOBS that is not a positive number stops with exit 2", (t) => {
+  const root = makeRepo(t, PASSING);
+  for (const jobs of ["0", "x", "-1", "1.5"]) {
+    const { status, out } = run(root, undefined, { TEST_SKILLS_JOBS: jobs });
+    assert.equal(status, 2, `${jobs}: ${out}`);
+    assert.match(out, /TEST_SKILLS_JOBS must be a whole number/);
+  }
 });

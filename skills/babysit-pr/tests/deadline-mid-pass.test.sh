@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# check: serial
 # The watch budget (BABYSIT_DEADLINE_SECONDS) is a boundary, not a
 # check made once per pass. A pass that reaches the deadline stops at the next
 # PR, and a failed read does not sleep 5 seconds for a retry that the budget

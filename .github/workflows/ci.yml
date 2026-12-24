@@ -131,7 +131,7 @@ jobs:
 
       # Every skill's own suite: *.test.mjs with node --test, *.test.sh,
       # *-test.sh and test-*.sh with bash, test_*.py and *_test.py with
-      # unittest, one file at a time. A kind with no files passes. The
+      # unittest, up to four files at a time. A kind with no files passes. The
       # virtual environment comes first on PATH, so the runner's python3 has
       # the packages.
       - name: Test the skills

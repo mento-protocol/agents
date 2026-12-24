@@ -43,11 +43,13 @@ directory name. A skill directory may also contain:
 Run `node scripts/validate-skills.mjs` to check every skill's frontmatter
 and layout, and `bash scripts/test-skills.sh` (or `pnpm test:skills`) to run
 every skill's own suite. The runner takes the files from git under
-`skills/`: `*.test.mjs` runs with `node --test`, in one run, except that a
-file with the line `# check: serial` runs alone and first; `*.test.sh`, `*-test.sh` and
-`test-*.sh` run with `bash`; `test_*.py` and `*_test.py` run with `unittest`,
-each loaded by its exact path. Every runner starts in the repository root. A
-Python file that runs no case and skips none fails. A kind with no files
+`skills/`: `*.test.mjs` runs with `node --test`, in one run; `*.test.sh`,
+`*-test.sh` and `test-*.sh` run with `bash`; `test_*.py` and `*_test.py` run
+with `unittest`, each loaded by its exact path. The bash and Python files share
+a pool of `TEST_SKILLS_JOBS` processes (default: the CPU count, at most 4). A
+file of any kind with the line `# check: serial` runs alone and first; give it
+that line when it asserts how long something takes. Every runner starts in the
+repository root. A Python file that runs no case and skips none fails. A kind with no files
 passes. A tracked test file that is not on disk makes the run incomplete
 (exit 2). The `skills` CI job runs both steps on Ubuntu and macOS on every
 pull request. Before a local run, install each skill's `requirements.txt`
