@@ -21,6 +21,10 @@
 # Python file with no test case fails. A kind with no matching file is
 # reported and passes.
 #
+# TEST_SKILLS_BASE=<commit> limits the run to the skills that a change since that
+# commit can affect; lib/test-skills/select-skills.mjs holds the rule. Unset or
+# empty, and whenever the rule gives no answer, every skill is tested.
+#
 # Exit 0: every file passed, or there was none. Exit 1: a file failed.
 # Exit 2: the root is not the top of a git work tree, git cannot list its
 # files, git lists a test file that is not on disk, or a runner is not
@@ -39,18 +43,39 @@ BASH_FILES=()
 PY_FILES=()
 FAILED=()
 PASSED=0
+SCOPED=0
+SKILLS=" "
+
+# Set SCOPED and SKILLS, the names to test with a space on both sides, from
+# TEST_SKILLS_BASE, and say which skills the run tests.
+select_skills() {
+	local answer
+	[[ -n ${TEST_SKILLS_BASE-} ]] || return 0
+	answer=$(node "$HERE/lib/test-skills/select-skills.mjs" "$ROOT" "$TEST_SKILLS_BASE") ||
+		answer="all: the changed files since $TEST_SKILLS_BASE are unknown"
+	case "$answer" in
+	"only: "*)
+		SCOPED=1
+		SKILLS=" ${answer#only: } "
+		echo "test-skills: testing only the skills this change can affect:${SKILLS% }"
+		;;
+	*) echo "test-skills: testing every skill: ${answer#all: }" ;;
+	esac
+}
 
 # Sort each file under skills/ into the list of its kind. A process
 # substitution hides the exit status of git, and an unreadable index would
 # then pass as a repository with no tests, so the listing ends with an end
 # marker only when git succeeded. No path under skills/ equals the marker.
 collect_files() {
-	local file base complete=0
+	local file base name complete=0
 	while IFS= read -r -d '' file; do
 		if [[ $file == "--end-of-listing--" ]]; then
 			complete=1
 			continue
 		fi
+		name=${file#skills/}
+		((SCOPED == 0)) || [[ $SKILLS == *" ${name%%/*} "* ]] || continue
 		base=${file##*/}
 		case "$base" in
 		*.test.mjs | *.test.sh | *-test.sh | test-*.sh | test_*.py | *_test.py) ;;
@@ -179,6 +204,7 @@ main() {
 		echo "test-skills: $given is not the top of a git work tree" >&2
 		exit 2
 	fi
+	select_skills
 	collect_files
 	require_present
 	require_runner node "${#NODE_FILES[@]}"

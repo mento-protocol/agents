@@ -94,6 +94,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # A pull request is checked out as its merge into the base branch, so
+          # the base is the first parent.
+          fetch-depth: 2
 
       - name: Set up Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -135,6 +138,11 @@ jobs:
       # virtual environment comes first on PATH, so the runner's python3 has
       # the packages.
       - name: Test the skills
+        # A pull request into main tests only the skills it can affect. A push to
+        # main, and a pull request into another branch, whose base never had a
+        # full run, tests every skill.
+        env:
+          TEST_SKILLS_BASE: ${{ github.base_ref == 'main' && 'HEAD^1' || '' }}
         run: PATH="$RUNNER_TEMP/skills-venv/bin:$PATH" bash scripts/test-skills.sh
 
       - name: Test link-skills.sh
