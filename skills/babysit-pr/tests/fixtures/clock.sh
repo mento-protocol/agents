@@ -20,15 +20,15 @@ fixture_clock_install() {
 # Called by the install, not at load, so a test that only sources this file
 # keeps the real commands.
 fixture_clock_functions() {
-	# Anything but `date +%s` goes to the command on PATH.
+	# Anything but `date +%s` goes to the OS command, as in clock-command.sh.
 	# shellcheck disable=SC2329 # exported, called by the processes of the run
 	date() {
 		local now
 		if [[ $# == 1 && $1 == +%s ]]; then
-			IFS= read -r now <"$FIXTURE_CLOCK_FILE"
+			IFS= read -r now <"$FIXTURE_CLOCK_FILE" || return
 			printf '%s\n' "$now"
 		else
-			command date "$@"
+			/bin/date "$@"
 		fi
 	}
 	# The integer-second rule of the command, with the same exit status.
@@ -36,7 +36,7 @@ fixture_clock_functions() {
 	sleep() {
 		local now
 		[[ $# == 1 && $1 =~ ^[0-9]+$ ]] || return 2
-		IFS= read -r now <"$FIXTURE_CLOCK_FILE"
+		IFS= read -r now <"$FIXTURE_CLOCK_FILE" || return
 		printf '%s\n' "$((now + 10#$1))" >"$FIXTURE_CLOCK_FILE"
 	}
 	export -f date sleep
