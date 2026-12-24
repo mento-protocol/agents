@@ -21,4 +21,16 @@ if "$tmp/bin/sleep" 0.5; then exit 1; fi
 fixture_clock_install "$tmp/bin"
 [[ $("$tmp/bin/date" +%s) == 1700000000 ]]
 [[ $(/bin/date +%s) != 1700000000 ]]
+
+# The exported functions keep the same clock as the commands, in this shell and
+# in a bash process it starts, and take the same input.
+[[ $(type -t date) == function && $(bash -c 'type -t sleep') == function ]]
+sleep 5
+[[ $("$tmp/bin/date" +%s) == 1700000005 ]]
+bash -c 'sleep 08'
+[[ $(date +%s) == 1700000013 && $(bash -c 'date +%s') == 1700000013 ]]
+[[ $(date -u +%Y) == $(/bin/date -u +%Y) ]]
+if sleep -1; then exit 1; fi
+if sleep 0.5; then exit 1; fi
+[[ $(date +%s) == 1700000013 ]]
 echo 'fixture clock: PASS'
