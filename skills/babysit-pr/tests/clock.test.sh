@@ -37,6 +37,7 @@ if sleep 0.5; then exit 1; fi
 # A clock that cannot be read fails both forms, also where errexit is off.
 : >"$tmp/empty"
 if FIXTURE_CLOCK_FILE="$tmp/empty" "$tmp/bin/date" +%s; then exit 1; fi
+if FIXTURE_CLOCK_FILE="$tmp/empty" "$tmp/bin/sleep" 1; then exit 1; fi
 if FIXTURE_CLOCK_FILE="$tmp/empty" bash -c 'date +%s'; then exit 1; fi
 if FIXTURE_CLOCK_FILE="$tmp/empty" bash -c 'sleep 1'; then exit 1; fi
 [[ ! -s "$tmp/empty" ]]
