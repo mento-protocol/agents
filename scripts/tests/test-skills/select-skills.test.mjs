@@ -95,6 +95,7 @@ test("a change selects its skill and every skill that uses it, at any remove", (
 for (const [name, line] of [
   ["a glob", "for f in skills/*/lib.sh; do :; done"],
   ["a bracket glob", "for f in skills/[a-z]sed/lib.sh; do :; done"],
+  ["a brace list", "for f in skills/{far,used}/lib.sh; do :; done"],
   ["a glob after a letter", "for f in ../u?ed/lib.sh; do :; done"],
   ["a variable", 'for s in alone used; do . "../$s/lib.sh"; done'],
 ])

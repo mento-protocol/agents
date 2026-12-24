@@ -68,7 +68,7 @@ function namesIn(path, owner, skills) {
   let text = stat.isSymbolicLink() ? `${readlinkSync(full)}\n` : "";
   if (existsSync(full)) text += readFileSync(full, "utf8");
   // `skills/*/` and `../$name/` can be any skill.
-  const any = /(?:skills|\.\.)\/[^/\s]*[*?$[]/.test(text);
+  const any = /(?:skills|\.\.)\/[^/\s]*[*?${[]/.test(text);
   return skills.filter(
     (name) =>
       name !== owner &&
