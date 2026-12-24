@@ -231,7 +231,7 @@ Layout for a script that outgrows one file:
 ```text
 scripts/<tool>.sh              entry point: option parsing, sources lib/, calls main
 scripts/lib/<tool>/<topic>.sh  one topic per file; defines functions, runs nothing at load
-scripts/lib/<tool>/<name>.<ext> a program in another language a module runs; never sourced
+scripts/lib/<tool>/<name>.<ext> a program run as its own process, in any language; never sourced
 scripts/test-<tool>.sh         runner: sources tests/lib/, runs each tests/<tool>/<topic>.sh from an explicit ordered list
 scripts/tests/lib/<name>.sh    shared assertions, fixtures, and shims
 scripts/tests/<tool>/<topic>.sh cases for one topic, in the same order as lib/
