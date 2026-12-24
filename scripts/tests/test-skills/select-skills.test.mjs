@@ -94,6 +94,8 @@ test("a change selects its skill and every skill that uses it, at any remove", (
 
 for (const [name, line] of [
   ["a glob", "for f in skills/*/lib.sh; do :; done"],
+  ["a bracket glob", "for f in skills/[a-z]sed/lib.sh; do :; done"],
+  ["a glob after a letter", "for f in ../u?ed/lib.sh; do :; done"],
   ["a variable", 'for s in alone used; do . "../$s/lib.sh"; done'],
 ])
   test(`a path that names skills by ${name} uses every skill`, (t) => {
@@ -110,6 +112,9 @@ test("a link to a file of another skill is a use", (t) => {
   symlinkSync("../used/lib.sh", join(root, "skills/alone/lib.sh"));
   commit(root);
   appendFileSync(join(root, "skills/used/lib.sh"), "y\n");
+  assert.equal(select(root), "only: alone far near used");
+  // The change can also remove the target and leave the link dangling.
+  rmSync(join(root, "skills/used/lib.sh"));
   assert.equal(select(root), "only: alone far near used");
 });
 

@@ -61,11 +61,14 @@ const skillOf = (path) => {
 /** The names in `skills` that a file of skill `owner` uses. */
 function namesIn(path, owner, skills) {
   const full = join(root, path);
-  if (path.endsWith(".md") || !existsSync(full)) return [];
-  let text = readFileSync(full, "utf8");
-  if (lstatSync(full).isSymbolicLink()) text += `\n${readlinkSync(full)}`;
+  if (path.endsWith(".md")) return [];
+  const stat = lstatSync(full, { throwIfNoEntry: false });
+  if (!stat) return [];
+  // A link counts by its target, which can be gone, and by the text it leads to.
+  let text = stat.isSymbolicLink() ? `${readlinkSync(full)}\n` : "";
+  if (existsSync(full)) text += readFileSync(full, "utf8");
   // `skills/*/` and `../$name/` can be any skill.
-  const any = /(?:skills|\.\.)\/["'{]*[*$]/.test(text);
+  const any = /(?:skills|\.\.)\/[^/\s]*[*?$[]/.test(text);
   return skills.filter(
     (name) =>
       name !== owner &&
