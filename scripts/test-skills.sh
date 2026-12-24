@@ -4,6 +4,10 @@
 #
 #   bash scripts/test-skills.sh [repo-root]
 #
+# TEST_SKILLS_BASE=<commit> limits the run to the skills that a change since that
+# commit can affect; lib/test-skills/select-skills.mjs holds the rule. Unset or
+# empty, and whenever the rule gives no answer, every skill is tested.
+#
 # It takes the files from git (tracked, or new and not ignored) under skills/,
 # never from a filesystem walk, and runs each kind with its own runner:
 #
@@ -21,10 +25,6 @@
 # Python file with no test case fails. A kind with no matching file is
 # reported and passes.
 #
-# TEST_SKILLS_BASE=<commit> limits the run to the skills that a change since that
-# commit can affect; lib/test-skills/select-skills.mjs holds the rule. Unset or
-# empty, and whenever the rule gives no answer, every skill is tested.
-#
 # Exit 0: every file passed, or there was none. Exit 1: a file failed.
 # Exit 2: the root is not the top of a git work tree, git cannot list its
 # files, git lists a test file that is not on disk, or a runner is not
@@ -37,14 +37,14 @@ unset CDPATH
 
 HERE=$(cd "$(dirname "$0")" && pwd -P)
 ROOT=${1:-$HERE/..}
+SCOPED=0
+SKILLS=" "
 MISSING=()
 NODE_FILES=()
 BASH_FILES=()
 PY_FILES=()
 FAILED=()
 PASSED=0
-SCOPED=0
-SKILLS=" "
 
 # Set SCOPED and SKILLS, the names to test with a space on both sides, from
 # TEST_SKILLS_BASE, and say which skills the run tests.

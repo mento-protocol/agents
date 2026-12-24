@@ -54,28 +54,6 @@ pull request and every push to `main`. Before a local run, install each skill's 
 into the `python3` that `PATH` finds first, for example in a virtual
 environment.
 
-### Which skills a pull request tests
-
-A pull request into `main` runs the suites of the skills it can affect: each
-skill it changes, and each skill that uses one of those. A push to `main` runs
-every suite. So does a pull request that changes a file outside the skill
-folders, one into another branch, and a run that cannot tell what changed. The
-first line of the runner's output names the skills.
-
-`scripts/lib/test-skills/select-skills.mjs` holds the rule. A skill uses another
-one when one of its files that is not Markdown names that skill in a path or in
-quotes. When a test builds the name of another skill in a way this rule cannot
-see, or reads Markdown of another skill, put the name in quotes in a comment of
-that test. A dependency the rule misses shows only after the merge, as a red run
-on `main`.
-
-`TEST_SKILLS_BASE` makes the same choice locally, with uncommitted and untracked
-files included:
-
-```bash
-TEST_SKILLS_BASE=origin/main bash scripts/test-skills.sh
-```
-
 ## Malicious skill check
 
 `scripts/check_malicious_skills.py` reads every file that git tracks and fails
@@ -96,6 +74,28 @@ python3 scripts/tests/check-malicious-skills/test_check_malicious_skills.py
 This repository is the source of both files. Other repositories hold
 byte-identical copies, so the files name no private repository and need only the
 Python standard library. After a change here, copy both files to them.
+
+## Which skills a pull request tests
+
+A pull request into `main` runs the suites of the skills it can affect: each
+skill it changes, and each skill that uses one of those. A push to `main` runs
+every suite. So does a pull request that changes a file outside the skill
+folders, one into another branch, and a run that cannot tell what changed. The
+first line of the runner's output names the skills.
+
+`scripts/lib/test-skills/select-skills.mjs` holds the rule. A skill uses another
+one when one of its files that is not Markdown names that skill in a path or in
+quotes. When a test builds the name of another skill in a way this rule cannot
+see, or reads Markdown of another skill, put the name in quotes in a comment of
+that test. A dependency the rule misses shows only after the merge, as a red run
+on `main`.
+
+`TEST_SKILLS_BASE` makes the same choice locally, with uncommitted and untracked
+files included:
+
+```bash
+TEST_SKILLS_BASE=origin/main bash scripts/test-skills.sh
+```
 
 ## Public readership
 

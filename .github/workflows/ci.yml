@@ -89,6 +89,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
+    # A pull request into main tests only the skills it can affect. A push to
+    # main, and a pull request into another branch, whose base never had a full
+    # run, tests every skill. See AGENTS.md, "Which skills a pull request tests".
+    env:
+      TEST_SKILLS_BASE: ${{ github.base_ref == 'main' && 'HEAD^1' || '' }}
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -138,11 +143,6 @@ jobs:
       # virtual environment comes first on PATH, so the runner's python3 has
       # the packages.
       - name: Test the skills
-        # A pull request into main tests only the skills it can affect. A push to
-        # main, and a pull request into another branch, whose base never had a
-        # full run, tests every skill.
-        env:
-          TEST_SKILLS_BASE: ${{ github.base_ref == 'main' && 'HEAD^1' || '' }}
         run: PATH="$RUNNER_TEMP/skills-venv/bin:$PATH" bash scripts/test-skills.sh
 
       - name: Test link-skills.sh
