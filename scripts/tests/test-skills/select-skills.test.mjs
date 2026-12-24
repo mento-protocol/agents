@@ -12,6 +12,7 @@ import {
   mkdtempSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -89,6 +90,33 @@ test("a change selects its skill and every skill that uses it, at any remove", (
   const root = makeRepo(t);
   appendFileSync(join(root, "skills/used/SKILL.md"), "y\n");
   assert.equal(select(root), "only: far near used");
+});
+
+for (const [name, line] of [
+  ["a glob", "for f in skills/*/lib.sh; do :; done"],
+  ["a variable", 'for s in alone used; do . "../$s/lib.sh"; done'],
+])
+  test(`a path that names skills by ${name} uses every skill`, (t) => {
+    const root = makeRepo(t);
+    write(root, "skills/alone/run.sh", `${line}\n`);
+    commit(root);
+    appendFileSync(join(root, "skills/far/SKILL.md"), "y\n");
+    assert.equal(select(root), "only: alone far");
+  });
+
+test("a link to a file of another skill is a use", (t) => {
+  const root = makeRepo(t);
+  write(root, "skills/used/lib.sh", "x\n");
+  symlinkSync("../used/lib.sh", join(root, "skills/alone/lib.sh"));
+  commit(root);
+  appendFileSync(join(root, "skills/used/lib.sh"), "y\n");
+  assert.equal(select(root), "only: alone far near used");
+});
+
+test("a changed requirements.txt selects every skill", (t) => {
+  const root = makeRepo(t);
+  write(root, "skills/alone/requirements.txt", "x==1\n");
+  assert.match(select(root), /^all: "skills\/alone\/requirements\.txt" /);
 });
 
 test("a skill nothing uses is selected alone, and Markdown makes no use", (t) => {

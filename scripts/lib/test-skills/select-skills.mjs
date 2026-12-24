@@ -10,7 +10,9 @@
  *
  * A changed skill is selected, and so is every skill that uses a selected one.
  * Skill A uses skill B when a file of A that is not Markdown names B, as a path
- * segment (`../B/`, `skills/B`) or as a quoted word. Markdown is prose, which
+ * segment (`../B/`, `skills/B`) or as a quoted word, or when it is a link to
+ * a file of B. A path with a glob or a variable in the place of the name
+ * (`skills/<glob>/`, `../$name/`) uses every skill. Markdown is prose, which
  * a test reads only in its own skill. The rule reads the files on every run, so
  * there is no list to keep in step, and a name that means something else only
  * adds tests.
@@ -24,7 +26,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
 
 const [root, base] = process.argv.slice(2);
@@ -60,13 +62,17 @@ const skillOf = (path) => {
 function namesIn(path, owner, skills) {
   const full = join(root, path);
   if (path.endsWith(".md") || !existsSync(full)) return [];
-  const text = readFileSync(full, "utf8");
+  let text = readFileSync(full, "utf8");
+  if (lstatSync(full).isSymbolicLink()) text += `\n${readlinkSync(full)}`;
+  // `skills/*/` and `../$name/` can be any skill.
+  const any = /(?:skills|\.\.)\/["'{]*[*$]/.test(text);
   return skills.filter(
     (name) =>
       name !== owner &&
-      new RegExp(
-        `(?<![\\w-])${name}/|/${name}(?![\\w-])|(["'\`])${name}\\1`,
-      ).test(text),
+      (any ||
+        new RegExp(
+          `(?<![\\w-])${name}/|/${name}(?![\\w-])|(["'\`])${name}\\1`,
+        ).test(text)),
   );
 }
 
@@ -94,6 +100,12 @@ function select() {
   const outside = changed.find((path) => !skillOf(path));
   if (outside !== undefined)
     return `all: ${JSON.stringify(outside)} is not inside a skill`;
+  // CI installs every requirements.txt into one environment for all suites.
+  const shared = changed.find((path) =>
+    /^skills\/[^/]+\/requirements\.txt$/.test(path),
+  );
+  if (shared !== undefined)
+    return `all: ${JSON.stringify(shared)} sets packages for all suites`;
   const users = findUsers();
   // A Set visits the members added while it is walked, so this follows users
   // of users.
