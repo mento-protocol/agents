@@ -44,7 +44,8 @@ such as `min-release-age-exclude`, `minimumReleaseAgeExclude` or
 `exclude-newer-package` only exempt packages and do not set a window.
 
 - **pnpm:** run each pnpm install and regeneration command, and no other
-  command, through the bundled wrapper: `node <skill>/scripts/pnpm-without-host-config.mjs pnpm install …`.
+  command, through the bundled wrapper:
+  `node <skill>/scripts/pnpm-without-host-config.mjs pnpm install …`.
   Behind a managed host wrapper, put it inside:
   `<host wrapper> -- node <skill>/scripts/pnpm-without-host-config.mjs pnpm …`.
   It points `XDG_CONFIG_HOME` at a new empty directory for that one command,
@@ -58,8 +59,9 @@ such as `min-release-age-exclude`, `minimumReleaseAgeExclude` or
   `PNPM_CONFIG_MINIMUM_RELEASE_AGE=0` or `--minimum-release-age=0` would
   silently drop. Those overrides also outrank `pnpm-workspace.yaml`. Use
   neither. Do not set the variable on other commands (the wrapper refuses
-  other programs, but cannot see what `pnpm exec` or `pnpm run` starts): `gh`, git and other tools re-root their config under
-  `XDG_CONFIG_HOME` and lose logins, identity or helpers. The empty directory
+  other programs, but cannot see what `pnpm exec` or `pnpm run` starts): `gh`,
+  git and other tools re-root their config under `XDG_CONFIG_HOME` and lose
+  logins, identity or helpers. The empty directory
   also drops any other host-global pnpm setting, such as `store-dir` or a
   registry mirror. If the install needs one, report that instead of copying
   the host file.
