@@ -43,8 +43,8 @@ repository's `.npmrc`), `minimumReleaseAge` (pnpm project config), or
 such as `min-release-age-exclude`, `minimumReleaseAgeExclude` or
 `exclude-newer-package` only exempt packages and do not set a window.
 
-- **pnpm:** run each pnpm install and regeneration command, and no other
-  command, through the bundled wrapper:
+- **pnpm:** run each pnpm install and regeneration command, and the cache
+  repair below, through the bundled wrapper, and nothing else:
   `node <skill>/scripts/pnpm-without-host-config.mjs pnpm install …`.
   Behind a managed host wrapper, put it inside:
   `<host wrapper> -- node <skill>/scripts/pnpm-without-host-config.mjs pnpm …`.

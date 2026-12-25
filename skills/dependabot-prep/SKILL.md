@@ -470,13 +470,13 @@ owner run id, and, for a takeover, the superseded owner and the superseded
 comment URL. End the evidence tier by naming each PR's summary comment, where
 one exists, and the local report by its run stamp. Stop owned work before releasing your claim or any fallback slot you own;
 managed wrappers release their own resources. Preserve reports and the checkouts of
-unfinished work. Once a PR is merged (even with rollout pending) or closed, remove the
-linked worktree that this run created for it, or that an earlier run's saved report
-names as its own: with the host's documented cleanup procedure if it has one, else with
-plain `git worktree remove`, never `--force`. Do so only when `git status --short
---ignored` shows nothing but rebuildable output and its HEAD is the PR's published head
-or an ancestor of it. Otherwise, and for a separate clone, keep it and name it in the
-report.
+unfinished work. Once a PR is merged or closed and no pending rollout check needs it,
+remove the linked worktree that this run created for it, or that an earlier run's saved
+report names as its own: with the host's documented cleanup procedure if it has one,
+else with plain `git worktree remove`, never `--force`. Do so only when `git status
+--short --ignored` shows nothing but rebuildable output and its HEAD is the PR's
+published head or an ancestor of it. Otherwise, for a separate clone, and when that
+procedure keeps it, leave it and name it in the report.
 
 ## Examples
 
