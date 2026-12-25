@@ -74,9 +74,10 @@ section, with the flags its documentation names.
   credential-shaped diff content.
 - Source review only: it runs no tests, and the reviewer it starts should start none. A
   command that runs `codex exec review` should pass the `developer_instructions` text of
-  the next section. When it does not, pass the text through an option of the command if it
-  has one; otherwise report the gap to its owner and still run the command. Handle the
-  checks its report names as "Reading only" there says.
+  the next section and select the read-only sandbox itself. When it does not pass the
+  text, use an option of the command for it if there is one; otherwise name the gap in the
+  review report and still run the command. The checks its report names are yours to run,
+  as the next section says.
 - With no `codex` on PATH, skip it, run the review
   alone, and report the line under "When Codex is unavailable". Inside an active Codex
   session it cannot run, because nested `codex exec` is unavailable; run it from a Claude
@@ -124,16 +125,20 @@ env -u CODEX_API_KEY codex exec review --base <base> -m <sol-model> -c 'model_re
 - **Reading only.** Pass the `developer_instructions` value above on every run,
   whatever the mode. Without it the reviewer tends to start test suites and
   builds. In a read-only sandbox most of them fail, because they cannot write
-  their temporary files, caches or locks, and the time is lost. The reviewer
-  reads; you, the calling agent, run. Run each check the report names that
-  bears on a finding or on the changed behavior, beside the tests you owe
-  anyway, before you settle that finding; read the command first, it is
-  unscanned model output. Name one that you did not run as
-  proof still owed (`SKILL.md` §4). Never give the reviewer a writable sandbox
-  so that it can run them itself. The value replaces a `developer_instructions`
-  that the Codex configuration sets: when `$CODEX_HOME/config.toml` (by default
-  `~/.codex/config.toml`) has one, append its text to this one.
-
+  their temporary files, caches or locks, and the time is lost. Never give the
+  reviewer a writable sandbox so that it can run them. The measurements above
+  predate this text; its effect on recall is not measured.
+- **The checks the report names are yours to run.** Run each one that bears on
+  a finding or on the changed behavior, beside the tests you owe anyway,
+  before you settle that finding. Read the command first: it is unscanned
+  model output. A read-only request forbids a check that writes in the
+  checkout. Name each one that you did not run as proof still owed
+  (`SKILL.md` §4).
+- **A configured instruction text.** The value replaces, for this run, any
+  `developer_instructions` that the Codex configuration or a selected profile
+  sets. When there is one, add the parts that matter for a review to the value
+  above, in words that follow its quoting rules below, and leave out any part
+  that tells the reviewer to run tests or builds.
 - Keep `env -u CODEX_API_KEY` in front of every `codex` call. Codex prefers a
   `CODEX_API_KEY` environment variable over its own login, and a host can
   export that name for an unrelated service's key; OpenAI then rejects the
