@@ -72,7 +72,12 @@ section, with the flags its documentation names.
   The reviewer runs under the operator's own `codex` configuration and can read `HOME`;
   it is not an isolated runtime, and the report is unscanned model output that may quote
   credential-shaped diff content.
-- Source review only: it runs no tests. With no `codex` on PATH, skip it, run the review
+- Source review only: it runs no tests, and the reviewer it starts should start none. A
+  command that runs `codex exec review` should pass the `developer_instructions` text of
+  the next section. When it does not, pass the text through an option of the command if it
+  has one; otherwise report the gap to its owner and still run the command. Handle the
+  checks its report names as "Reading only" there says.
+- With no `codex` on PATH, skip it, run the review
   alone, and report the line under "When Codex is unavailable". Inside an active Codex
   session it cannot run, because nested `codex exec` is unavailable; run it from a Claude
   session or an operator shell.
@@ -125,7 +130,9 @@ env -u CODEX_API_KEY codex exec review --base <base> -m <sol-model> -c 'model_re
   anyway, before you settle that finding; read the command first, it is
   unscanned model output. Name one that you did not run as
   proof still owed (`SKILL.md` §4). Never give the reviewer a writable sandbox
-  so that it can run them itself.
+  so that it can run them itself. The value replaces a `developer_instructions`
+  that the Codex configuration sets: when `$CODEX_HOME/config.toml` (by default
+  `~/.codex/config.toml`) has one, append its text to this one.
 
 - Keep `env -u CODEX_API_KEY` in front of every `codex` call. Codex prefers a
   `CODEX_API_KEY` environment variable over its own login, and a host can
@@ -161,10 +168,8 @@ env -u CODEX_API_KEY codex exec review --base <base> -m <sol-model> -c 'model_re
   other way, because Codex refuses a prompt argument next to it. The outer
   single quotes keep the shell from expanding `$` or backticks in the text; the
   inner double quotes make it a TOML string. So the instructions must contain no
-  single quote, double quote or backslash. The value replaces any
-  `developer_instructions` in the Codex configuration for this run: include
-  that text too if you rely on it. The run stays in review mode and follows
-  the instructions alongside its own. Do not
+  single quote, double quote or backslash. The run stays in review mode and
+  follows the instructions alongside its own. Do not
   switch to plain `codex exec` with the diff range in the prompt instead: that
   is not the measured review mode.
 - Run it from a working tree that is exactly the pinned target: a clean
