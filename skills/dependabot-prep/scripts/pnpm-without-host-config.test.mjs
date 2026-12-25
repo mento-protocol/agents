@@ -103,7 +103,7 @@ test("a command that cannot start exits 127", async (t) => {
   assert.deepEqual(fs.readdirSync(f.tmp), []);
 });
 
-for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT"]) {
   test(`${signal} reaches the command and ends the wrapper the same way`, async (t) => {
     const f = fixture(t, { pnpm: "echo ready; exec sleep 60" });
     const { child, done, ready } = start(f);
@@ -189,6 +189,18 @@ test("two runs side by side remove only their own directory", async (t) => {
   assert.equal(fs.readdirSync(f.tmp).length, 1);
   fs.writeFileSync(path.join(f.root, "two"), "");
   assert.equal((await second.done).code, 0);
+  assert.deepEqual(fs.readdirSync(f.tmp), []);
+});
+
+test("corepack pnpm is accepted, with or without a version", async (t) => {
+  const f = fixture(t);
+  fs.renameSync(
+    path.join(f.root, "bin", "pnpm"),
+    path.join(f.root, "bin", "corepack"),
+  );
+  for (const name of ["pnpm", "pnpm@11.9.0"]) {
+    assert.equal((await run(f, ["corepack", name, "install"])).code, 0, name);
+  }
   assert.deepEqual(fs.readdirSync(f.tmp), []);
 });
 

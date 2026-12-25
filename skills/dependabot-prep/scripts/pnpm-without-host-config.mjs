@@ -7,7 +7,9 @@
 // pnpm reads its global config.yaml below XDG_CONFIG_HOME. This script points
 // that variable, for the one command only, at a new empty directory and
 // removes the directory when the command ends, also after a failure or an
-// interruption. Only SIGKILL can leave it behind; it then holds no cache.
+// interruption. SIGKILL, or a fatal signal not in FORWARDED, can leave it
+// behind; it then holds no cache. A hangup ends the command even under nohup,
+// because Node replaces the inherited "ignore" when it handles SIGHUP.
 //
 // Exit status: the command's own; the same signal when a signal ended it;
 // 1 when no directory could be created and 127 when the command could not
@@ -17,7 +19,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-const FORWARDED = ["SIGHUP", "SIGINT", "SIGTERM"];
+const FORWARDED = ["SIGHUP", "SIGINT", "SIGQUIT", "SIGTERM"];
 
 function fail(status, message) {
   console.error(`pnpm-without-host-config: ${message}`);

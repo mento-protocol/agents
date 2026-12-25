@@ -43,8 +43,8 @@ repository's `.npmrc`), `minimumReleaseAge` (pnpm project config), or
 such as `min-release-age-exclude`, `minimumReleaseAgeExclude` or
 `exclude-newer-package` only exempt packages and do not set a window.
 
-- **pnpm:** run each pnpm install and regeneration command through the bundled
-  wrapper: `node <skill>/scripts/pnpm-without-host-config.mjs pnpm install …`.
+- **pnpm:** run each pnpm install and regeneration command, and no other
+  command, through the bundled wrapper: `node <skill>/scripts/pnpm-without-host-config.mjs pnpm install …`.
   Behind a managed host wrapper, put it inside:
   `<host wrapper> -- node <skill>/scripts/pnpm-without-host-config.mjs pnpm …`.
   It points `XDG_CONFIG_HOME` at a new empty directory for that one command,
@@ -58,7 +58,7 @@ such as `min-release-age-exclude`, `minimumReleaseAgeExclude` or
   `PNPM_CONFIG_MINIMUM_RELEASE_AGE=0` or `--minimum-release-age=0` would
   silently drop. Those overrides also outrank `pnpm-workspace.yaml`. Use
   neither. Do not set the variable on other commands (the wrapper refuses
-  them): `gh`, git and other tools re-root their config under
+  other programs, but cannot see what `pnpm exec` or `pnpm run` starts): `gh`, git and other tools re-root their config under
   `XDG_CONFIG_HOME` and lose logins, identity or helpers. The empty directory
   also drops any other host-global pnpm setting, such as `store-dir` or a
   registry mirror. If the install needs one, report that instead of copying
@@ -67,8 +67,9 @@ such as `min-release-age-exclude`, `minimumReleaseAgeExclude` or
   Keep pnpm's normal cache, shared by every command and PR. It holds registry
   data and past lockfile checks, not the host's window, and pnpm reuses a past
   check only when its window was at least as long as the current one. Never
-  pass a `cache-dir`: a private cache costs 100 to 900 MB per command, and the
-  wrapper refuses it. If pnpm reports `ERR_PNPM_NO_MATCHING_VERSION` for a
+  set a private cache, by flag (the wrapper refuses it) or by variable
+  (`PNPM_CONFIG_CACHE_DIR`, `npm_config_cache_dir`, `XDG_CACHE_HOME`): it costs
+  100 to 900 MB per command. If pnpm reports `ERR_PNPM_NO_MATCHING_VERSION` for a
   version that `npm view <package> versions` lists, its cached copy is stale:
   pnpm 11.9.0 does not refresh a package once an exact version of it was read
   from the cache. Run the wrapper with `pnpm cache delete <package>` for that
