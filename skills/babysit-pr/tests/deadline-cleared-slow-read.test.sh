@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# check: serial
 # A watch that announced all-clear must not withdraw that clear
 # because its own deadline cut a read short. A pass that starts just before
 # the deadline used to cap every read at the time left, at least 1 s. A

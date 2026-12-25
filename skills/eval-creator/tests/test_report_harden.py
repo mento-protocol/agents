@@ -1,3 +1,4 @@
+# check: serial
 """Edge cases for the report page: empty and full failure lists, unfinished runs, long and many cases, hostile text, and the one hashed script."""
 import base64
 import copy

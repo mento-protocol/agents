@@ -12,12 +12,16 @@
 # never from a filesystem walk, and runs each kind with its own runner:
 #
 #   *.test.mjs                         node --test, all files in one run
-#   *.test.sh, *-test.sh, test-*.sh    bash <file>, one file at a time
-#   test_*.py, *_test.py               python3 with unittest, one file at a time
+#   *.test.sh, *-test.sh, test-*.sh    bash <file>, one process per file
+#   test_*.py, *_test.py               python3 with unittest, one process per file
 #
-# A *.test.mjs file that holds the line "# check: serial" runs alone, before
-# the other node files: its tests measure time, and the parallel files would
-# slow them past their bounds on a small runner.
+# A file of any kind that holds the line "# check: serial" runs alone, before
+# the parallel files of its kind (bash and Python count as one): its tests
+# measure time, and other files would slow them past their bounds on a small
+# runner. The other bash and Python files share
+# one pool of TEST_SKILLS_JOBS processes (default: the CPU count, at most 4;
+# 1 runs one file at a time). Each file's whole output is printed under its own
+# header, in list order, when the pool is done.
 #
 # Every runner starts in the repository root. lib/test-skills/run-unittest.py
 # loads each Python file by its exact path, with the file's directory first on
@@ -27,8 +31,8 @@
 #
 # Exit 0: every file passed, or there was none. Exit 1: a file failed.
 # Exit 2: the root is not the top of a git work tree, git cannot list its
-# files, git lists a test file that is not on disk, or a runner is not
-# installed.
+# files, git lists a test file that is not on disk, a runner is not installed,
+# or TEST_SKILLS_JOBS is not a whole number of at least 1.
 
 set -uo pipefail
 # An exported CDPATH makes cd print the directory it chose, which the command
@@ -45,6 +49,8 @@ BASH_FILES=()
 PY_FILES=()
 FAILED=()
 PASSED=0
+JOBS=
+RESULTS=
 
 # Set SCOPED and SKILLS, the names to test with a space on both sides, from
 # TEST_SKILLS_BASE, and say which skills the run tests.
@@ -164,32 +170,60 @@ run_node() {
 	record "$status" "node --test (${#parallel[@]} file(s))"
 }
 
-run_bash() {
-	local file status
-	if ((${#BASH_FILES[@]} == 0)); then
-		echo "== bash: no *.test.sh, *-test.sh or test-*.sh files"
-		return
+# Set JOBS from TEST_SKILLS_JOBS, else from the CPU count, at most 4.
+choose_jobs() {
+	JOBS=${TEST_SKILLS_JOBS:-}
+	if [[ -z $JOBS ]]; then
+		JOBS=$(getconf _NPROCESSORS_ONLN 2>/dev/null) || JOBS=1
+		[[ $JOBS =~ ^[1-9][0-9]*$ ]] || JOBS=1
+		((JOBS <= 4)) || JOBS=4
 	fi
-	for file in "${BASH_FILES[@]}"; do
-		echo "== bash $file"
-		(cd "$ROOT" && bash "$file")
-		status=$?
-		record "$status" "bash $file"
-	done
+	if [[ ! $JOBS =~ ^[1-9][0-9]{0,2}$ ]]; then
+		echo "test-skills: TEST_SKILLS_JOBS must be a whole number from 1 to 999: $JOBS" >&2
+		exit 2
+	fi
 }
 
-run_python() {
-	local file status
-	if ((${#PY_FILES[@]} == 0)); then
-		echo "== python3: no test_*.py or *_test.py files"
-		return
-	fi
-	for file in "${PY_FILES[@]}"; do
-		echo "== python3 $file"
-		# No __pycache__ next to the test: it would dirty the work tree.
-		(cd "$ROOT" && PYTHONDONTWRITEBYTECODE=1 python3 "$HERE/lib/test-skills/run-unittest.py" "$file")
-		status=$?
-		record "$status" "python3 $file"
+# Print and record the result of one entry, <index>:<kind>:<file>.
+report() {
+	local rest=${1#*:} base=$RESULTS/${1%%:*} status
+	echo "== ${rest%%:*} ${rest#*:}$2"
+	[[ ! -f $base.out ]] || cat "$base.out"
+	# A run that was killed leaves no status.
+	status=$(cat "$base.status" 2>/dev/null) || status="none: it did not finish"
+	[[ $status == 0 ]] && PASSED=$((PASSED + 1)) && return
+	FAILED+=("${rest%%:*} ${rest#*:} (exit $status)")
+}
+
+# Run the bash and Python files: the serial ones alone, then the rest in a pool.
+run_files() {
+	local entry index=0 serial=() parallel=()
+	((${#BASH_FILES[@]} > 0)) || echo "== bash: no *.test.sh, *-test.sh or test-*.sh files"
+	((${#PY_FILES[@]} > 0)) || echo "== python3: no test_*.py or *_test.py files"
+	((${#BASH_FILES[@]} + ${#PY_FILES[@]} > 0)) || return 0
+	# Bash 3.2 treats an empty array as unbound under set -u: ${a[@]+...}.
+	for entry in ${BASH_FILES[@]+"${BASH_FILES[@]/#/bash:}"} ${PY_FILES[@]+"${PY_FILES[@]/#/python3:}"}; do
+		index=$((index + 1))
+		if grep -qx '# check: serial' "$ROOT/${entry#*:}"; then
+			serial+=("$index:$entry")
+		else
+			parallel+=("$index:$entry")
+		fi
+	done
+	for entry in ${serial[@]+"${serial[@]}"}; do
+		bash "$HERE/lib/test-skills/run-one.sh" "$ROOT" "$RESULTS" "$entry"
+		report "$entry" " (alone)"
+	done
+	((${#parallel[@]} > 0)) || return 0
+	echo "== bash and python3: ${#parallel[@]} file(s), $JOBS at a time"
+	# xargs stops the queue when a process it started is killed, so a shell that
+	# outlives run-one.sh stands between them.
+	# shellcheck disable=SC2016  # the inner shell expands these
+	printf '%s\0' "${parallel[@]}" |
+		xargs -0 -n 1 -P "$JOBS" bash -c 'bash "$@" || true' run-one \
+			"$HERE/lib/test-skills/run-one.sh" "$ROOT" "$RESULTS"
+	for entry in "${parallel[@]}"; do
+		report "$entry" ""
 	done
 }
 
@@ -210,9 +244,15 @@ main() {
 	require_runner node "${#NODE_FILES[@]}"
 	require_runner bash "${#BASH_FILES[@]}"
 	require_runner python3 "${#PY_FILES[@]}"
+	choose_jobs
+	# Absolute: every file starts in the root, and TMPDIR can be relative.
+	if [[ -n ${TMPDIR:-} && $TMPDIR != /* ]]; then
+		export TMPDIR=$PWD/$TMPDIR
+	fi
+	RESULTS=$(mktemp -d "${TMPDIR:-/tmp}/test-skills.XXXXXX") || exit 2
+	trap 'rm -rf "$RESULTS"' EXIT
 	run_node
-	run_bash
-	run_python
+	run_files
 	if ((${#FAILED[@]} > 0)); then
 		echo "test-skills: ${#FAILED[@]} failed, $PASSED passed:"
 		for entry in "${FAILED[@]}"; do
