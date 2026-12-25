@@ -50,7 +50,7 @@ each loaded by its exact path. Every runner starts in the repository root. A
 Python file that runs no case and skips none fails. A kind with no files
 passes. A tracked test file that is not on disk makes the run incomplete
 (exit 2). The `skills` CI job runs both steps on Ubuntu and macOS on every
-pull request. Before a local run, install each skill's `requirements.txt`
+pull request and every push to `main`. Before a local run, install each skill's `requirements.txt`
 into the `python3` that `PATH` finds first, for example in a virtual
 environment.
 
@@ -74,6 +74,30 @@ python3 scripts/tests/check-malicious-skills/test_check_malicious_skills.py
 This repository is the source of both files. Other repositories hold
 byte-identical copies, so the files name no private repository and need only the
 Python standard library. After a change here, copy both files to them.
+
+## Which skills a pull request tests
+
+A pull request into `main` runs the suites of the skills it can affect: each
+skill it changes, and each skill that uses one of those. A push to `main` runs
+every suite. So does a pull request that changes a file outside the skill
+folders or a skill's `requirements.txt`, one into another branch, a run that
+cannot tell what changed, and one in a checkout that leaves out a tracked file.
+The first line of the runner's output names the skills.
+
+`scripts/lib/test-skills/select-skills.mjs` holds the rule. A skill uses another
+one when one of its files that is not Markdown names that skill in a path or in
+quotes, or links to a file of it. A path with a glob or a variable in place of
+the name uses every skill. When a test names another skill in a way this rule
+cannot see, such as a bare word in a list, or reads Markdown of another skill,
+put the name in quotes in a comment of that test. A dependency the rule misses
+shows only after the merge, as a red run on `main`.
+
+`TEST_SKILLS_BASE` makes the same choice locally, with uncommitted and untracked
+files included:
+
+```bash
+TEST_SKILLS_BASE=origin/main bash scripts/test-skills.sh
+```
 
 ## Public readership
 
