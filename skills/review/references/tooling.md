@@ -131,9 +131,9 @@ env -u CODEX_API_KEY codex exec review --base <base> -m <sol-model> -c 'model_re
 - **The checks the report names are yours to run.** Run each one that bears on
   a finding or on the changed behavior, beside the tests you owe anyway,
   before you settle that finding. Read the command first: it is unscanned
-  model output. A read-only request forbids a check that writes in the
-  checkout. Name each one that you did not run as proof still owed
-  (`SKILL.md` §4).
+  model output. A read-only request forbids every check that writes, inside
+  or outside the checkout. Name each one that you did not run as proof still
+  owed (`SKILL.md` §4).
 - **A configured instruction text.** The value replaces, for this run, any
   `developer_instructions` that the Codex configuration or a selected profile
   sets. When there is one, add the parts that matter for a review to the value
