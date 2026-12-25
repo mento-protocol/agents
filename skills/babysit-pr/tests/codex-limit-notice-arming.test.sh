@@ -150,11 +150,11 @@ assert_not_feedback arm_unbound_head "$unbound_out"
 commit_late_out="$TMP_DIR/commit_read_recovers.out"
 FAKE_PUSH_EVENT=none
 FAKE_COMMIT_READ_FAILS=once
-FAKE_DEADLINE=8
+FAKE_DEADLINE=18 FAKE_POLL_INTERVAL=6
 status=$(run_monitor notice 0 0 "$commit_late_out" 0)
 FAKE_PUSH_EVENT=head_early
 FAKE_COMMIT_READ_FAILS=0
-FAKE_DEADLINE=2
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=1
 [[ $status == "1" ]] || fail "commit_read_recovers: expected exit 1, got $status" "$commit_late_out"
 grep -q '^\[#1\] CODEX_REVIEW_NOT_RUN ' "$commit_late_out" ||
 	fail "commit_read_recovers: the recovered committer date never bound the head" "$commit_late_out"
@@ -179,11 +179,11 @@ assert_not_feedback commit_read_recovers "$commit_late_out"
 commit_gap_out="$TMP_DIR/push_bound_commit_date_recovers.out"
 FAKE_COMMIT_READ_FAILS=once
 FAKE_COMMIT_AFTER_NOTICE=1
-FAKE_DEADLINE=8
+FAKE_DEADLINE=18 FAKE_POLL_INTERVAL=6
 status=$(run_monitor notice 0 0 "$commit_gap_out" 0)
 FAKE_COMMIT_READ_FAILS=0
 FAKE_COMMIT_AFTER_NOTICE=0
-FAKE_DEADLINE=2
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=1
 [[ $status == "1" ]] ||
 	fail "push_bound_commit_date_recovers: expected exit 1, got $status" "$commit_gap_out"
 grep -q '^\[#1\] CODEX_PENDING ' "$commit_gap_out" ||
@@ -229,10 +229,10 @@ fi
 # head and the gate returns to CODEX_PENDING. The line already emitted stands.
 late_push_out="$TMP_DIR/push_event_appears_later.out"
 FAKE_PUSH_LATE=1
-FAKE_DEADLINE=8
+FAKE_DEADLINE=18 FAKE_POLL_INTERVAL=6
 status=$(run_monitor notice 0 0 "$late_push_out" 0)
 FAKE_PUSH_LATE=0
-FAKE_DEADLINE=2
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=1
 [[ $status == "1" ]] || fail "push_event_appears_later: expected exit 1, got $status" "$late_push_out"
 grep -qF "$CAVEAT" "$late_push_out" ||
 	fail "push_event_appears_later: expected the first poll's commit-date verdict" "$late_push_out"
@@ -256,12 +256,12 @@ pull_retry_out="$TMP_DIR/pull_metadata_retry.out"
 FAKE_PULL_READ_FAILS=twice
 FAKE_NOTICE_BETWEEN_POLLS=1
 FAKE_PUSH_EVENT="head"
-FAKE_DEADLINE=8
+FAKE_DEADLINE=18 FAKE_POLL_INTERVAL=6
 status=$(run_monitor notice 0 0 "$pull_retry_out" 0)
 FAKE_PULL_READ_FAILS=0
 FAKE_NOTICE_BETWEEN_POLLS=0
 FAKE_PUSH_EVENT=head_early
-FAKE_DEADLINE=2
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=1
 [[ $status == "1" ]] || fail "pull_metadata_retry: expected exit 1, got $status" "$pull_retry_out"
 grep -q '^\[#1\] CODEX_PENDING ' "$pull_retry_out" ||
 	fail "pull_metadata_retry: the gate never read the notice against the push event" "$pull_retry_out"
@@ -317,10 +317,10 @@ fi
 # to CODEX_NOT_REQUIRED and clear an unreviewed head.
 notice_deleted_open_out="$TMP_DIR/notice_deleted_while_open.out"
 FAKE_NOTICE_DELETED_WHILE_OPEN=1
-FAKE_DEADLINE=8
+FAKE_DEADLINE=18 FAKE_POLL_INTERVAL=6
 status=$(run_monitor notice 0 0 "$notice_deleted_open_out" 0)
 FAKE_NOTICE_DELETED_WHILE_OPEN=0
-FAKE_DEADLINE=2
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=1
 [[ $status == "1" ]] ||
 	fail "notice_deleted_while_open: expected exit 1, got $status" "$notice_deleted_open_out"
 grep -q '^\[#1\] CODEX_REVIEW_NOT_RUN ' "$notice_deleted_open_out" ||

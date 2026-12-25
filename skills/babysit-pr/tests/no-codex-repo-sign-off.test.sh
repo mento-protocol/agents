@@ -114,9 +114,10 @@ esac
 EOF
 chmod +x "$TMP_DIR/bin/gh"
 
-# FAKE_DEADLINE sets the watch budget. A case that only has to reach its first
-# poll keeps the short default; one that waits for a later poll to re-read a
-# surface needs enough virtual ticks and any five-second retry.
+# FAKE_DEADLINE and FAKE_POLL_INTERVAL set the watch budget. A case that only has
+# to reach its first poll keeps the short default; one that waits for a later
+# poll to re-read a surface takes three polls, each with room for a five-second
+# retry.
 #
 # RUN_STATUS carries the watch's exit status, which the merge case below asserts
 # on: a merge reported as unresolved exits 1 however clean the lines look.
@@ -134,7 +135,7 @@ run_monitor() {
 			DETECTION_CALL_FILE="$out.detection-calls" \
 			PR_VIEW_CALL_FILE="$out.views" \
 			MERGED_MARKER="$out.merged" \
-			BABYSIT_POLL_INTERVAL=1 BABYSIT_DEADLINE_SECONDS="${FAKE_DEADLINE:-2}" \
+			BABYSIT_POLL_INTERVAL="${FAKE_POLL_INTERVAL:-1}" BABYSIT_DEADLINE_SECONDS="${FAKE_DEADLINE:-2}" \
 			bash "$SKILL_DIR/babysit-prs.sh" --repo acme/widgets "$@" 1) >"$out" 2>&1
 	RUN_STATUS=$?
 	set -e
@@ -181,10 +182,10 @@ fi
 # CODEX_NOT_REQUIRED and a strict ALL_CLEAR.
 RECOVERS_OUT="$TMP_DIR/detection_recovers.out"
 FAKE_DETECTION_DOWN=once
-FAKE_DEADLINE=8
+FAKE_DEADLINE=18 FAKE_POLL_INTERVAL=6
 run_monitor "$RECOVERS_OUT"
 FAKE_DETECTION_DOWN=0
-FAKE_DEADLINE=2
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=1
 grep -q '^\[#1\] CODEX_PENDING ' "$RECOVERS_OUT" ||
 	{
 		echo 'the failed detection read did not block the first poll' >&2
@@ -222,11 +223,11 @@ CLEAR_AT=$(grep -n '^\[#1\] ALL_CLEAR ' "$RECOVERS_OUT" | head -1 | cut -d: -f1)
 MERGED_OUT="$TMP_DIR/merged_after_unknown_pending.out"
 FAKE_DETECTION_DOWN=once
 FAKE_MERGE_AFTER=1
-FAKE_DEADLINE=8
+FAKE_DEADLINE=18 FAKE_POLL_INTERVAL=6
 run_monitor "$MERGED_OUT"
 FAKE_DETECTION_DOWN=0
 FAKE_MERGE_AFTER=0
-FAKE_DEADLINE=2
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=1
 grep -q '^\[#1\] CODEX_PENDING ' "$MERGED_OUT" ||
 	{
 		echo 'the failed detection read did not block the first poll' >&2
@@ -263,11 +264,11 @@ fi
 NOT_REQUIRED_MERGE_OUT="$TMP_DIR/merged_not_required_detection_down.out"
 FAKE_DETECTION_DOWN=at_merge
 FAKE_MERGE_AFTER=1
-FAKE_DEADLINE=8
+FAKE_DEADLINE=18 FAKE_POLL_INTERVAL=6
 run_monitor "$NOT_REQUIRED_MERGE_OUT"
 FAKE_DETECTION_DOWN=0
 FAKE_MERGE_AFTER=0
-FAKE_DEADLINE=2
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=1
 grep -q '^\[#1\] CODEX_NOT_REQUIRED ' "$NOT_REQUIRED_MERGE_OUT" ||
 	{
 		echo 'the first poll never recorded the confirmed absence this case rests on' >&2
@@ -306,12 +307,12 @@ NOT_REQUIRED_UNKNOWN_OUT="$TMP_DIR/merged_not_required_all_down.out"
 FAKE_DETECTION_DOWN=at_merge
 FAKE_FEED_DOWN_AT_MERGE=1
 FAKE_MERGE_AFTER=1
-FAKE_DEADLINE=8
+FAKE_DEADLINE=18 FAKE_POLL_INTERVAL=6
 run_monitor "$NOT_REQUIRED_UNKNOWN_OUT"
 FAKE_DETECTION_DOWN=0
 FAKE_FEED_DOWN_AT_MERGE=0
 FAKE_MERGE_AFTER=0
-FAKE_DEADLINE=2
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=1
 grep -q '^\[#1\] CODEX_NOT_REQUIRED ' "$NOT_REQUIRED_UNKNOWN_OUT" ||
 	{
 		echo 'the first poll never recorded the confirmed absence this case rests on' >&2

@@ -117,6 +117,9 @@ EOF
 }
 
 # run_babysit OUTPUT_FILE DEADLINE [POLLER_ARGS...] -> prints the exit status.
+# TEST_POLL_INTERVAL spaces the polls. Each poll here runs the preflight several
+# times, so a case with a long budget for a retry spaces them out rather than
+# polling every second.
 run_babysit() {
 	local status out=$1 deadline=$2
 	shift 2
@@ -128,7 +131,7 @@ run_babysit() {
 			FX_HEAD_FILE="$TMP_DIR/head" \
 			BABYSIT_REQUIRE_CODEX=0 \
 			BABYSIT_DEADLINE_SECONDS="$deadline" \
-			BABYSIT_POLL_INTERVAL=1 \
+			BABYSIT_POLL_INTERVAL="${TEST_POLL_INTERVAL:-1}" \
 			"$HOST_BASH" "$SKILL_DIR/babysit-prs.sh" --repo acme/widgets "$@" 1
 	) >"$out" 2>&1
 	status=$?
@@ -139,7 +142,7 @@ run_babysit() {
 # --- Control: a trusted same-repository PR clears through the root gate. -----
 setup_case
 out="$TMP_DIR/control.out"
-status=$(TEST_GATE_MODE=pass run_babysit "$out" 8)
+status=$(TEST_GATE_MODE=pass TEST_POLL_INTERVAL=4 run_babysit "$out" 8)
 [[ $status == "0" ]] || fail "control: expected exit 0, got $status" "$out"
 grep -q 'ALL_CLEAR' "$out" || fail "control: expected ALL_CLEAR" "$out"
 [[ -s $GATE_CALLS ]] || fail "control: expected the root gate to run" "$out"
@@ -161,7 +164,7 @@ exec "$HOST_BASH" "\$@"
 EOF
 chmod +x "$WORK/bin/bash"
 out="$TMP_DIR/checkout-bash.out"
-status=$(TEST_PATH_PREFIX="$WORK/bin:" TEST_GATE_MODE=pass run_babysit "$out" 8)
+status=$(TEST_PATH_PREFIX="$WORK/bin:" TEST_GATE_MODE=pass TEST_POLL_INTERVAL=4 run_babysit "$out" 8)
 [[ ! -f "$TMP_DIR/checkout-bash-ran" ]] || fail "checkout bash: the trust path ran the checkout's bin/bash" "$out"
 [[ $status == "0" ]] || fail "checkout bash: expected the trusted /bin/bash run to clear, got $status" "$out"
 
@@ -183,7 +186,7 @@ printf '%s\n' '{"ready":true}'
 EOF
 chmod +x "$POLL_BIN/pnpm"
 out="$TMP_DIR/checkout-tools.out"
-status=$(TEST_PATH_PREFIX="$WORK/bin:" run_babysit "$out" 8)
+status=$(TEST_PATH_PREFIX="$WORK/bin:" TEST_POLL_INTERVAL=4 run_babysit "$out" 8)
 rm -f "$POLL_BIN/pnpm"
 [[ ! -f "$TMP_DIR/checkout-tool-ran" ]] || fail "checkout tools: ran $(tr '\n' ' ' <"$TMP_DIR/checkout-tool-ran")" "$out"
 [[ $status == "0" ]] || fail "checkout tools: expected the package gates to clear with host tools, got $status" "$out"
@@ -213,7 +216,7 @@ rm -f "$POLL_BIN/node"
 setup_case
 : >"$FX/branches.fail-once"
 out="$TMP_DIR/transient.out"
-status=$(TEST_GATE_MODE=pass run_babysit "$out" 8)
+status=$(TEST_GATE_MODE=pass TEST_POLL_INTERVAL=4 run_babysit "$out" 8)
 grep -q "REPO_TRUST_PENDING .*TRUST_UNKNOWN cannot read acme/widgets branch main from GitHub; retrying before any hook loads" "$out" ||
 	fail "transient pin failure: expected a PENDING retry line" "$out"
 [[ -s $HOOK_SOURCED ]] || fail "transient pin failure: expected the hook to load after the retry" "$out"
@@ -223,7 +226,7 @@ grep -q "REPO_TRUST_PENDING .*TRUST_UNKNOWN cannot read acme/widgets branch main
 # --- Retained-ref drift during the adapter call discards its result. ---------
 setup_case
 out="$TMP_DIR/drift.out"
-status=$(TEST_GATE_MODE=move-base run_babysit "$out" 10)
+status=$(TEST_GATE_MODE=move-base TEST_POLL_INTERVAL=5 run_babysit "$out" 10)
 [[ $status == "1" ]] || fail "drift: expected the deadline exit 1, got $status" "$out"
 grep -q "REPO_GATE_PENDING .*repo trust drift after the adapter call, evidence discarded: TRUST_DRIFT retained ref refs/remotes/origin/main moved from $C1 to $C2" "$out" ||
 	fail "drift: expected the gate to report drift instead of the adapter's PASS" "$out"
@@ -316,8 +319,9 @@ exit 1
 EOF
 chmod +x "$POLL_BIN/pnpm"
 out="$TMP_DIR/retry.out"
-# retry_pause retries only while more than five seconds of budget remain.
-status=$(run_babysit "$out" 8)
+# retry_pause retries only while more than five seconds of budget remain, and it
+# sleeps five; the next poll then still runs before the deadline.
+status=$(TEST_POLL_INTERVAL=2 run_babysit "$out" 8)
 rm -f "$POLL_BIN/pnpm"
 [[ "$(grep -c . "$PNPM_CALLS")" == "1" ]] ||
 	fail "package retry: expected the retry to be refused, got $(grep -c . "$PNPM_CALLS") pnpm runs" "$out"
@@ -327,7 +331,7 @@ grep -q "REPO_GATE_PENDING .*repo trust drift before the adapter call, evidence 
 # --- A transient failure in the verify after the init is not final. --------
 setup_case
 out="$TMP_DIR/post-init-transient.out"
-status=$(TEST_GATE_MODE=pass TEST_INIT_MODE=fail-read run_babysit "$out" 8)
+status=$(TEST_GATE_MODE=pass TEST_INIT_MODE=fail-read TEST_POLL_INTERVAL=4 run_babysit "$out" 8)
 grep -q "repo trust preflight failed after the hooks in .* loaded: #1 repo trust preflight could not decide (exit 4): TRUST_UNKNOWN cannot re-read acme/widgets branch main from GitHub" "$out" ||
 	fail "post-init transient: expected the PENDING verify on stderr" "$out"
 [[ -s $GATE_CALLS ]] || fail "post-init transient: expected the gate to run after a later pin" "$out"

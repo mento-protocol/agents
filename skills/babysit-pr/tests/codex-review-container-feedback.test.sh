@@ -295,10 +295,19 @@ esac
 EOF
 chmod +x "$TMP_DIR/bin/gh"
 
+# Each mode serves the same feeds on every read, so the watch takes one poll,
+# plus the final poll of a watch that cleared. One blocking mode per feedback
+# surface takes a second poll: feedback nobody answered must block there too.
 run_monitor() {
 	local mode=$1
 	local output_file=$2
+	local interval=2
 	local status
+	case "$mode" in
+	trusted_unresolved_thread | trusted_unreplied_inline | pass_plus_finding_comment | actionable_codex_body)
+		interval=1
+		;;
+	esac
 
 	set +e
 	(
@@ -307,7 +316,7 @@ run_monitor() {
 		PATH="$TMP_DIR/bin:$PATH" \
 			FAKE_REVIEW_MODE="$mode" \
 			BABYSIT_DEADLINE_SECONDS=2 \
-			BABYSIT_POLL_INTERVAL=1 \
+			BABYSIT_POLL_INTERVAL="$interval" \
 			"$SKILL_DIR/babysit-prs.sh" --repo acme/widgets 1
 	) >"$output_file" 2>&1
 	status=$?

@@ -9,6 +9,12 @@ SKILL_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 # shellcheck source-path=SCRIPTDIR source=fixtures/codex-limit-harness.sh
 . "$SKILL_DIR/tests/fixtures/codex-limit-harness.sh"
 
+# Each case is about how one body classifies, and the feed does not change after
+# the first poll. The watch therefore takes one poll, plus the final poll of a
+# watch that cleared. The other author's comment takes a second poll: feedback
+# nobody answered must block there too, and no Codex state blocks that run.
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=2
+
 # Anything outside the exact shape stays actionable, on both classifiers.
 for variant in extra_sentence command_sentence pass_sentence altered wrong_author; do
 	for appear in 0 1; do
@@ -16,6 +22,8 @@ for variant in extra_sentence command_sentence pass_sentence altered wrong_autho
 		out="$TMP_DIR/$label.out"
 		event=FEEDBACK_GATE_PENDING
 		[[ $appear == "1" ]] && event=NEW_TOP_LEVEL_FEEDBACK
+		FAKE_POLL_INTERVAL=2
+		[[ $variant == wrong_author ]] && FAKE_POLL_INTERVAL=1
 		status=$(run_monitor "$variant" 0 0 "$out" "$appear")
 		[[ $status == "1" ]] || fail "$label: expected exit 1, got $status" "$out"
 		grep -q "^\[#1\] $event " "$out" || fail "$label: expected $event" "$out"
@@ -24,6 +32,8 @@ for variant in extra_sentence command_sentence pass_sentence altered wrong_autho
 		fi
 	done
 done
+
+FAKE_POLL_INTERVAL=2
 
 # The same body behind a completed exact-head sign-off. The Codex gate clears,
 # so only the feedback classifier can stop the watch: the trigger phrase inside
