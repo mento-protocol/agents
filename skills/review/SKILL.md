@@ -360,12 +360,12 @@ Run it first, verify each of its findings against the code, then do this skill's
 pass; the result is the union, with each finding's source named. Inside
 `codex exec review` (you are the second half) review alone, by reading: run no tests
 or builds, name those the caller should run. In a Codex session run the mirror instead:
-a `claude -p` review first (tooling, "The mirror in a Codex session"), then verify its
-findings and extend. Record the pass's target revision or tree, base, scope, source,
-report, and disposition. If the caller already has a completed pass of the same state
-and scope, consume and verify that report instead. Return that evidence so `ship-pr` can
-reuse it. Re-run only when relevant inputs changed (after a fix: "Re-review after a fix"
-below), the pass failed, or a required gap remains.
+a `claude -p` review first (tooling, "The mirror in a Codex session"), then verify each
+of its findings and extend. Record the pass's target revision or tree, base, scope,
+source, report, and disposition. If the caller already has a completed pass of the same
+state and scope, consume and verify that report instead. Return that evidence to the
+caller so `ship-pr` can reuse it. Re-run only when relevant inputs changed (after a fix:
+"Re-review after a fix" below), the pass failed, or a required coverage gap remains.
 
 If the required tool cannot run, report the precise limitation and complete independent
 review work. A fallback does not satisfy a required gate unless the user or trusted
