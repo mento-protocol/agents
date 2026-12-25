@@ -72,7 +72,8 @@ such as `min-release-age-exclude`, `minimumReleaseAgeExclude` or
   version that `npm view <package> versions` lists, its cached copy is stale:
   pnpm 11.9.0 does not refresh a package once an exact version of it was read
   from the cache. Run the wrapper with `pnpm cache delete <package>` for that
-  one package, then retry once.
+  one package, then retry once. If the error stays, report it as the PR's
+  blocker; do not switch to a private cache.
 
 - **npm:** npm has no built-in window (the default is `null`). If the
   repository sets no npm window, pass `--min-release-age=0` on each affected

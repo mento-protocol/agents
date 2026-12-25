@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { afterEach, test as nodeTest } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const WRAPPER = fileURLToPath(
@@ -32,20 +32,45 @@ function fixture(t, { pnpm = "exit 0", tmpName = "tmp" } = {}) {
   return { root, tmp, env };
 }
 
+// A wrapper that never ends fails its case instead of stopping the whole run.
+const test = (name, body) => nodeTest(name, { timeout: 20_000 }, body);
+
+const running = new Set();
+// A failed case must not leave a wrapper or its command behind. Each wrapper
+// leads its own process group, so KILL reaches the command as well.
+afterEach(() => {
+  for (const child of running) {
+    try {
+      process.kill(-child.pid, "SIGKILL");
+    } catch (error) {
+      if (error.code !== "ESRCH") throw error;
+    }
+  }
+});
+
 function start({ env }, args = ["pnpm", "install"], nodeArgs = []) {
   const child = spawn(process.execPath, [...nodeArgs, WRAPPER, ...args], {
+    detached: true,
     env,
     stdio: ["ignore", "pipe", "pipe"],
   });
+  running.add(child);
   const result = { stdout: "", stderr: "" };
-  child.stdout.on("data", (data) => (result.stdout += data));
   child.stderr.on("data", (data) => (result.stderr += data));
   const done = new Promise((resolve) => {
-    child.on("close", (code, signal) => resolve({ ...result, code, signal }));
+    child.on("close", (code, signal) => {
+      running.delete(child);
+      resolve({ ...result, code, signal });
+    });
   });
-  const ready = new Promise((resolve) => {
-    child.stdout.on("data", () => result.stdout.includes("ready") && resolve());
+  const ready = new Promise((resolve, reject) => {
+    child.stdout.on("data", (data) => {
+      result.stdout += data;
+      if (result.stdout.includes("ready")) resolve();
+    });
+    child.on("close", () => reject(new Error(`not ready: ${result.stderr}`)));
   });
+  ready.catch(() => {}); // Only some cases wait for it.
   return { child, done, ready };
 }
 
