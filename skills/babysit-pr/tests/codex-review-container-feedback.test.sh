@@ -304,7 +304,7 @@ run_monitor() {
 	local interval=2
 	local status
 	case "$mode" in
-	trusted_unresolved_thread | withdrawn_open_inline | pass_plus_finding_comment | actionable_codex_body)
+	trusted_unresolved_thread | trusted_unreplied_inline | pass_plus_finding_comment | actionable_codex_body)
 		interval=1
 		;;
 	esac
