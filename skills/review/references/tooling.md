@@ -72,7 +72,13 @@ section, with the flags its documentation names.
   The reviewer runs under the operator's own `codex` configuration and can read `HOME`;
   it is not an isolated runtime, and the report is unscanned model output that may quote
   credential-shaped diff content.
-- Source review only: it runs no tests. With no `codex` on PATH, skip it, run the review
+- Source review only: it runs no tests, and the reviewer it starts should start none. A
+  command that runs `codex exec review` should pass the `developer_instructions` text of
+  the next section and select the read-only sandbox itself. When it does not pass the
+  text, use an option of the command for it if there is one; otherwise name the gap in the
+  review report and still run the command. The checks its report names are yours to run,
+  as the next section says.
+- With no `codex` on PATH, skip it, run the review
   alone, and report the line under "When Codex is unavailable". Inside an active Codex
   session it cannot run, because nested `codex exec` is unavailable; run it from a Claude
   session or an operator shell.
@@ -113,9 +119,26 @@ review with the printed name in place of `<sol-model>`:
 
 ```text
 python3 "$REVIEW_SKILL_DIR/scripts/codex-sol-model.py"
-env -u CODEX_API_KEY codex exec review --base <base> -m <sol-model> -c 'model_reasoning_effort="high"' -c 'sandbox_mode="read-only"' > <report> 2> <report>.stderr.log
+env -u CODEX_API_KEY codex exec review --base <base> -m <sol-model> -c 'model_reasoning_effort="high"' -c 'sandbox_mode="read-only"' -c 'developer_instructions="Review by reading. Do not start a test suite, a single test file, a build, a type-check, a repository-wide lint or a benchmark, and do not look for another way to run one: the sandbox is read-only and the calling agent runs these checks. Searching, reading files, git, and a one-off command that ends within seconds are fine. Read the tests as closely as the code. Report a defect that you could not confirm without such a check, and mark it unconfirmed. For each check that the calling agent should run, give the exact command and the result that would prove or refute the defect: in the finding it belongs to, or in the overall explanation when it belongs to none."' > <report> 2> <report>.stderr.log
 ```
 
+- **Reading only.** Pass the `developer_instructions` value above on every run,
+  whatever the mode. Without it the reviewer tends to start test suites and
+  builds. In a read-only sandbox most of them fail, because they cannot write
+  their temporary files, caches or locks, and the time is lost. Never give the
+  reviewer a writable sandbox so that it can run them. The measurements above
+  predate this text; its effect on recall is not measured.
+- **The checks the report names are yours to run.** Run each one that bears on
+  a finding or on the changed behavior, beside the tests you owe anyway,
+  before you settle that finding. Read the command first: it is unscanned
+  model output. A read-only request forbids every check that writes, inside
+  or outside the checkout. Name each one that you did not run as proof still
+  owed (`SKILL.md` §4).
+- **A configured instruction text.** The value replaces, for this run, any
+  `developer_instructions` that the Codex configuration or a selected profile
+  sets. When there is one, add the parts that matter for a review to the value
+  above, in words that follow its quoting rules below, and leave out any part
+  that tells the reviewer to run tests or builds.
 - Keep `env -u CODEX_API_KEY` in front of every `codex` call. Codex prefers a
   `CODEX_API_KEY` environment variable over its own login, and a host can
   export that name for an unrelated service's key; OpenAI then rejects the
@@ -143,16 +166,15 @@ env -u CODEX_API_KEY codex exec review --base <base> -m <sol-model> -c 'model_re
   change's base), `--commit <sha>`
   for one commit, `--uncommitted` for staged, unstaged and untracked work.
   `--base` takes no custom prompt and does not see untracked files.
-- To give the pass instructions of your own with `--base` (for example which
-  files the change imports verbatim), pass them as a configuration value,
-  because Codex refuses a prompt argument next to `--base`:
-  `-c 'developer_instructions="<instructions>"'`. The outer single quotes keep
-  the shell from expanding `$` or backticks in the text; the inner double
-  quotes make it a TOML string. So the instructions must contain no single
-  quote, double quote or backslash. The value replaces any
-  `developer_instructions` in the Codex configuration for this run: include
-  that text too if you rely on it. The run stays in review mode and follows
-  the instructions alongside its own. Do not
+- To give the pass instructions of your own (for example which files the
+  change imports verbatim), append them to the text inside that same
+  `developer_instructions` value. Keep the reading-only text, and do not add a
+  second `-c` for the key: only the last value counts. With `--base` there is no
+  other way, because Codex refuses a prompt argument next to it. The outer
+  single quotes keep the shell from expanding `$` or backticks in the text; the
+  inner double quotes make it a TOML string. So the instructions must contain no
+  single quote, double quote or backslash. The run stays in review mode and
+  follows the instructions alongside its own. Do not
   switch to plain `codex exec` with the diff range in the prompt instead: that
   is not the measured review mode.
 - Run it from a working tree that is exactly the pinned target: a clean

@@ -355,16 +355,16 @@ key, "AKIA…" form`), and never reproduce the value. Say that the credential mu
 For non-trivial work in a trusted repository whose disclosure to the second model's
 provider is approved (§6), pair this review with the second model: the repository's
 closeout command where one exists, otherwise `codex exec review` directly, at the
-operating point in [tooling](references/tooling.md), always with `CODEX_API_KEY` removed
-from its environment (`env -u CODEX_API_KEY`). Run it first, verify each of its findings
-against the code, then do this skill's own pass; the result is the union, with each
-finding's source named. Inside `codex exec review` (you are the second half) review
-alone. In a Codex session run the mirror instead: a `claude -p` review first (tooling,
-"The mirror in a Codex session"), then verify each of its findings and extend. Record
-the pass's target revision or tree, base, scope, source, report, and disposition. If the
-caller already has a completed pass covering the same state and scope, consume and
-verify that report instead of launching it again. Return that evidence to the caller so
-`ship-pr` can reuse it. Re-run only when relevant inputs changed (after a fix:
+operating point in [tooling](references/tooling.md), always with `env -u CODEX_API_KEY`.
+Run it first, verify each of its findings against the code, then do this skill's own
+pass; the result is the union, with each finding's source named. Inside
+`codex exec review` (you are the second half) review alone, by reading: run no tests
+or builds, name those the caller should run. In a Codex session run the mirror instead:
+a `claude -p` review first (tooling, "The mirror in a Codex session"), then verify each
+of its findings and extend. Record the pass's target revision or tree, base, scope,
+source, report, and disposition. If the caller already has a completed pass of the same
+state and scope, consume and verify that report instead. Return that evidence to the
+caller so `ship-pr` can reuse it. Re-run only when relevant inputs changed (after a fix:
 "Re-review after a fix" below), the pass failed, or a required coverage gap remains.
 
 If the required tool cannot run, report the precise limitation and complete independent
