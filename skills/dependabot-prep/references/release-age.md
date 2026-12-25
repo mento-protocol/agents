@@ -43,21 +43,37 @@ repository's `.npmrc`), `minimumReleaseAge` (pnpm project config), or
 such as `min-release-age-exclude`, `minimumReleaseAgeExclude` or
 `exclude-newer-package` only exempt packages and do not set a window.
 
-- **pnpm:** point pnpm's global config directory at an empty directory for
-  the pnpm install and regeneration commands only. Create one per PR
-  (`cfg="$(mktemp -d)"`, then `XDG_CONFIG_HOME="$cfg" pnpm install …`) and
-  trash it when the PR is done. pnpm then reads no global `config.yaml`, on
-  macOS and Linux alike. Project config (`pnpm-workspace.yaml`, config
-  includes, a project `.npmrc` that the pinned pnpm reads) and the version's
-  built-in defaults stay in force. Built-in defaults matter: some pnpm
-  releases ship a default `minimumReleaseAge`, which a value override such as
+- **pnpm:** run each pnpm install and regeneration command through the bundled
+  wrapper: `node <skill>/scripts/pnpm-without-host-config.mjs pnpm install …`.
+  Behind a managed host wrapper, put it inside:
+  `<host wrapper> -- node <skill>/scripts/pnpm-without-host-config.mjs pnpm …`.
+  It points `XDG_CONFIG_HOME` at a new empty directory for that one command,
+  passes signals and the exit status through, and removes the directory when
+  the command ends. Do not create such a directory by hand: nothing removes
+  it. pnpm then reads no global `config.yaml`, on macOS and Linux alike.
+  Project config (`pnpm-workspace.yaml`, config includes, a project `.npmrc`
+  that the pinned pnpm reads) and the version's built-in defaults stay in
+  force. Built-in defaults matter: some pnpm releases ship a default
+  `minimumReleaseAge`, which a value override such as
   `PNPM_CONFIG_MINIMUM_RELEASE_AGE=0` or `--minimum-release-age=0` would
   silently drop. Those overrides also outrank `pnpm-workspace.yaml`. Use
-  neither. Do not set the variable on other commands: `gh`, git and other
-  tools re-root their config under `XDG_CONFIG_HOME` and lose logins,
-  identity or helpers. The empty directory also drops any other host-global
-  pnpm setting, such as `store-dir` or a registry mirror. If the install
-  needs one, report that instead of copying the host file.
+  neither. Do not set the variable on other commands (the wrapper refuses
+  them): `gh`, git and other tools re-root their config under
+  `XDG_CONFIG_HOME` and lose logins, identity or helpers. The empty directory
+  also drops any other host-global pnpm setting, such as `store-dir` or a
+  registry mirror. If the install needs one, report that instead of copying
+  the host file.
+
+  Keep pnpm's normal cache, shared by every command and PR. It holds registry
+  data and past lockfile checks, not the host's window, and pnpm reuses a past
+  check only when its window was at least as long as the current one. Never
+  pass a `cache-dir`: a private cache costs 100 to 900 MB per command, and the
+  wrapper refuses it. If pnpm reports `ERR_PNPM_NO_MATCHING_VERSION` for a
+  version that `npm view <package> versions` lists, its cached copy is stale:
+  pnpm 11.9.0 does not refresh a package once an exact version of it was read
+  from the cache. Run the wrapper with `pnpm cache delete <package>` for that
+  one package, then retry once.
+
 - **npm:** npm has no built-in window (the default is `null`). If the
   repository sets no npm window, pass `--min-release-age=0` on each affected
   command, or `NPM_CONFIG_MIN_RELEASE_AGE=0` in the environment of a tool
