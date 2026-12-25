@@ -19,6 +19,11 @@ PASS_DELIGHTFUL="$SKILL_DIR/tests/fixtures/codex-pass-receipt-delightful.md"
 # A real receipt, closing with "Hooray!", with a made-up reviewed commit.
 PASS_HOORAY="$SKILL_DIR/tests/fixtures/codex-pass-receipt-hooray.md"
 FAILURE="$SKILL_DIR/tests/fixtures/codex-failure-notice.md"
+# Every case here is about how one body classifies, and the feed does not change
+# after the first poll. The watch therefore takes one poll, plus the final poll
+# of a watch that cleared. The first actionable body takes a second poll: a
+# comment nobody answered must block there too.
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=2
 # The pass with one actionable sentence after its closing phrase.
 PASS_FINDING="$TMP_DIR/codex-pass-notice-finding.md"
 body=$(<"$PASS")
@@ -65,7 +70,9 @@ run_actionable() {
 }
 for appear in 0 1; do
 	FIXTURE="$PASS_FINDING"
+	FAKE_POLL_INTERVAL=1
 	run_actionable "pass_inserted_sentence_appear_$appear" exact "$appear"
+	FAKE_POLL_INTERVAL=2
 	FIXTURE="$RECEIPT_WRONG_MARKER"
 	run_actionable "receipt_wrong_marker_appear_$appear" exact "$appear"
 	FIXTURE="$RECEIPT_UNKNOWN_CLOSING"

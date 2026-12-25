@@ -136,10 +136,10 @@ fi
 # outstanding as PENDING: the gate never saw a sign-off.
 drain_out="$TMP_DIR/merged_unknown.out"
 FAKE_MERGE_AFTER=1
-FAKE_DEADLINE=8
+FAKE_DEADLINE=18 FAKE_POLL_INTERVAL=6
 status=$(run_monitor notice 0 0 "$drain_out" 0 --require-codex)
 FAKE_MERGE_AFTER=0
-FAKE_DEADLINE=2
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=1
 [[ $status == "1" ]] || fail "merged_unknown: expected exit 1, got $status" "$drain_out"
 grep -q '^\[#1\] CODEX_REVIEW_NOT_RUN ' "$drain_out" ||
 	fail "merged_unknown: expected the pre-merge CODEX_REVIEW_NOT_RUN" "$drain_out"
@@ -156,11 +156,11 @@ fi
 recovered_out="$TMP_DIR/merged_unknown_recovered.out"
 FAKE_MERGE_AFTER=1
 FAKE_FEED_RECOVERS=1
-FAKE_DEADLINE=8
+FAKE_DEADLINE=18 FAKE_POLL_INTERVAL=6
 status=$(run_monitor notice 0 0 "$recovered_out" 0 --require-codex)
 FAKE_MERGE_AFTER=0
 FAKE_FEED_RECOVERS=0
-FAKE_DEADLINE=2
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=1
 [[ $status == "1" ]] || fail "merged_unknown_recovered: expected exit 1, got $status" "$recovered_out"
 grep -q '^\[#1\] POST_MERGE_REVIEW_PENDING ' "$recovered_out" ||
 	fail "merged_unknown_recovered: expected the drain to start on the unreadable feed" "$recovered_out"
@@ -183,11 +183,11 @@ fi
 recovered_none_out="$TMP_DIR/merged_unknown_recovered_no_notice.out"
 FAKE_MERGE_AFTER=1
 FAKE_FEED_RECOVERS=1
-FAKE_DEADLINE=8
+FAKE_DEADLINE=18 FAKE_POLL_INTERVAL=6
 status=$(run_monitor none 0 0 "$recovered_none_out" 0 --require-codex)
 FAKE_MERGE_AFTER=0
 FAKE_FEED_RECOVERS=0
-FAKE_DEADLINE=2
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=1
 [[ $status == "1" ]] || fail "merged_unknown_recovered_no_notice: expected exit 1, got $status" "$recovered_none_out"
 grep -q '^\[#1\] POST_MERGE_REVIEW_PENDING ' "$recovered_none_out" ||
 	fail "merged_unknown_recovered_no_notice: expected the drain to start on the unreadable feed" "$recovered_none_out"
@@ -214,11 +214,11 @@ fi
 notice_unreadable_out="$TMP_DIR/merged_notice_unreadable.out"
 FAKE_MERGE_AFTER=1
 FAKE_NOTICE_READ_FAILS=1
-FAKE_DEADLINE=8
+FAKE_DEADLINE=18 FAKE_POLL_INTERVAL=6
 status=$(run_monitor notice 0 0 "$notice_unreadable_out" 0 --require-codex)
 FAKE_MERGE_AFTER=0
 FAKE_NOTICE_READ_FAILS=0
-FAKE_DEADLINE=2
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=1
 [[ $status == "1" ]] || fail "merged_notice_unreadable: expected exit 1, got $status" "$notice_unreadable_out"
 grep -q '^\[#1\] CODEX_REVIEW_NOT_RUN ' "$notice_unreadable_out" ||
 	fail "merged_notice_unreadable: expected the pre-merge CODEX_REVIEW_NOT_RUN" "$notice_unreadable_out"
@@ -238,11 +238,11 @@ fi
 notice_gone_out="$TMP_DIR/merged_notice_deleted.out"
 FAKE_MERGE_AFTER=1
 FAKE_NOTICE_DELETED_AT_MERGE=1
-FAKE_DEADLINE=8
+FAKE_DEADLINE=18 FAKE_POLL_INTERVAL=6
 status=$(run_monitor notice 0 0 "$notice_gone_out" 0 --require-codex)
 FAKE_MERGE_AFTER=0
 FAKE_NOTICE_DELETED_AT_MERGE=0
-FAKE_DEADLINE=2
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=1
 [[ $status == "1" ]] || fail "merged_notice_deleted: expected exit 1, got $status" "$notice_gone_out"
 grep -q '^\[#1\] CODEX_REVIEW_NOT_RUN ' "$notice_gone_out" ||
 	fail "merged_notice_deleted: expected the pre-merge CODEX_REVIEW_NOT_RUN" "$notice_gone_out"
@@ -260,10 +260,10 @@ fi
 # requirement, and the merge drains instead of clearing.
 auto_drain_out="$TMP_DIR/merged_unknown_auto.out"
 FAKE_MERGE_AFTER=1
-FAKE_DEADLINE=8
+FAKE_DEADLINE=18 FAKE_POLL_INTERVAL=6
 status=$(run_monitor notice 0 0 "$auto_drain_out" 0)
 FAKE_MERGE_AFTER=0
-FAKE_DEADLINE=2
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=1
 [[ $status == "1" ]] || fail "merged_unknown_auto: expected exit 1, got $status" "$auto_drain_out"
 grep -q '^\[#1\] CODEX_REVIEW_NOT_RUN ' "$auto_drain_out" ||
 	fail "merged_unknown_auto: expected the pre-merge CODEX_REVIEW_NOT_RUN" "$auto_drain_out"

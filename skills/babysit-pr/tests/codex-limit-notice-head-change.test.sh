@@ -16,11 +16,11 @@ SKILL_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 move_out="$TMP_DIR/head_moved.out"
 FAKE_HEAD_MOVES=1
 FAKE_PUSH_EVENT=head_early,new_head_early
-FAKE_DEADLINE=8
+FAKE_DEADLINE=18 FAKE_POLL_INTERVAL=6
 status=$(run_monitor notice 0 0 "$move_out" 0)
 FAKE_HEAD_MOVES=0
 FAKE_PUSH_EVENT=head_early
-FAKE_DEADLINE=2
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=1
 [[ $status == "1" ]] || fail "head_moved: expected exit 1, got $status" "$move_out"
 grep -q '^\[#1\] CODEX_REVIEW_NOT_RUN ' "$move_out" ||
 	fail "head_moved: expected the first head's CODEX_REVIEW_NOT_RUN" "$move_out"
@@ -43,12 +43,12 @@ between_out="$TMP_DIR/notice_between_polls.out"
 FAKE_HEAD_MOVES=1
 FAKE_NOTICE_BETWEEN_POLLS=1
 FAKE_PUSH_EVENT=head_early,new_head
-FAKE_DEADLINE=8
+FAKE_DEADLINE=18 FAKE_POLL_INTERVAL=6
 status=$(run_monitor notice running 0 "$between_out" 0)
 FAKE_HEAD_MOVES=0
 FAKE_NOTICE_BETWEEN_POLLS=0
 FAKE_PUSH_EVENT=head_early
-FAKE_DEADLINE=2
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=1
 [[ $status == "1" ]] || fail "notice_between_polls: expected exit 1, got $status" "$between_out"
 grep -q '^\[#1\] CODEX_PENDING ' "$between_out" ||
 	fail "notice_between_polls: expected CODEX_PENDING" "$between_out"
@@ -74,14 +74,14 @@ FAKE_NOTICE_BETWEEN_POLLS=1
 FAKE_PUSH_EVENT=head_early,new_head
 FAKE_NEW_HEAD_COMMIT_READ_FAILS=once
 FAKE_PUSH_EVENT_VANISHES=1
-FAKE_DEADLINE=8
+FAKE_DEADLINE=18 FAKE_POLL_INTERVAL=6
 status=$(run_monitor notice running 0 "$retry_bind_out" 0)
 FAKE_HEAD_MOVES=0
 FAKE_NOTICE_BETWEEN_POLLS=0
 FAKE_PUSH_EVENT=head_early
 FAKE_NEW_HEAD_COMMIT_READ_FAILS=0
 FAKE_PUSH_EVENT_VANISHES=0
-FAKE_DEADLINE=2
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=1
 [[ $status == "1" ]] || fail "head_change_timestamp_retry: expected exit 1, got $status" "$retry_bind_out"
 grep -q '^\[#1\] CODEX_PENDING ' "$retry_bind_out" ||
 	fail "head_change_timestamp_retry: expected CODEX_PENDING" "$retry_bind_out"
@@ -134,12 +134,12 @@ merged_push_out="$TMP_DIR/merged_new_head_push_event.out"
 FAKE_MERGE_ON_NEW_HEAD=1
 FAKE_NOTICE_BETWEEN_POLLS=1
 FAKE_PUSH_EVENT=head_early,new_head
-FAKE_DEADLINE=8
+FAKE_DEADLINE=18 FAKE_POLL_INTERVAL=6
 status=$(run_monitor notice 0 0 "$merged_push_out" 0)
 FAKE_MERGE_ON_NEW_HEAD=0
 FAKE_NOTICE_BETWEEN_POLLS=0
 FAKE_PUSH_EVENT=head_early
-FAKE_DEADLINE=2
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=1
 [[ $status == "1" ]] || fail "merged_new_head_push_event: expected exit 1, got $status" "$merged_push_out"
 grep -q '^\[#1\] MERGED ' "$merged_push_out" || fail "merged_new_head_push_event: expected MERGED" "$merged_push_out"
 grep -q '^\[#1\] MERGED_WITHOUT_CODEX_REVIEW .* no review of the exact head in the summary table' "$merged_push_out" ||
@@ -162,11 +162,11 @@ last_all_verdict=$(grep -o 'ALL_PRS_CLEARED\|ALL_PRS_TERMINAL_UNRESOLVED' "$merg
 merged_stale_pass_out="$TMP_DIR/merged_stale_pass.out"
 FAKE_MERGE_ON_NEW_HEAD=1
 FAKE_PUSH_EVENT=head_early,new_head_early
-FAKE_DEADLINE=8
+FAKE_DEADLINE=18 FAKE_POLL_INTERVAL=6
 status=$(run_monitor none 1 1 "$merged_stale_pass_out" 0)
 FAKE_MERGE_ON_NEW_HEAD=0
 FAKE_PUSH_EVENT=head_early
-FAKE_DEADLINE=2
+FAKE_DEADLINE=2 FAKE_POLL_INTERVAL=1
 [[ $status == "1" ]] || fail "merged_stale_pass: expected exit 1, got $status" "$merged_stale_pass_out"
 grep -q '^\[#1\] ALL_CLEAR ' "$merged_stale_pass_out" ||
 	fail "merged_stale_pass: expected the first head to clear on its completed review" "$merged_stale_pass_out"
