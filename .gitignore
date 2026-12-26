@@ -23,3 +23,6 @@ packages/*/test/tmp-*
 __pycache__/
 *.pyc
 .venv/
+
+# Local review records kept in the main worktree.
+/.reviews/
