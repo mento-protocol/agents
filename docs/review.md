@@ -50,3 +50,12 @@ saved results into a report page (for example
   label in mid-sentence. A fix that changes such a pattern has a test for the
   nearest valid input that the changed pattern could now cut or join.
   (class: hand-parser-misreads-valid-syntax)
+
+## Free-text detectors
+
+**Trigger:** A change to how a detector matches or preprocesses free text.
+
+- Compare the base and proposed detector on the same labelled regression
+  corpus. Verify that required positives still report, and account for each
+  lost baseline hit as an intended removal or a regression to fix.
+  (class: heuristic-pattern-too-narrow)

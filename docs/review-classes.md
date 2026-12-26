@@ -19,6 +19,8 @@ repository.
   language or of author prose (YAML, shell, sentences, paragraphs) misreads
   valid input, so the input is mis-measured, mis-split, mistyped or rejected.
   First seen 2026-12-11.
+- `heuristic-pattern-too-narrow`: A detector's matching or preprocessing omits
+  text within its intended coverage. First seen 2026-12-23.
 - `incomplete-input-accepted-as-complete`: A partial, short or missing input
   set is accepted as complete, so unchecked items pass. First seen 2026-12-02.
 - `output-drops-recorded-fields`: A summary, projection or rendered view drops
