@@ -1,6 +1,6 @@
 ---
 name: plan-review
-description: "Adversarial critique of a plan or proposal. Primary use: plan files written in plan mode. Also accepts any proposal-shaped artifact such as a BACKLOG.md item, PR description, or design note when invoked with a path or description."
+description: "Adversarial critique of a plan or proposal. Use for poking holes in a plan before the work starts: whether to do it at all, its top risks, what to simplify, and which alternatives it missed. Primary use: plan files written in plan mode. Also accepts any proposal-shaped artifact such as a BACKLOG.md item, PR description, or design note when invoked with a path or description. Excludes reviewing code diffs, which belongs to review."
 ---
 
 # Plan review

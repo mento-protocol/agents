@@ -158,6 +158,25 @@ label), with Cohen's kappa and the agreement on each class. The report's optiona
 replace the class counts and the confusion matrix. Revalidate after changes to the rubric,
 model, evidence supplied, or relevant input distribution.
 
+Before measuring, state the agreement bar that the decision needs. The lower end
+of a confidence interval for agreement, not raw agreement, must reach that bar and
+exceed the majority-class floor. The floor comes from the same labels, so this is
+a gate, not proof that the judge beats a constant answer. Derive the minimum
+number of independent cases with a human label from this rule. Several labels on
+one case count once, after a person settles any conflict between them. For
+example, with a bar of 0.8 and a 95% Wilson interval, 16 cases that all agree give
+a lower end of 0.806, and 15 give 0.796; other bars and any disagreement need
+other counts. Include cases that deserve low grades: when every label is a pass,
+the floor is 1 and no judge can exceed it.
+
+Store with each label a digest of the exact content that the person judged. When
+that content changes, the label does not count until a person reviews it again.
+A judge has failed the check when the upper end of the interval is below the bar
+or, when the labels cover more than one grade, below the floor. When the rule is
+not met and the judge has not failed, the status is unknown: say whether more
+cases or cases with other grades are missing. A judge without a passed check can
+be reported but must not decide the result.
+
 For pairwise judges, conceal candidate identity where feasible. On calibration
 pairs, judge the same two answers in both orders under the same settings. Map
 each verdict back to the candidate before comparing it. For example, choosing
