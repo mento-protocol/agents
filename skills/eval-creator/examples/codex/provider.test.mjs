@@ -2116,20 +2116,12 @@ test("round5: wall-clock changes do not control admission or receipt waiting", a
   await t.test(
     "backward adjustment does not extend missing-receipt waiting",
     async () => {
-      // The shared deadline also pays for the pre-launch Git snapshot preflight,
-      // whose cost is one fake-git process start per check on this host. Measure
-      // it so the trial is admitted and the 1000 ms allowance covers only launch
-      // and receipt waiting. A wall-clock deadline would add the 1500 ms shift.
-      const probe = fixture();
-      let preflightMs;
-      try {
-        const startedAt = performance.now();
-        buildInvocation(probe.manifest, probe.manifest.cases[0]);
-        preflightMs = Math.ceil(performance.now() - startedAt);
-      } finally {
-        await dispose(probe);
-      }
-      const hardMs = preflightMs + 1000;
+      // The shared deadline also pays for the provider's clock probe (bounded at
+      // 1000 ms) and Git snapshot preflight (bounded at 2000 ms). Cover both
+      // bounds, so a slow host cannot turn this into an admission refusal. The
+      // deadline is absolute: preflight time shortens the receipt wait and does
+      // not move its end. A wall-clock deadline would add the 1500 ms shift.
+      const hardMs = 4500;
       const f = fixture("success", { hardMs, trialMaxMs: 500 });
       Date.now = () => wallNow() - 1500;
       const began = performance.now();
