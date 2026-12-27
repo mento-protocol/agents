@@ -170,11 +170,11 @@ every label is a pass, the floor is 1 and no judge can exceed it.
 
 Store with each label a digest of the exact content that the person judged. When
 that content changes, the label does not count until a person reviews it again.
-A judge has failed the check when the upper end of the interval is below the bar,
-or when enough labels count and the rule is not met. When even full agreement on
-the labels that count could not meet the rule, and the upper end is not below the
-bar, the status is unknown, not failed. A judge without a passed check can be
-reported but must not decide the result.
+A judge has failed the check when the upper end of the interval is below the bar
+or, with labels for both low and high grades, below the floor. When the rule is
+not met and the judge has not failed, too few labels count to settle it: the
+status is unknown. A judge without a passed check can be reported but must not
+decide the result.
 
 For pairwise judges, conceal candidate identity where feasible. On calibration
 pairs, judge the same two answers in both orders under the same settings. Map
