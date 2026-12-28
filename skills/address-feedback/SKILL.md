@@ -107,6 +107,16 @@ the siblings ("named two sites, fixed both"; "also fixed the unflagged sibling i
 
 Fix the defect, not the symptom, and not the test that catches it. Nothing unrelated rides along.
 
+**Then shift left.** For a fixed finding that could plausibly recur, ask what could have caught it before
+the reviewer did. Add the earliest cheap check that would have: a type, then a lint rule, then a test,
+then a CI job. See it fail without the fix because of the defect itself, and pass with it; for a test,
+the "Regression line" rule in [`../ship-pr/references/publish.md`](../ship-pr/references/publish.md) says
+what counts. Such a check is part of the fix, not new capability, as long as it covers only the defect
+class raised and uses tooling the repository already has. When the check needs more than that, leave it
+out, defer or decline it by the filing bar under "Triage", and record that on the change in the form its
+template requires. When no check fits, say so in one line in the closing report. Add no check for a
+one-off or a nit.
+
 Validate for real: run the repo's own linter/tests at the published HEAD and report the actual
 numbers. Never bypass a quality gate to make work look like it passes; satisfying it is the point.
 Use a repository-required closeout review when the batch carries behavioral risk.
@@ -260,6 +270,8 @@ Numbers, then state, then what is not done:
 
 - Counts: fixed / deferred / declined / escalated. Real integers.
 - Per-finding dispositions, each naming its surface, so the user can spot an omission.
+- Checks added so that a finding cannot recur, each with the failure you saw without the fix, and
+  each recurring finding left without a check, with the reason in one line.
 - Informational notices seen and deliberately not replied to.
 - Readiness: required checks vs **optional/advisory reviewers, stated separately**. Green required
   gates never stand in for an advisory reviewer's status. If an advisory check will stay red — say,
